@@ -74,7 +74,7 @@ const EXTRA_OPTIONS = [
 
 /**
  * Real Medusa demo images, by product type, so each card shows what it sells.
- * Types with no matching demo image (cap, socks, tote, beanie) get none: the
+ * Types with no matching demo image (overshirt, cap, socks, tote, beanie) get none: the
  * storefront's placeholder is better than a picture of something else.
  */
 const IMG = 'https://medusa-public-images.s3.eu-west-1.amazonaws.com'
@@ -84,7 +84,6 @@ const IMAGES_BY_TYPE: Record<string, string[]> = {
   Sweatshirt: [`${IMG}/sweatshirt-vintage-front.png`],
   Shorts: [`${IMG}/shorts-vintage-front.png`],
   Joggers: [`${IMG}/sweatpants-gray-front.png`],
-  Overshirt: [`${IMG}/tee-white-front.png`],
 }
 
 type SharedOption = { id: string; title: string; values: string[] }
