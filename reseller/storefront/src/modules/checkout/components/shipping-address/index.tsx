@@ -65,8 +65,8 @@ const ShippingAddress = ({
     if (address) {
       setFormData((prevState: Record<string, string>) => ({
         ...prevState,
-        "shipping_address.first_name": address?.first_name || "",
-        "shipping_address.last_name": address?.last_name || "",
+        "shipping_address.first_name": address?.first_name || customer?.first_name || "",
+        "shipping_address.last_name": address?.last_name || customer?.last_name || "",
         "shipping_address.address_1": address?.address_1 || "",
         "shipping_address.company": address?.company || "",
         "shipping_address.postal_code": address?.postal_code || "",

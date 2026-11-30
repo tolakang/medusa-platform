@@ -38,7 +38,7 @@ const ShippingAddress = ({
         ? cart.region.countries[0].iso_2 ?? ""
         : ""),
     "shipping_address.province": cart?.shipping_address?.province || "",
-    "shipping_address.phone": cart?.shipping_address?.phone || "",
+    "shipping_address.phone": cart?.shipping_address?.phone || customer?.phone || "",
     email: cart?.email || "",
     [TELEGRAM_CONTACT_KEY]:
       (cart?.metadata?.[TELEGRAM_CONTACT_KEY] as string | undefined) || "",
@@ -65,8 +65,8 @@ const ShippingAddress = ({
     if (address) {
       setFormData((prevState: Record<string, string>) => ({
         ...prevState,
-        "shipping_address.first_name": address?.first_name || "",
-        "shipping_address.last_name": address?.last_name || "",
+        "shipping_address.first_name": address?.first_name || customer?.first_name || "",
+        "shipping_address.last_name": address?.last_name || customer?.last_name || "",
         "shipping_address.address_1": address?.address_1 || "",
         "shipping_address.company": address?.company || "",
         "shipping_address.postal_code": address?.postal_code || "",
@@ -74,7 +74,7 @@ const ShippingAddress = ({
         "shipping_address.country_code":
           address?.country_code || prevState["shipping_address.country_code"],
         "shipping_address.province": address?.province || "",
-        "shipping_address.phone": address?.phone || "",
+        "shipping_address.phone": address?.phone || customer?.phone || "",
       }))
     }
 
