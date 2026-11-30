@@ -6,7 +6,8 @@ import { actionError, isValidPhone, PHONE_MESSAGE } from "@/lib/format"
 import { backendFetch } from "@/lib/server/medusa"
 import { getToken } from "@/lib/server/session"
 
-export type SettingsState = { error?: string; info?: string }
+// `phone` carries the stored (formatted) number back to the form after a save.
+export type SettingsState = { error?: string; info?: string; phone?: string }
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -40,7 +41,7 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
   if (!isValidPhone(text(form, "phone"))) {
     return { error: PHONE_MESSAGE }
   }
-  const result = await backendFetch("/sellers/me", {
+  const result = await backendFetch<{ seller?: { phone?: string | null } }>("/sellers/me", {
     token,
     method: "POST",
     body: {
@@ -56,7 +57,7 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
     return failed(result)
   }
   revalidatePath("/", "layout")
-  return { info: "Saved." }
+  return { info: "Saved.", phone: result.data.seller?.phone ?? "" }
 }
 
 // Change password while signed in (POST /sellers/me/password).

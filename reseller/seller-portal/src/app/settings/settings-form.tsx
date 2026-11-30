@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState, type ChangeEvent } from "react"
+import { useActionState, useEffect, useState, type ChangeEvent } from "react"
 import type { Seller } from "@/lib/server/seller"
 import { changePassword, saveSettings, type SettingsState } from "./actions"
 
@@ -74,6 +74,12 @@ export function SettingsForm({ seller }: { seller: Seller }) {
     payout_account_name: seller.payout_account_name ?? "",
     payout_account_number: seller.payout_account_number ?? "",
   })
+  // Show the number as stored ("+855 12 345 678") once a save succeeds.
+  useEffect(() => {
+    if (state.phone !== undefined) {
+      setValues((prev) => ({ ...prev, phone: state.phone ?? "" }))
+    }
+  }, [state])
   const bind = (key: keyof typeof values) => ({
     value: values[key],
     onChange: (v: string) => setValues((prev) => ({ ...prev, [key]: v })),
