@@ -639,8 +639,14 @@ Once per project; repeat for production. Do these after the backend, worker and 
    - Set the **storefront build args and the backend variables together**: a backend with CAPTCHA and a storefront without it refuses every sign-in. Then rebuild the storefront and redeploy the backend.
    - **Google reCAPTCHA** (current version, Google Cloud):
      1. Google Cloud console → **Security** → **reCAPTCHA** (Fraud Defense) → create a **website key**, *score-based* (no checkbox), domains `<shop host>`. Copy its **key ID**.
-     2. Enable the **reCAPTCHA Enterprise API**, and create an **API key** restricted to that API.
-        This is a Google Cloud **API key** (starts with `AIza`, APIs & Services → Credentials), not the reCAPTCHA key ID. A wrong one logs `CAPTCHA refused (…): API key not valid` on the backend and every sign-in shows "Please complete the security check" (staging, 2026-11-30).
+     2. **API key** for the backend. A Google Cloud **API key** (starts with `AIza`), not the reCAPTCHA key ID:
+        1. Google Cloud console → pick **the same project** as the reCAPTCHA key (top bar); its **Project ID** is `RECAPTCHA_PROJECT_ID`.
+        2. **APIs & Services** → **Library** → **reCAPTCHA Enterprise API** → must say **Enabled** (else **Enable**).
+        3. **APIs & Services** → **Credentials** → **+ Create credentials** → **API key**; copy it.
+        4. Click the key → **API restrictions** → **Restrict key** → only **reCAPTCHA Enterprise API** → **Save**. **Application restrictions: None** (the backend calls Google from the server, not a browser).
+        5. Set `RECAPTCHA_API_KEY` on the backend **and** the worker, redeploy both.
+        - A wrong key logs `CAPTCHA refused (…): API key not valid. Please pass a valid API key.` on the backend, and every sign-in, sign-up and Forgot password shows "Please complete the security check and try again." (staging, 2026-11-30). Other reasons in that log line: `score 0.x` (low score; try `RECAPTCHA_MIN_SCORE=0.3`), `BROWSER_ERROR`/`MALFORMED` (storefront and backend site keys differ), a domain error (add the shop host to the key's domains), billing or permission errors (enable billing).
+        - Score-based keys show no checkbox: the "protected by reCAPTCHA" badge (bottom right) is the whole widget.
      3. Backend: `CAPTCHA_PROVIDER=recaptcha`, `RECAPTCHA_PROJECT_ID`, `RECAPTCHA_API_KEY`, `RECAPTCHA_SITE_KEY=<key ID>`.
      4. Storefront: `NEXT_PUBLIC_CAPTCHA_PROVIDER=recaptcha`, `NEXT_PUBLIC_CAPTCHA_SITE_KEY=<key ID>`.
      5. 10,000 checks a month are free. Enable billing before going over, or sign-ins are refused.
