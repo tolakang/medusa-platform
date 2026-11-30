@@ -640,6 +640,7 @@ Once per project; repeat for production. Do these after the backend, worker and 
    - **Google reCAPTCHA** (current version, Google Cloud):
      1. Google Cloud console → **Security** → **reCAPTCHA** (Fraud Defense) → create a **website key**, *score-based* (no checkbox), domains `<shop host>`. Copy its **key ID**.
      2. Enable the **reCAPTCHA Enterprise API**, and create an **API key** restricted to that API.
+        This is a Google Cloud **API key** (starts with `AIza`, APIs & Services → Credentials), not the reCAPTCHA key ID. A wrong one logs `CAPTCHA refused (…): API key not valid` on the backend and every sign-in shows "Please complete the security check" (staging, 2026-11-30).
      3. Backend: `CAPTCHA_PROVIDER=recaptcha`, `RECAPTCHA_PROJECT_ID`, `RECAPTCHA_API_KEY`, `RECAPTCHA_SITE_KEY=<key ID>`.
      4. Storefront: `NEXT_PUBLIC_CAPTCHA_PROVIDER=recaptcha`, `NEXT_PUBLIC_CAPTCHA_SITE_KEY=<key ID>`.
      5. 10,000 checks a month are free. Enable billing before going over, or sign-ins are refused.
