@@ -760,7 +760,7 @@ You need two values: a **bot token** (the bot's password) and the **chat ID** of
 
 Do this whenever a key, password or token was pasted into chat, printed in a log or shared by mistake. Never paste the new values anywhere either.
 
-**Still owed on staging:** one rotation of the Redis password (2026-09-25), the Resend key and the RustFS backup key (TASKS → *Session handoff*, operator notes).
+**Staging:** Redis password, Resend key and RustFS backup key rotated 2026-11-30 (TASKS).
 
 ### 10.0 Update Dokploy first
 Back up first, then update Dokploy to **v0.29.9 or newer**. Older versions print the S3 backup keys in Dokploy's own service log (F-031, §7.2), so a new backup key would leak the same way.
@@ -769,6 +769,7 @@ Back up first, then update Dokploy to **v0.29.9 or newer**. Older versions print
 - [ ] `ecommerce-redis` → set a new password → **Deploy**.
 - [ ] Copy its new **Internal Connection URL** into `REDIS_URL` on **`ecommerce-backend`** and **`ecommerce-worker`**. Both can't reach Redis until they are redeployed.
 - [ ] Redeploy the backend: `/health` 200, no Redis errors in **Logs**.
+- [ ] Redis logs `WARNING Memory overcommit must be enabled`: on the server, `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/99-redis.conf && sudo sysctl --system`, then redeploy Redis (whole server, once).
 - [ ] Redeploy the worker: `Starting Medusa (worker mode: worker)`, the three Redis connections, no `error` lines (§9).
 
 ### 10.2 Resend API key
