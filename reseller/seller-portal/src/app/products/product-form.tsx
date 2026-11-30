@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { startTransition, useActionState, useState } from "react"
 import { money } from "@/lib/format"
 import { saveProducts, type SaveState } from "./actions"
 
@@ -39,7 +39,17 @@ export function ProductForm({ products }: { products: Product[] }) {
       return next
     })
   return (
-    <form action={action} className="card flex flex-col gap-3 p-4">
+    // Submitted by hand, not with <form action>: React resets a form after its
+    // action, which cleared the boxes on screen while `picked` (and the count)
+    // kept the ticks, so a saved choice looked unticked (browser check 2026-11-30).
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        startTransition(() => action(data))
+      }}
+      className="card flex flex-col gap-3 p-4"
+    >
       {products.length === 0 && (
         <p className="text-sm text-ui-fg-subtle">The shop has no published products yet.</p>
       )}
