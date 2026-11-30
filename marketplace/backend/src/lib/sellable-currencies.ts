@@ -7,10 +7,30 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 // region at all (a fresh store), every currency is allowed: nothing sells yet.
 
 export async function sellableCurrencies(container: MedusaContainer): Promise<string[]> {
-  const { data: regions } = await container
-    .resolve(ContainerRegistrationKeys.QUERY)
-    .graph({ entity: "region", fields: ["currency_code"] })
-  return [...new Set(regions.map((r) => r.currency_code.toLowerCase()))].sort()
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: regions } = await query.graph({ entity: "region", fields: ["currency_code"] })
+  const {
+    data: [store],
+  } = await query.graph({
+    entity: "store",
+    fields: ["supported_currencies.currency_code", "supported_currencies.is_default"],
+  })
+  const shopCurrency = (store?.supported_currencies ?? [])
+    .find((c) => c?.is_default)
+    ?.currency_code?.toLowerCase()
+  return defaultFirst([...new Set(regions.map((r) => r.currency_code.toLowerCase()))], shopCurrency)
+}
+
+/**
+ * Sorted, with the shop's default currency first: the portal preselects the
+ * first one (browser check 2026-11-30: a USD shop with a Europe region
+ * preselected EUR).
+ */
+export function defaultFirst(codes: string[], shopCurrency?: string | null): string[] {
+  const sorted = [...codes].sort()
+  return shopCurrency && sorted.includes(shopCurrency)
+    ? [shopCurrency, ...sorted.filter((c) => c !== shopCurrency)]
+    : sorted
 }
 
 export const currencyNotSoldMessage = (code: string, allowed: string[]) =>

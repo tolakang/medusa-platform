@@ -149,7 +149,7 @@ const CartDrawer = ({
           <Drawer.Header className="flex self-center">
             <Drawer.Title>
               {totalItems > 0
-                ? `You have ${totalItems} items in your cart`
+                ? `You have ${totalItems} ${totalItems === 1 ? "item" : "items"} in your cart`
                 : "Your cart is empty"}
             </Drawer.Title>
           </Drawer.Header>

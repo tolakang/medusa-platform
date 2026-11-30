@@ -28,8 +28,18 @@ export async function sellerCatalog(container: MedusaContainer, channelId: strin
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [store],
-  } = await query.graph({ entity: "store", fields: ["default_sales_channel_id"] })
+  } = await query.graph({
+    entity: "store",
+    fields: [
+      "default_sales_channel_id",
+      "supported_currencies.currency_code",
+      "supported_currencies.is_default",
+    ],
+  })
   const ownChannel = store?.default_sales_channel_id
+  // Show prices in the shop's own currency, not in whichever comes first.
+  const shopCurrency = (store?.supported_currencies ?? []).find((c) => c?.is_default)
+    ?.currency_code
   if (!ownChannel) {
     return []
   }
@@ -56,21 +66,30 @@ export async function sellerCatalog(container: MedusaContainer, channelId: strin
       title: product.title,
       handle: product.handle,
       thumbnail: product.thumbnail,
-      price: lowestPrice(product.variants as unknown as Parameters<typeof lowestPrice>[0]),
+      price: lowestPrice(
+        product.variants as unknown as Parameters<typeof lowestPrice>[0],
+        shopCurrency
+      ),
       selected: (product.sales_channels ?? []).some((channel) => channel?.id === channelId),
     }))
     .sort((a, b) => a.title.localeCompare(b.title))
 }
 
 type PriceRow = { amount?: unknown; currency_code?: string | null } | null
-/** The lowest variant price, in the first currency found; null without one. */
+/**
+ * The lowest variant price in the preferred currency (the shop's default),
+ * else in the first currency found; null without one.
+ */
 export function lowestPrice(
-  variants: ({ prices?: PriceRow[] | null } | null)[] | null | undefined
+  variants: ({ prices?: PriceRow[] | null } | null)[] | null | undefined,
+  preferredCurrency?: string | null
 ): { amount: number; currency_code: string } | null {
   const prices = (variants ?? []).flatMap((v) => v?.prices ?? []).filter(
     (p): p is { amount: unknown; currency_code: string } => !!p?.currency_code && p.amount != null
   )
-  const currency = prices[0]?.currency_code
+  const currency = prices.some((p) => p.currency_code === preferredCurrency)
+    ? preferredCurrency!
+    : prices[0]?.currency_code
   if (!currency) {
     return null
   }
