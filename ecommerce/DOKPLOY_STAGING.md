@@ -764,6 +764,14 @@ You need two values: a **bot token** (the bot's password) and the **chat ID** of
 2. **Name**: e.g. `Staff alerts`. **Bot Token**: the token from A. **Chat ID**: the number from C. **Message Thread ID**: leave empty (only for groups with Topics).
 3. Click **Test Notification**. A test message must appear in the group. Then click **Create**.
 
+### 9.1 Fulfillment fails: "Inventory level … not found"
+
+A variant has no stock level at the location the order ships from (for example a new Phnom Penh location). One variant: admin → **Inventory** → the SKU → **Manage locations**, tick the location, set a quantity. All variants at once, in the `ecommerce-backend` terminal:
+```bash
+cd /app && docker-entrypoint.sh medusa exec ./src/scripts/stock-missing-levels.js 0
+```
+It adds a level at every location where an item has none, with the given quantity (default `0`; set real stock in the admin afterwards). Existing levels are not touched, so re-running is safe. The log ends with `Added N missing inventory level(s)`. Same script in every backend.
+
 ---
 
 ## 10. Rotating a leaked secret
