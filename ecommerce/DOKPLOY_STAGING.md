@@ -624,8 +624,10 @@ Once per project; repeat for production. Do these after the backend, worker and 
       Also (D16): the customer gets a "Refund for order #N" email (Resend → Sending), and, if they tapped Start in the customer bot for that order, the same notice there. The staff group gets only its own refund alert.
 3. **Customer Telegram bot webhook.** Once, and again after a host change. In the **backend** terminal (it already has the bot token and secret):
    ```bash
-   docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-webhook.js https://<api host>/telegram/webhook
+   cd /app && docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-webhook.js https://<api host>/telegram/webhook
    ```
+   Dokploy's terminal opens in `/`, so `cd /app` first; `npx medusa …` there fails with `could not determine executable to run`.
+   **Not set?** Open `https://api.telegram.org/bot<customer bot token>/getWebhookInfo` (then close the tab): `"url":""` means no webhook, so pressing Start links nothing and the customer bot never sends updates or refund notices.
    **Check:** the log ends with `Telegram webhook set to https://<api host>/telegram/webhook`.
 
    **Test:** place an order → tap **Get order updates on Telegram** on the confirmation page → press Start in the bot → the "order confirmed" message arrives.

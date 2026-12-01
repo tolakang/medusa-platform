@@ -167,6 +167,14 @@ TELEGRAM_CHAT_ID=<staff group id, negative>
 # Staff bot /start answers a person's chat ID (TASKS P3-28): any long random
 # string; after the first deploy run the setup script once (Step 6b).
 TELEGRAM_STAFF_WEBHOOK_SECRET=<long random string>
+# Customer Telegram updates (P1-17; refunds too, D16): a SEPARATE bot from the staff bot.
+# Set on the backend AND the worker. After the first deploy, register its webhook once
+# in the backend terminal, or pressing Start on the order page links nothing:
+#   cd /app && docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-webhook.js https://<api host>/telegram/webhook
+# Check: https://api.telegram.org/bot<customer bot token>/getWebhookInfo shows that url (close the tab after).
+TELEGRAM_CUSTOMER_BOT_TOKEN=<customer bot token>
+TELEGRAM_CUSTOMER_BOT_USERNAME=<customer bot username, without @>
+TELEGRAM_CUSTOMER_WEBHOOK_SECRET=<openssl rand -hex 32>
 # ABA PayWay sandbox (empty API URL = sandbox)
 PAYWAY_MERCHANT_ID=<merchant id>
 PAYWAY_API_KEY=<the "Public Key" from ABA's email>
@@ -475,7 +483,7 @@ The demo seed (Step 3 B) creates a service for every kind. Sign in to the shop a
 7. **Quote:** "Full house move": ask, price it in **Quotes**, accept in Account → Quotes, pay.
 8. **Assign and reschedule:** in **Bookings**, **Move** a booking to another calendar; set a calendar's "Telegram chat for jobs". Telegram setup for the staff bot, once:
    ```
-   docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-staff-webhook.js https://<api host>/telegram/staff-webhook
+   cd /app && docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-staff-webhook.js https://<api host>/telegram/staff-webhook
    ```
    (in the backend container's console). Then send `/start` to the staff bot privately: it answers your chat ID.
 9. **Waitlist:** give a calendar a day off; on that day the service offers **Join the waitlist**; remove the day off; within 15 minutes the worker emails a free time (**Waitlist** in the admin lists who waits).
