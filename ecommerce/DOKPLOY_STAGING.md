@@ -172,6 +172,8 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
    SHOPPER_IP_SECRET=<openssl rand -hex 32, same on the storefront>   # shoppers' IPs for the limits
    UNVERIFIED_ACCOUNT_RETENTION_DAYS=   # worker: delete never-verified sign-ups after N days (default 28)
    # Staff Telegram alerts (P1-04)
+   # Set both on the backend AND the worker: the worker sends the alerts (orders, refunds).
+   # TELEGRAM_CHAT_ID is the staff group's ID, a negative number (e.g. -4123456789).
    # Bot token and chat ID: see "Telegram bot and chat ID, step by step" (alerts section)
    TELEGRAM_BOT_TOKEN=<staff bot token>
    TELEGRAM_CHAT_ID=<staff group id, negative>
