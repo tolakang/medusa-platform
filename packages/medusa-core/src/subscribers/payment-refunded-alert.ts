@@ -5,12 +5,17 @@ import { notifyPaymentRefundedWorkflow } from "../workflows/notify-payment-refun
 // file in its own src/subscribers:
 //   export { default, config } from "@medusa-platform/medusa-core/subscribers/payment-refunded-alert"
 // payment.refunded carries the payment's ID (@medusajs/utils PaymentEvents).
-export default async function paymentRefundedAlert({
-  event: { data },
-  container,
-}: SubscriberArgs<{ id: string }>) {
-  await notifyPaymentRefundedWorkflow(container).run({ input: { id: data.id } })
-}
+// Staff alert plus the customer notice (owner, 2026-12-01). An app whose own
+// message already tells the customer about some refunds builds its handler
+// with refundedHandler({ skipCustomerNotePrefixes }) (Booking's cancels).
+export const refundedHandler = (options: { skipCustomerNotePrefixes?: string[] } = {}) =>
+  async function paymentRefundedAlert({ event: { data }, container }: SubscriberArgs<{ id: string }>) {
+    await notifyPaymentRefundedWorkflow(container).run({
+      input: { id: data.id, skip_customer_note_prefixes: options.skipCustomerNotePrefixes },
+    })
+  }
+
+export default refundedHandler()
 
 export const config: SubscriberConfig = {
   event: "payment.refunded",

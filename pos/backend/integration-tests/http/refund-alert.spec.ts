@@ -7,6 +7,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import paymentRefundedAlert, { config } from "../../src/subscribers/payment-refunded-alert"
 import { renderMessage } from "@medusa-platform/medusa-core/lib/telegram/templates"
+import { linkTelegramChatWorkflow } from "@medusa-platform/medusa-core/workflows"
 
 // Staff refund alert from the shared core (packages/medusa-core, BUILD_PLAN.md
 // §4.1, §4.2). No TELEGRAM_BOT_TOKEN in tests, so "telegram" goes to
@@ -97,6 +98,53 @@ medusaIntegrationTestRunner({
         })
         const both = await eventually(() => alertsFor(order.id), (a) => a.length === 2)
         expect(both).toHaveLength(2)
+      })
+
+      const customerNotices = async (orderId: string) => {
+        const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+        const { data } = await query.graph({
+          entity: "notification",
+          fields: ["channel", "status", "to", "idempotency_key", "data"],
+          filters: { resource_id: orderId, template: "payment-refunded-customer" },
+        })
+        return data
+      }
+
+      it("tells the customer by email and on the customer bot (owner, 2026-12-01)", async () => {
+        const { order, paymentId } = await paidOrder()
+        // The customer follows the order on the customer bot (P1-17).
+        await linkTelegramChatWorkflow(getContainer()).run({
+          input: { order_id: order.id, chat_id: "555001" },
+        })
+
+        await refundPaymentWorkflow(getContainer()).run({
+          input: { payment_id: paymentId, amount: 10, note: "Staff-only note" },
+        })
+        const sent = await eventually(() => customerNotices(order.id), (n) => n.length === 2)
+        expect(sent.map((n) => [n.channel, n.to, n.status]).sort()).toEqual([
+          ["email", "customer@example.com", "success"],
+          ["telegram_customer", "555001", "success"],
+        ])
+        // Never to the staff group.
+        expect(sent.some((n) => n.to === "staff")).toBe(false)
+        const text = renderMessage("payment-refunded-customer", sent[0].data as Record<string, unknown>)
+        expect(text).toContain("We have refunded $10.00 for order #")
+        expect(text).not.toContain("Staff-only note")
+
+        // A retried event doesn't send again.
+        await paymentRefundedAlert({
+          event: { name: "payment.refunded", data: { id: paymentId } },
+          container: getContainer(),
+        } as Parameters<typeof paymentRefundedAlert>[0])
+        expect(await customerNotices(order.id)).toHaveLength(2)
+      })
+
+      it("tells no customer when the order says no_notification", async () => {
+        const { order, paymentId } = await paidOrder()
+        await getContainer().resolve(Modules.ORDER).updateOrders(order.id, { no_notification: true })
+        await refundPaymentWorkflow(getContainer()).run({ input: { payment_id: paymentId, amount: 5 } })
+        await eventually(() => alertsFor(order.id), (a) => a.length === 1)
+        expect(await customerNotices(order.id)).toEqual([])
       })
 
       it("sends nothing for an unknown payment", async () => {

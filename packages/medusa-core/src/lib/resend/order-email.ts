@@ -9,6 +9,11 @@ import {
   ORDER_PLACED_TEMPLATE,
   type OrderNotificationData,
 } from "../order-notification"
+import {
+  PAYMENT_REFUNDED_CUSTOMER_TEMPLATE,
+  refundCustomerEmail,
+  type RefundAlertData,
+} from "../refund-alert"
 import type { RenderedEmail } from "./service"
 
 function orderPlaced(order: OrderNotificationData): RenderedEmail {
@@ -57,6 +62,9 @@ export function renderOrderEmail(
 ): RenderedEmail | null {
   if (template === ORDER_PLACED_TEMPLATE) {
     return orderPlaced((data?.order ?? {}) as OrderNotificationData)
+  }
+  if (template === PAYMENT_REFUNDED_CUSTOMER_TEMPLATE) {
+    return refundCustomerEmail(data as unknown as RefundAlertData, escapeHtml)
   }
   return null
 }
