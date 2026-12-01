@@ -1,5 +1,7 @@
 # Build Plan — Medusa Platform
 
+> **Revision 7 (2026-12-01, owner: "add refund messages for customers, by email and through the customer bot for those who opted in. Only for individual customer's telegram, not public group").** Every refund now reaches the customer: an email and, if they follow the order, the customer bot; never the staff group. §9.1 (Notifications), §4.2 (Notifications), D2 and the new D16. TASKS F-109.
+
 > **Revision 6 (2026-11-15, owner: "update every document to point to kiri instead of podman").** The local container engine is Kiri (Docker API) instead of Podman: §7.1 (base image names, `HEALTHCHECK`) and §7.3 (starting the local stack). Production and CI don't change. TASKS F-097.
 
 > **Revision 5 (2026-11-15, owner: "I want the list in the plan, move what can").** §4.2 adds two features to the core, product search and the seed scripts, after the planned ones; the auth guards join account security; the admin setup and the product image widget are listed as waiting for a proven core widget. §4.3 records that each backend injects the core (TASKS F-095), §7.1 the Dockerfile's install of the app with the core. §5.2 SC-2 order. TASKS F-096.
@@ -163,7 +165,7 @@ What goes in is only code that is the same in several backends (measured 2026-11
 | Feature | Contents | Used by |
 |---|---|---|
 | **PayWay** | ABA PayWay payment provider (`pp_payway_payway`) and its helpers | all six |
-| **Notifications** | Resend email provider with a hook for app templates (Booking's reminder), order notifications (workflow, subscriber, helpers) | five (not wholesale) |
+| **Notifications** | Resend email provider with a hook for app templates (Booking's reminder), order notifications (workflow, subscriber, helpers), the refund alert to staff and the refund notice to the customer (D16) | five (not wholesale) |
 | **Telegram** | both bots (staff alerts, customer updates), module `telegram_links`, the webhook and order link routes, customer updates, the Telegram contact helper | five |
 | **Wishlist** | module `wishlist`, its three links and five routes, workflow and share helper | five |
 | **Account security** | auth emails (with a hook for Marketplace's vendor email), password change and reset, CAPTCHA, per-IP rate limits, phone and contact checks, the upload limit, the auth guards (`src/api/auth-guards.ts`) | five |
@@ -597,7 +599,8 @@ Each category lists its custom modules (tables prefixed to avoid collisions), li
 - **Notifications (D2):**
   - **Order confirmation email** through **Resend**.
   - **Staff alerts** through **Telegram** for new, shipped, delivered and canceled orders. `notification-local` is used when the keys are empty.
-  - **Order updates for customers who opt in:** a second Telegram bot. The confirmation page offers a signed deep link, because a bot can't message first; after Start, the bot sends confirmed, shipped, delivered and canceled updates (P1-17).
+  - **Order updates for customers who opt in:** a second Telegram bot. The confirmation page offers a signed deep link, because a bot can't message first; after Start, the bot sends confirmed, shipped, delivered and canceled updates (P1-17), and each refund (D16).
+  - **Refund notice to the customer (D16):** on every refund, an email through **Resend** and, for a customer who follows the order, a message on the customer bot; never in the staff group. It gives the amount, the reason and the total refunded so far; the staff note stays internal. The order's `no_notification` silences both. Shared core (§4.2, Notifications), so every category with the refund alert sends it; Booking's cancel emails already carry their refund, so a cancel refund sends no second notice.
 - **Contact rules for Cambodia (`kh`):**
   - The shipping phone is required and email is optional; other countries need an email (P1-14, P1-16).
   - A cart with nothing to ship (booked services) asks only for an email or a phone, with no address (F-048).
@@ -917,7 +920,7 @@ A throwaway prototype on Medusa 2.21.1 and pnpm 12.6.0 tested the original plan 
 | # | Decision | Choice | Decided |
 |---|---|---|---|
 | D1 | Payment providers per category; split payments | **ABA PayWay** (cards, ABA Pay, KHQR) as a custom provider for Ecommerce and its copies (F-022). POS records cash / card / QR through `pp_system_default`. Split payments: none so far; Reseller and Marketplace pay out manually. | 2026-09-27 |
-| D2 | Notification channels | Customer email through **Resend**; staff alerts through a **Telegram** bot; order updates through a second Telegram bot to customers who opt in | 2026-09-27 |
+| D2 | Notification channels | Customer email through **Resend**; staff alerts through a **Telegram** bot; order updates through a second Telegram bot to customers who opt in; refunds also reach the customer (D16) | 2026-09-27 |
 | D3 | File storage | **S3** or an S3-compatible server (staging: RustFS; SeaweedFS also tested) | 2026-09-25 |
 | D4 | Storefront design | Keep the starter's look for now; restyle later | 2026-09-27 |
 | D5 | POS app | **Next.js PWA**. Switch to React Native only if hardware (printer, scanner, card reader) needs native access; that app would ship through app stores, not Dokploy | 2026-10-15 |
@@ -931,6 +934,7 @@ A throwaway prototype on Medusa 2.21.1 and pnpm 12.6.0 tested the original plan 
 | D13 | Booking providers | **Both:** staff logins (invite-only) and an open marketplace (partners sign up, admin approves, commission and manual payouts), with `booking-services/provider-portal` | 2026-11-14 |
 | D14 | Shared code and production releases | **One pnpm workspace** with a Medusa `catalog` and one shared package, `packages/medusa-core`, used in library mode (each app switches on only the features it uses); each app keeps its own Dockerfile, env and Dokploy app. **Staging** deploys from `main`; **production** from `release/<category>`, moved only by the owner (rollback = move it back; `release/*` protected) | 2026-11-14 |
 | D15 | Release order for a change that reaches several categories | **Ecommerce → POS → the other four**, one category at a time, the next only after 24 hours of a clean run in production; stop and roll back only the affected category on a problem (§8.2) | 2026-11-14 |
+| D16 | Refund notice to customers | **Yes:** on every refund an email (Resend) and, for a customer who follows the order, the customer bot; never the staff group; the staff note stays internal; Booking's cancel emails stay the only notice for cancel refunds (§9.1, §4.2) | 2026-12-01 |
 
 Also decided for Ecommerce:
 - **Delivery:** Phnom Penh delivery at launch; more shipping options can be added later in the admin.
@@ -970,6 +974,7 @@ This file is frozen for the builder:
 
 | Rev | Date | What changed |
 |---|---|---|
+| 7 | 2026-12-01 | Refund notice to the customer (D16): email and customer bot, never the staff group (§9.1 Notifications, §4.2 Notifications, D2, D16). TASKS F-109. |
 | 6 | 2026-11-15 | Local container engine Kiri instead of Podman (§7.1 base images and `HEALTHCHECK`, §7.3 local stack). TASKS F-097. |
 | 5 | 2026-11-15 | Shared-core features (§4.2): search and seeds added after housekeeping, auth guards under account security, admin setup and widget listed as not yet; §4.3 the core injected into each backend with exact peers (F-095); §5.2 SC-2 order; §7.1 Dockerfile install and build of the core. TASKS F-096. |
 | 4 | 2026-11-14 | §7: the list of moved categories points to the root `pnpm-workspace.yaml` and TASKS SC-1 instead (SC-1 for POS). |
