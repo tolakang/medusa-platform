@@ -858,7 +858,7 @@ Fresh for production; never copy a staging value.
 
 Use this when the server is too slow or short on memory to build. Dokploy cannot call Kiri on your Mac: you build and push the image yourself, and Dokploy only pulls it. Git pushes then no longer deploy by themselves. Staging only; production keeps building from `release/ecommerce` (§11).
 
-**1. Server CPU.** In the Dokploy server terminal run `uname -m`: `x86_64` → `linux/amd64`, `aarch64` → `linux/arm64`. The image must match, or the container exits with `exec format error`.
+**1. Server CPU.** In the Dokploy server terminal run `uname -m`: `x86_64` → `linux/amd64`, `aarch64` → `linux/arm64`. The image must match, or the container exits with `exec format error`. Staging is `aarch64` (checked 2026-12-01), so the commands below use `linux/arm64`.
 
 **2. Build on the Mac**, from the repo root (the Docker Context Path is `.`, as in §2–§4):
 ```bash
