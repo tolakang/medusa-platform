@@ -621,6 +621,7 @@ Once per project; repeat for production. Do these after the backend, worker and 
    2. Admin → **Settings** → **Regions** → **Cambodia** → **Payment providers**: add **payway** (`pp_payway_payway`) → save. Without this the checkout shows no ABA PayWay option.
    3. **Test:** pay one order with the sandbox success card (PayWay Resources page). **Check:** the order shows as **Paid** (captured), and the backend logs a `POST /hooks/payment/payway_payway` with 200. Never scan the sandbox KHQR with a real banking app.
    4. **Refund test:** on that order, admin → **Refund** part of the amount. **Check:** the refund shows in the admin and in the PayWay merchant portal. If the admin says PayWay refused it, the message has PayWay's code (for example `PTL63` "Merchant have no security config file"); ask ABA to check the refund setup. Refunds must also be switched on for the outlet (PayWay Refund API docs).
+      Also (D16): the customer gets a "Refund for order #N" email (Resend → Sending), and, if they tapped Start in the customer bot for that order, the same notice there. The staff group gets only its own refund alert.
 3. **Customer Telegram bot webhook.** Once, and again after a host change. In the **backend** terminal (it already has the bot token and secret):
    ```bash
    docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-webhook.js https://<api host>/telegram/webhook
