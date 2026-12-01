@@ -19,7 +19,9 @@ import {
 } from "../order-notification"
 import { TELEGRAM_CONTACT_KEY, telegramContactLabel } from "../telegram-contact"
 import {
+  PAYMENT_REFUNDED_CUSTOMER_TEMPLATE,
   PAYMENT_REFUNDED_STAFF_TEMPLATE,
+  refundCustomerMessage,
   refundAlertStaffMessage,
   type RefundAlertData,
 } from "../refund-alert"
@@ -129,6 +131,9 @@ export function renderMessage(
   // Refund alert: the message comes from the shared core.
   if (template === PAYMENT_REFUNDED_STAFF_TEMPLATE) {
     return refundAlertStaffMessage(data as unknown as RefundAlertData)
+  }
+  if (template === PAYMENT_REFUNDED_CUSTOMER_TEMPLATE) {
+    return refundCustomerMessage(data as unknown as RefundAlertData)
   }
   if (template === TELEGRAM_TEXT_TEMPLATE) {
     const text = typeof data?.text === "string" ? data.text.trim() : ""

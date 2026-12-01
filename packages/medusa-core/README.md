@@ -23,7 +23,7 @@ Listing the package under `plugins` would switch every module, route, subscriber
 | Housekeeping: unverified-account cleanup (job and workflow), storefront revalidate | `src/jobs/cleanup-unverified-accounts.ts`, `src/workflows/cleanup-unverified-accounts.ts`, `src/subscribers/storefront-revalidate.ts` | the five (not Wholesale) | SC-2 |
 | Search: the product search index (`product`) and its helpers | `src/search/product.ts`, `src/search/helpers/` | the five (Wholesale keeps its own index) | SC-2 (Revision 5) |
 | Seeds: Cambodia shop setup, starter data, demo products | `src/scripts/seed.ts`, `src/scripts/seed-initial-data.ts`, `src/scripts/seed-demo-products.ts` | the five (Booking adds its demo seed; Wholesale keeps its own) | SC-2 (Revision 5); `seed-initial-data` keeps the shop's currencies and default (F-101, #90) |
-| Refund alert (staff Telegram on `payment.refunded`) | `src/subscribers/payment-refunded-alert.ts`, `src/workflows/notify-payment-refunded.ts`, `src/lib/refund-alert.ts` | the five with Telegram (not Wholesale) | owner, 2026-11-15 |
+| Refund alert (staff Telegram on `payment.refunded`) and customer notice (email, customer bot; D16; `refundedHandler({ skipCustomerNotePrefixes })` for an app's own refund messages) | `src/subscribers/payment-refunded-alert.ts`, `src/workflows/notify-payment-refunded.ts`, `src/lib/refund-alert.ts` | the five with Telegram (not Wholesale) | owner, 2026-11-15 |
 
 That completes SC-2 (§5.2). A later feature moves the same way: one feature per PR, every app that uses it switching in the same PR.
 
