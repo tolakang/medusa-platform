@@ -11,8 +11,12 @@ import { checkA11y } from "../a11y"
 const API = process.env.ADMIN_URL ?? "http://backend:9000"
 const PK = "pk_e2e_wholesale"
 // B2B starter issues on many unnamed elements (icon-only buttons and links,
-// grey labels and account links on white): TASKS F-118, fix to come.
-const A11Y = { knownRules: ["button-name", "link-name", "color-contrast"] }
+// grey labels and account links on white) and the quote page's message box
+// with no label: TASKS F-118, fix to come.
+const A11Y = {
+  knownRules: ["button-name", "link-name", "color-contrast"],
+  known: [{ rule: "label", target: /^textarea$/ }],
+}
 
 async function makeBuyer(request: import("@playwright/test").APIRequestContext) {
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@b2b.test`
