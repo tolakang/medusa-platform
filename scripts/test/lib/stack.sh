@@ -47,11 +47,13 @@ stack_start() {
 
 # Seed, create the admin user, and set PK to the shop's publishable key.
 # Wholesale (B2B starter): demo catalog, then its own channel and key
-# (seed-b2b, the newest key).
+# (seed-b2b, the newest key). Booking: also the services demo
+# (seed-booking-demo: one service per booking kind, used by the browser tests).
 stack_seed() {
   step "seed and admin user"
   case "$CAT" in
     wholesale) SEEDS="seed-initial-data seed-b2b"; KEY_ORDER=desc ;;
+    booking-services) SEEDS="seed seed-initial-data seed-booking-demo"; KEY_ORDER=asc ;;
     *)         SEEDS="seed seed-initial-data";     KEY_ORDER=asc ;;
   esac
   for S in $SEEDS; do
