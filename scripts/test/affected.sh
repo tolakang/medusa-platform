@@ -14,6 +14,9 @@
 #   <category>/<app>/**                          -> that app
 #   <category>/docker-compose.test.yml           -> that category's backend
 #                                                   (its stack smoke)
+#   e2e/<category>/**                            -> that category's storefront
+#   e2e/** (shared files)                        -> every storefront with
+#                                                   browser tests
 #   packages/<pkg>/**                            -> every app whose package.json
 #                                                   depends on that package
 #   anything else (scripts/**, .github/**, root manifests and lockfile,
@@ -44,6 +47,19 @@ for F in $FILES; do
   done
   [ -n "$HIT" ] && continue
   case "$F" in
+    e2e/*/*)
+      C=$(echo "$F" | cut -d/ -f2)
+      if echo "$APPS" | grep -qx "$C/storefront"; then add "$C/storefront"; continue; fi
+      ;;
+  esac
+  case "$F" in
+    e2e/*)
+      for D in e2e/*/; do
+        C=$(basename "$D")
+        echo "$APPS" | grep -qx "$C/storefront" && add "$C/storefront"
+      done
+      continue
+      ;;
     */docker-compose.test.yml)
       B="${F%/docker-compose.test.yml}/backend"
       echo "$APPS" | grep -qx "$B" && { add "$B"; continue; }

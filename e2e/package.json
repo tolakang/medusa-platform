@@ -1,0 +1,15 @@
+{
+  "name": "medusa-platform-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser tests (Playwright) against the test stacks (TASKS T-05, docs/TEST_STRATEGY.md L5). Test-only: no app imports it and no image includes it.",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1"
+  }
+}

@@ -45,7 +45,7 @@ Common to every backend: `/health` 200 on server; worker running; `/app/` 200; `
 | reseller | seller shop domain resolves → order → commission row | commission subscriber ran |
 | marketplace | vendor product → customer order → order split per vendor | vendor order created |
 
-### L5 Browser E2E (Playwright, `e2e/<category>/*.spec.ts`)
+### L5 Browser E2E (Playwright, `e2e/<category>/*.spec.ts`; ecommerce `@smoke` built in T-05)
 Tag `@smoke` = 1–2 journeys per category for PRs; the rest nightly.
 
 | Category | Journeys |
@@ -58,7 +58,9 @@ Tag `@smoke` = 1–2 journeys per category for PRs; the rest nightly.
 | reseller | seller portal: pick products, set price; buyer buys on the seller's shop |
 | marketplace | vendor portal: add product; customer buys; vendor sees its order |
 
-Every test runs at desktop (1280×800) and phone (390×844) size, with an accessibility check (`@axe-core/playwright`, fail on serious and critical issues only) on the pages it visits.
+Every test runs at desktop (1280×800) and phone (390×844) size, with an accessibility check (`@axe-core/playwright`, fail on serious and critical issues only) on the pages it visits. Known issues sit in `e2e/a11y.ts` with their finding (F-117) until fixed.
+
+How the test stack serves the storefront (T-05): the browser shares the storefront container's network and opens `http://localhost:8000`, because the storefront's cookies are `Secure` in production and browsers accept those over http only on localhost; the storefront image is built with the fixed key `pk_e2e_<category>`, and `e2e.sh` gives the seeded key that token after seeding.
 
 ### L6 Upgrade (`scripts/test/upgrade.sh <category>`)
 1. Start the image built from `origin/main` (or the last image tag), migrate, seed, create one order.
