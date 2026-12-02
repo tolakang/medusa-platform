@@ -1,5 +1,7 @@
 # Build Plan — Medusa Platform
 
+> **Revision 8 (2026-12-02, owner: "Option B: a small client-safe shared package for the Cambodian place list").** A second shared package, `packages/kh-locations`, holds the Cambodian province / khan-srok / postal-code list and its pure helpers. Unlike the core, clients may use it: it has no Medusa, Node, server or React code and no runtime dependencies. The admin address widgets and the storefront address picker use this one copy. §4 (new §4.6), §4.2 (Never), R4, §7 (images), §8.1 (watch paths), §9 (where the place data lives). TASKS F-113, F-114.
+
 > **Revision 7 (2026-12-01, owner: "add refund messages for customers, by email and through the customer bot for those who opted in. Only for individual customer's telegram, not public group").** Every refund now reaches the customer: an email and, if they follow the order, the customer bot; never the staff group. §9.1 (Notifications), §4.2 (Notifications), D2 and the new D16. TASKS F-109.
 
 > **Revision 6 (2026-11-15, owner: "update every document to point to kiri instead of podman").** The local container engine is Kiri (Docker API) instead of Podman: §7.1 (base image names, `HEALTHCHECK`) and §7.3 (starting the local stack). Production and CI don't change. TASKS F-097.
@@ -54,7 +56,7 @@ Updates are separate tasks (§8.2). This table records what the code uses.
 | R1 | Official Medusa only, never modified; latest Medusa and pnpm | Medusa is used **only as published npm packages** (`@medusajs/*`): no fork, no git submodule, no `pnpm patch`, no edits in `node_modules`. Custom code goes only through official extension points (§6.1). Boilerplate is copied from the official starters (§7). |
 | R2 | Always compatible with Medusa updates; an update can be deployed at any time | Exact version pins, set once in the root catalog (§4.3), a scripted update, a CI gate before any deploy (build, typecheck, tests, migrate, health check), staging first, production only when the owner moves the category's release branch, and Dokploy rollback (§6, §8). |
 | R3 | Dokploy-ready: one folder per category, each with its backend **and** clients, each app with its own `Dockerfile` and env, each deployed on its own | Six category folders, one sub-folder per app, each with its own `Dockerfile`, `.env.example`, `package.json` and Dokploy app (§3, §8.1). The repo is one pnpm workspace; Docker builds from the repo root (§4.3, §5). |
-| R4 | Each app has its own dependencies | Each app lists its own dependencies in its own `package.json`. Medusa versions come from the root catalog, so every app is on the same release. Shared backend code lives only in `packages/medusa-core` (§4). |
+| R4 | Each app has its own dependencies | Each app lists its own dependencies in its own `package.json`. Medusa versions come from the root catalog, so every app is on the same release. Shared backend code lives only in `packages/medusa-core` (§4); plain data and pure functions that clients share too live in a client-safe package (§4.6). |
 | R5 | Shared code is written once | Code that is the same in several backends lives in the core, and each app switches on only the features it uses (§4). Nothing is copied between apps by hand. |
 | R6 | A plan with a build order, kept at the root | This file: the migration order in §5, the build order and backlog in §10. |
 
@@ -175,7 +177,7 @@ What goes in is only code that is the same in several backends (measured 2026-11
 
 Where one app differs, the core offers a hook or that app keeps its own version. Wholesale uses PayWay only.
 
-**Not yet:** the admin setup (`src/admin/lib/sdk.ts`, `src/admin/i18n`) and the product image rules widget are the same in five apps too, but admin extensions stay in the apps until a core widget is shown to work (§4.1). **Never:** clients (they don't use the core), each app's `medusa-config.ts`, Dockerfile and entrypoint, and code only one app uses.
+**Not yet:** the admin setup (`src/admin/lib/sdk.ts`, `src/admin/i18n`) and the product image rules widget are the same in five apps too, but admin extensions stay in the apps until a core widget is shown to work (§4.1). **Never:** clients (they don't use the core; code they share goes in a client-safe package, §4.6), each app's `medusa-config.ts`, Dockerfile and entrypoint, and code only one app uses.
 
 ### 4.3 Workspace and catalog
 
@@ -198,6 +200,21 @@ A move into the core never changes what is stored:
 - **The core** has its own unit tests and its own CI entry.
 - **HTTP and module tests stay in the apps**, because they test how each app wires the feature.
 - **CI runs every app on every PR** (it already does for all 15 apps); no path filter may skip an app when the core or a root file changes. `ci-ok` passes only when all of them pass.
+
+### 4.6 Client-safe packages
+
+Some code is the same in backends **and** clients but has nothing to do with Medusa: plain data and pure functions. It can't go in the core, which clients never use. It goes in a small **client-safe package** under `packages/`:
+
+- **What may go in:** plain data and pure TypeScript functions only. No Medusa packages, no Node or server APIs (`fs`, `process`, `Buffer`, network), no React, no secrets or environment variables, and **no runtime dependencies** (`dependencies` stays empty). It must be safe in a browser bundle.
+- **How it is used:** apps list it as `"workspace:*"` in `dependencies` (a plain link; nothing to inject, as it has no Medusa peers). It is built with `tsc` to `dist/` (JavaScript and type declarations), and apps import the built output through its `exports`, like the core.
+- **Tests:** its own unit tests and its own CI entry, as the core (§4.5). Every app that uses it runs on every PR.
+- **Moving code in** is one PR: the package, every app switched to it, and the app copies deleted, after checking the copies are identical (differences are reported, not merged by guesswork). Data and its meaning stay the same (§4.4): the stored values (`province`, `city`, `postal_code`, `country_code`) don't change.
+
+| Package | Contents | Used by |
+|---|---|---|
+| `@medusa-platform/kh-locations` | Cambodian provinces / capital, khan / srok / krong and postal codes (Ministry of Posts and Telecommunications, Prakas No. 77, 30.12.2025, via Open Development Cambodia, CC BY-SA 4.0), the script that generates the list, and the helpers (`normalizeKh`, `matchOptions`, `provinceOptions`, `findProvince`, `districtOptions`, `findDistrict`, `KH_COUNTRY_CODE`) | the admin address widgets of all six backends; the address picker of the Ecommerce, POS, Booking, Reseller and Marketplace storefronts |
+
+The core does not keep a copy: the admin widgets import the package directly.
 
 ---
 
@@ -362,8 +379,8 @@ The variable names match the official deployment guide. Migrations run only on t
 
 Built from the **repo root** (Dokploy Docker Context Path `.`, §5.3), with the root `.dockerignore`:
 1. **Build stage:** `docker.io/library/node:22-bookworm-slim`. The fully-qualified name resolves the same way in every builder (Kiri locally, Dokploy), and the image is multi-arch (arm64 and amd64).
-2. Copy the root `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`, then the app's `package.json` and `pnpm-lock.yaml` (and, from SC-2, the core's). Install the pnpm version read from the root `packageManager`, then `pnpm install --frozen-lockfile --filter <app>...` (the app with its workspace dependencies, the core).
-3. Copy the core's folder and the app's, build the core first (`pnpm --filter @medusa-platform/medusa-core build`), then run `pnpm --filter <app> build` (`medusa build` → `.medusa/server`, including the compiled admin).
+2. Copy the root `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`, then the app's `package.json` and `pnpm-lock.yaml` (and, from SC-2, the core's; and those of the client-safe packages it uses, §4.6). Install the pnpm version read from the root `packageManager`, then `pnpm install --frozen-lockfile --filter <app>...` (the app with its workspace dependencies, the core).
+3. Copy the core's folder, the client-safe packages' (§4.6) and the app's, build those packages and the core first (`pnpm --filter @medusa-platform/<package> build`, `pnpm --filter @medusa-platform/medusa-core build`), then run `pnpm --filter <app> build` (`medusa build` → `.medusa/server`, including the compiled admin).
 4. **Production install:** `medusa build` copies `package.json` as is, so its `"catalog:"` (and `"workspace:*"`) versions can't be installed inside `.medusa/server`. `pnpm --filter <app> --prod deploy /prod` resolves them into a portable `node_modules` (pnpm ≥ 12.2, SC-1 proof); `/prod/node_modules` goes next to the contents of `.medusa/server`.
 5. **Runtime stage:** same base image. Copy only that folder (`.medusa/server` + `node_modules`), run as the `node` user, expose `9000`.
 
@@ -446,7 +463,7 @@ STOREFRONT_URL=
       - `medusa-error.ts` logs status and path only, never the backend's response body or headers (E-A2, E-A4)
 - **Portals and the pos-app call the backend from their own server.** The browser calls the app's own routes, and the app calls the backend with the user's token, which is kept in a sealed httpOnly cookie (`COOKIE_SECRET`). The backend URL and the token never reach the browser (F-040; also the seller-portal, P5-08).
 - **Dockerfile:** the same fully-qualified multi-arch base image as the backend.
-  - **Build:** from the **repo root** (Docker Context Path `.`): copy the root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and the app's `package.json` and `pnpm-lock.yaml`, `pnpm install --frozen-lockfile --filter <app>`, copy the app's folder, then `pnpm build` in it. `outputFileTracingRoot: __dirname` keeps `server.js` at the standalone root (F-010). *(Not moved yet:* from the app's folder, `pnpm install --frozen-lockfile`, then `pnpm build`.)
+  - **Build:** from the **repo root** (Docker Context Path `.`): copy the root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and the app's `package.json` and `pnpm-lock.yaml`, `pnpm install --frozen-lockfile --filter <app>`, copy the app's folder, then `pnpm build` in it. An app that uses a client-safe package (§4.6) also copies its `package.json` and `pnpm-lock.yaml` before the install, installs with `--filter <app>...`, and copies and builds the package (`pnpm --filter @medusa-platform/<package> build`) before the app; `next.config.js` lists the package in `experimental.turbopackAdditionalRoots`, because Turbopack does not follow a workspace link outside the app (Next 16.4 docs). `outputFileTracingRoot: __dirname` keeps `server.js` at the standalone root (F-010). *(Not moved yet:* from the app's folder, `pnpm install --frozen-lockfile`, then `pnpm build`.)
   - **Runtime:** copies only `.next/standalone`, `.next/static` and `public` (every client has a `public/` folder), and runs `node server.js` as `node`.
   - **Ports:** storefront 8000; portals and the pos-app 3000.
 - **Env split:**
@@ -488,7 +505,7 @@ For the gates, `scripts/verify.sh` runs against a throwaway Postgres. Wait for i
 | **portal / pos-app** | App `<category>/<client>`. Env from its `.env.example`. Domain → 3000. |
 | **Health check** (Swarm Settings form) | **Test Commands** takes one array item per box: exactly two boxes, `CMD-SHELL` and `node -e "fetch('http://localhost:<port><path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"` (the images have no `curl`). Interval, timeout and start period are in the category runbook. A JSON array pasted into one box never runs, and it caused a staging outage (F-021). After saving, confirm `(healthy)` with `docker ps` on the server. |
 | **Update Config** (Swarm Settings form) | Order **Start First**, Failure Action **Rollback**, Parallelism 1, Delay and Monitor 10 s, Max Failure Ratio 0. The dropdowns show blank after saving but are stored (check `docker service inspect … .Spec.UpdateConfig`, F-020). |
-| **Watch paths** | Each app watches only `<category>/<app>/**`; the **worker watches `<category>/backend/**`** too. An empty box redeploys it on every push (F-019). After SC-1, each app also watches the root `pnpm-workspace.yaml` and the lockfile it installs from, and backends and workers watch `packages/medusa-core/**`. |
+| **Watch paths** | Each app watches only `<category>/<app>/**`; the **worker watches `<category>/backend/**`** too. An empty box redeploys it on every push (F-019). After SC-1, each app also watches the root `pnpm-workspace.yaml` and the lockfile it installs from, and backends and workers watch `packages/medusa-core/**`. An app that uses a client-safe package (§4.6) also watches `packages/<package>/**`. |
 | **Database backups** | Postgres → **Backups**: daily (`0 19 * * *` = 02:00 Cambodia), keep 14, to a **private** S3 bucket used only for backups, with its own access key and one prefix per business. Before go-live, restore the newest backup into a throwaway Postgres and check that orders and products match. RustFS older than 1.0.0 needs `--streaming-upload-cutoff=200M` (rustfs/rustfs#6135). |
 | **Server access** | Before production: SSH-key login only, no password login for root or any uid-0 account, no public Postgres port, OS updates applied. |
 | **Alerts** (E-A3) | Dokploy **Settings → Notifications** → Telegram to the staff group: **App Build Error**, **App Deploy**, **Database Backup**, **Dokploy Restart**. Dokploy has no "app down" event, so an uptime monitor **outside** the Dokploy server checks the backend `/health` and the shop every 1–5 minutes (D8). |
@@ -610,7 +627,7 @@ Each category lists its custom modules (tables prefixed to avoid collisions), li
   - **Field order:** First name, Last name, Address, Province / Capital (saved in `province`), Khan / Srok (`city`), Postal code, Country, Company.
   - **Choosing a place:** Province and Khan / Srok are type-to-match lists (English or Khmer) that accept only listed values. The Khan / Srok list shows only the chosen province's districts.
   - **Postal code:** filled in from the Khan / Srok (6 digits; editable, optional).
-  - **Place data:** 25 provinces / capital and 210 khan / srok / krong with postal codes, from the Ministry of Posts and Telecommunications list (Prakas No. 77, 30.12.2025, via Open Development Cambodia, CC BY-SA 4.0). It lives in `src/lib/data/kh-locations.ts`, built by `scripts/build-kh-locations.mjs`; regenerate it when the ministry publishes a new list.
+  - **Place data:** 25 provinces / capital and 210 khan / srok / krong with postal codes, from the Ministry of Posts and Telecommunications list (Prakas No. 77, 30.12.2025, via Open Development Cambodia, CC BY-SA 4.0). It lives in the client-safe package `packages/kh-locations` (§4.6): `src/data.ts`, built by its `scripts/build-kh-locations.mjs`; regenerate it when the ministry publishes a new list.
   - **Khmer names:** each place keeps its Khmer name (`name_km`). Medusa stores the English name; a future Khmer storefront looks the Khmer one up.
   - **Phone numbers:** 8–15 digits (with `+`, spaces, hyphens, brackets), checked in the browser and the API, and shown as written locally (`012 345 678`, `+855 12 345 678`).
   - **Where addresses show:** checkout, order page, staff alert and email show street, khan / srok and province.
@@ -974,6 +991,7 @@ This file is frozen for the builder:
 
 | Rev | Date | What changed |
 |---|---|---|
+| 8 | 2026-12-02 | Client-safe shared packages (new §4.6): `packages/kh-locations` for the Cambodian place list, used by backends' admin widgets and by storefronts; §4.2 "Never" and R4 point to it; §7.1 and §7.2 images; §8.1 watch paths; §9 place data path. TASKS F-113, F-114. |
 | 7 | 2026-12-01 | Refund notice to the customer (D16): email and customer bot, never the staff group (§9.1 Notifications, §4.2 Notifications, D2, D16). TASKS F-109. |
 | 6 | 2026-11-15 | Local container engine Kiri instead of Podman (§7.1 base images and `HEALTHCHECK`, §7.3 local stack). TASKS F-097. |
 | 5 | 2026-11-15 | Shared-core features (§4.2): search and seeds added after housekeeping, auth guards under account security, admin setup and widget listed as not yet; §4.3 the core injected into each backend with exact peers (F-095); §5.2 SC-2 order; §7.1 Dockerfile install and build of the core. TASKS F-096. |

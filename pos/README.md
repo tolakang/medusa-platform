@@ -128,7 +128,7 @@ Stock that only the online shop should sell (a warehouse) goes in a location tha
 
 ## Independence rules
 
-- Shared backend code comes only from `packages/medusa-core` (plan §4–§5); this category's own code stays here, and its clients never use the core.
+- Shared backend code comes only from `packages/medusa-core` (plan §4–§5); this category's own code stays here, and its clients never use the core. The Cambodian place list comes from the client-safe package `packages/kh-locations` (plan §4.6), used by the backend's admin address widgets and the storefront's address picker.
 - This project has its **own** Postgres and Redis. Never point two businesses at the same database.
 - A second business of the same type = a second Dokploy project built from the same repo, with its own env.
 - To add another category's features to this business (e.g. POS for a marketplace), add that module to **this** backend; do not deploy a second backend.
