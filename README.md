@@ -24,8 +24,8 @@ At the root: this README, [`BUILD_PLAN.md`](./BUILD_PLAN.md) and [`CLAUDE.md`](.
 - [`BUILD_PLAN.md`](./BUILD_PLAN.md): goals, glossary, architecture, **the shared core and its migration**, app standards, deploy and release, the six categories, build order and backlog. **Frozen.**
 - [`CLAUDE.md`](./CLAUDE.md): builder entry point: reading order and non-negotiable rules.
 - [`docs/TASKS.md`](./docs/TASKS.md): open tasks, decisions and live findings (the living tracker).
-- [`docs/MEDUSA_SKILL.md`](./docs/MEDUSA_SKILL.md): verified Medusa reference (2.22.6 in every app) with sources; the only Medusa knowledge builders may use without a fresh lookup (skill `medusa-v2`).
-- [`docs/DEV_FLOW.md`](./docs/DEV_FLOW.md): build → verify → test → evidence-based fix cycle → commit → push.
+- [`docs/MEDUSA_SKILL.md`](./docs/MEDUSA_SKILL.md): verified Medusa reference (2.23.1 in every app) with sources; the only Medusa knowledge builders may use without a fresh lookup (skill `medusa-v2`).
+- [`docs/DEV_FLOW.md`](./docs/DEV_FLOW.md): research → build → gates → evidence-based fix cycle → review → record → commit → merge; quick reference of commands at the top.
 - [`docs/PRE_DEPLOY_AUDIT.md`](./docs/PRE_DEPLOY_AUDIT.md): the security and readiness audit to run per category before it goes live.
 - [`docs/PLAN_LOCK.md`](./docs/PLAN_LOCK.md): owner's note: the commands to unlock and lock `BUILD_PLAN.md` for Claude.
 
@@ -39,4 +39,4 @@ Older history (the medusa-apps plan revisions, done tasks, closed findings, hand
 4. **Independent deploys.** Every app keeps its own `package.json`, `Dockerfile`, `.env.example` and Dokploy app.
 5. **One business = one category deployment.** Combine categories by adding modules to one backend, never by syncing two backends.
 
-Versions (2026-11-12): Medusa 2.22.6 in every app (npm `latest`, a security release, as the starters), Node `>=22.23.4`, Next.js 16.4.5, pnpm 12.18.0. Details: `BUILD_PLAN.md` (Revision 6, 2026-11-15). Starters: `medusajs/dtc-starter`, `medusajs/b2b-starter`.
+Versions (2026-12-02): Medusa 2.23.1 in every app (npm `latest`; TASKS F-110), Node `>=22.23.4`, Next.js 16.4.5, pnpm 12.18.0. Details: `BUILD_PLAN.md` (Revision 8, 2026-12-02). Starters: `medusajs/dtc-starter`, `medusajs/b2b-starter`.

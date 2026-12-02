@@ -1,6 +1,6 @@
 # ecommerce / backend
 
-Medusa **2.22.6** (since 2026-11-10, TASKS V-06; earlier 2.21.2 until 2026-11-06, then 2.22.3) backend for the ecommerce category. One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1. Medusa reference: `docs/MEDUSA_SKILL.md`.
+Medusa **2.23.1** (since 2026-12-02, TASKS F-110; earlier 2.21.2 until 2026-11-06, then 2.22.3, then 2.22.6 from 2026-11-10) backend for the ecommerce category. One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1. Medusa reference: `docs/MEDUSA_SKILL.md`.
 
 **Starter:** `medusajs/dtc-starter` `apps/backend` at commit **`15ef93d`** (2026-10-02, Medusa 2.21.2; synced from `e3a237c9b877`: the starter's changes since were the 2.21.2 package bump, done with `scripts/update-medusa.sh`, and `engines.node` `>=22.22.0`; now `>=22.23.4`). Changes from the starter:
 - In the root pnpm workspace (since SC-1): settings and Medusa pins (catalog, `"catalog:"`) in the root `pnpm-workspace.yaml`; the app keeps its own `pnpm-lock.yaml` (`sharedWorkspaceLockfile: false`); pnpm version = the root `package.json` `packageManager`. Shared code from `packages/medusa-core` (`workspace:*`).

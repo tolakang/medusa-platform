@@ -1,9 +1,9 @@
 # wholesale / backend
 
-Medusa **2.22.6** backend for the wholesale (B2B) category. One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1, category: §9.4. Medusa reference: `docs/MEDUSA_SKILL.md`.
+Medusa **2.23.1** backend for the wholesale (B2B) category. One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1, category: §9.4. Medusa reference: `docs/MEDUSA_SKILL.md`.
 
 **Starter:** `medusajs/b2b-starter` `apps/backend` at commit **`47eecab`** (2026-11-05, Medusa 2.22.3, the last starter commit on 2.22.3; the starter moved to 2.22.4 and 2.22.6 on 2026-11-09, TASKS F-055). Modules from the starter: `company` (+ `employee`), `quote`, `approval`, with their links, workflows, hooks, API routes and admin pages. Changes from the starter (TASKS P4-01):
-- Medusa **2.22.6** (the starter's 2.22.4 and 2.22.6 commits only bump versions).
+- Medusa **2.23.1** (TASKS F-110; the starter's 2.22.4 and 2.22.6 commits only bump versions).
 - Part of the root pnpm workspace: name `wholesale-backend`, no own lockfile; `@medusajs/*` come from the root catalog (`"catalog:"`); pnpm from the root `packageManager`. The starter's monorepo used `node-linker=hoisted`, which let it import packages it never declared; these are now direct dependencies at the versions the starter's lockfile resolved: `date-fns` 4.4.0 (admin), `jsonwebtoken` 9.0.3, `@types/jsonwebtoken` 9.0.10 and `scrypt-kdf` 2.0.1 (tests). `@medusajs/eslint-plugin`, `eslint`, `jiti` moved here from the starter's root. `@medusajs/ui` from the catalog like the other backends (F-006).
 - Env-driven `medusa-config.ts`: the same infrastructure block as `ecommerce/backend` (Redis modules: caching + `@medusajs/caching-redis`, event bus, workflow engine, locking; S3; worker mode; admin; `DATABASE_SSL`; `SESSION_COOKIE_SECURE`) plus the starter's three modules.
 - `src/migration-scripts/initial-data-seed.ts` moved to `src/scripts/seed-initial-data.ts` (F-002) and reuses the store, sales channel and publishable key Medusa creates on first boot (F-017; keeps the store's default currency, F-101; test `integration-tests/http/seed-initial-data.spec.ts`). `src/migration-scripts/region-store-policies.ts` stays: it only fills missing store-policy metadata on existing regions.

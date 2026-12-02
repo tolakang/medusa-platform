@@ -3,6 +3,7 @@
 # smoke). Plain bash (macOS bash 3.2 compatible). Runs per app.
 #
 #   scripts/verify.sh <category | category/app | all> [--image]
+#   scripts/verify.sh <category/backend> --http-shard <i>/<n>
 #
 # Backend integration tests need Postgres (the test runner creates and drops
 # its own database, runs migrations and boots the app, MEDUSA_SKILL §10):
@@ -14,12 +15,25 @@
 #           the container), the backend image is started in server mode and
 #           GET /health must return 200 (fresh-or-upgrade DB, safe migrate).
 #           Optional: VERIFY_DOCKER_NETWORK (e.g. "host" on Linux CI).
+#
+# --http-shard i/n   backends only: install, build the shared packages, then
+#           run only part i of n of the HTTP integration tests (Jest --shard).
+#           CI runs the parts as parallel jobs (DEV_FLOW §10).
+# VERIFY_SKIP_HTTP=1  skip the HTTP integration tests (CI runs them in the
+#           shard jobs instead).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TARGET="${1:-}"
 [ -n "$TARGET" ] || { echo "usage: scripts/verify.sh <category|category/app|all> [--image]"; exit 2; }
-IMAGE=0; [ "${2:-}" = "--image" ] && IMAGE=1
+IMAGE=0; HTTP_SHARD=""
+case "${2:-}" in
+  --image) IMAGE=1 ;;
+  --http-shard) HTTP_SHARD="${3:-}"
+    case "$HTTP_SHARD" in [0-9]*/[0-9]*) ;; *) echo "--http-shard needs i/n, e.g. 1/4"; exit 2 ;; esac ;;
+  "") ;;
+  *) echo "unknown option: $2"; exit 2 ;;
+esac
 
 if [ -z "${CONTAINER_CLI:-}" ]; then
   if command -v docker >/dev/null 2>&1; then CONTAINER_CLI=docker
@@ -70,6 +84,13 @@ for D in $DEPLOYABLES; do
     (cd packages/kh-locations && pnpm install --frozen-lockfile && pnpm build && pnpm test:unit)
   fi
 
+  if [ -n "$HTTP_SHARD" ]; then
+    case "$D" in */backend) ;; *) echo "--http-shard is for backends only ($D)"; exit 2 ;; esac
+    step "$D" "tests: http part $HTTP_SHARD (real Postgres)"
+    (cd "$D" && pnpm test:integration:http --shard="$HTTP_SHARD")
+    continue
+  fi
+
   step "$D" "build"
   (cd "$D" && pnpm build)
 
@@ -89,6 +110,10 @@ for D in $DEPLOYABLES; do
 
   case "$D" in
     */backend)
+      if [ "${VERIFY_SKIP_HTTP:-0}" = 1 ]; then
+        step "$D" "tests: unit, modules (http runs in the shard jobs)"
+        (cd "$D" && pnpm test:unit && pnpm test:integration:modules)
+      else
       step "$D" "tests: unit, modules, http (real Postgres)"
       # HTTP tests in VERIFY_HTTP_SHARDS halves (default 2), each a fresh Node
       # process: one process for every spec ran out of heap on the CI runner
@@ -96,6 +121,7 @@ for D in $DEPLOYABLES; do
       SHARDS="${VERIFY_HTTP_SHARDS:-2}"
       (cd "$D" && pnpm test:unit && pnpm test:integration:modules \
         && for i in $(seq 1 "$SHARDS"); do pnpm test:integration:http --shard="$i/$SHARDS" || exit 1; done)
+      fi
       ;;
     *)
       # Clients with their own unit tests (e.g. pos/pos-app, TASKS P2-10).
