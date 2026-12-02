@@ -20,6 +20,7 @@ import { Text } from "@modules/common/components/ui"
 import { useParams } from "next/navigation"
 import SearchDrawer from "./drawer"
 import SearchHit, { ProductHit } from "./hit"
+import useTranslatedTitles from "@lib/hooks/use-translated-titles"
 
 const HITS_PER_PAGE = 12
 const DEBOUNCE_MS = 250
@@ -43,6 +44,7 @@ const SearchPanel = ({
 
   const { query, refine } = useSearchBox({ queryHook })
   const { items } = useHits<ProductHit>()
+  const translatedTitles = useTranslatedTitles(items.map((hit) => hit.objectID))
   const { status, error } = useInstantSearch()
   const { isSettled } = useSearchSettled()
 
@@ -102,7 +104,7 @@ const SearchPanel = ({
               {items.map((hit) => (
                 <SearchHit
                   key={hit.objectID}
-                  hit={hit}
+                  hit={{ ...hit, title: translatedTitles[hit.objectID] ?? hit.title }}
                   onNavigate={onNavigate}
                   currencyCode={currencyCode}
                 />
