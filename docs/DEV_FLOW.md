@@ -16,7 +16,7 @@
 | All HTTP test parts at once (local) | `VERIFY_HTTP_PARALLEL=1 VERIFY_HTTP_SHARDS=4 scripts/verify.sh <category>/backend` | §5 Gate 3 |
 | One part of the HTTP tests, as CI runs it | `scripts/verify.sh <category>/backend --http-shard 2/4` | §10 |
 | Which apps CI will test for this branch | `scripts/test/affected.sh origin/main` | §10 |
-| Whole-stack smoke (production image, Redis, worker) | `scripts/test/stack-smoke.sh ecommerce` (~20 s with a built image) | §5 Gate 4 |
+| Whole-stack smoke (production image, Redis, worker) | `scripts/test/stack-smoke.sh <category>` (~20 s with a built image) | §5 Gate 4 |
 | Medusa upgrade | `scripts/update-medusa.sh <category>` on its own branch | §4 |
 | Local stack | `docker compose -f <category>/docker-compose.local.yml up -d` (Kiri, one stack at a time) | §5 Gate 2 |
 

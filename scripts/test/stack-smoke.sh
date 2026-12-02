@@ -61,11 +61,18 @@ fi
 step "start Postgres, Redis, server, worker (deadline 300 s)"
 compose up -d --wait --wait-timeout 300 postgres redis backend worker
 
-step "seed (Cambodia shop + demo catalog) and admin user"
-compose exec -T backend docker-entrypoint.sh medusa exec ./src/scripts/seed.js
-compose exec -T backend docker-entrypoint.sh medusa exec ./src/scripts/seed-initial-data.js
+step "seed and admin user"
+# Seeds and the key the shop uses, per category. Wholesale (B2B starter):
+# demo catalog, then its own channel and key (seed-b2b, newest key).
+case "$CAT" in
+  wholesale) SEEDS="seed-initial-data seed-b2b"; KEY_ORDER=desc ;;
+  *)         SEEDS="seed seed-initial-data";     KEY_ORDER=asc ;;
+esac
+for S in $SEEDS; do
+  compose exec -T backend docker-entrypoint.sh medusa exec "./src/scripts/$S.js"
+done
 compose exec -T backend docker-entrypoint.sh medusa user -e "$ADMIN_EMAIL" -p "$ADMIN_PASSWORD"
-PK=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select token from api_key where type = '"'"'publishable'"'"' and revoked_at is null order by created_at limit 1"' | tr -d '\r')
+PK=$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select token from api_key where type = '"'"'publishable'"'"' and revoked_at is null order by created_at '"$KEY_ORDER"' limit 1"' | tr -d '\r')
 [ -n "$PK" ] || { echo "no publishable key after seeding"; exit 1; }
 
 step "smoke checks ($CHECKS)"
