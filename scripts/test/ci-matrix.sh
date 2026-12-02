@@ -3,9 +3,11 @@
 #
 #   scripts/test/ci-matrix.sh <base-ref | --all>
 #
-# Prints two lines for $GITHUB_OUTPUT:
+# Prints three lines for $GITHUB_OUTPUT:
 #   verify=["ecommerce/backend","ecommerce/storefront",…]
 #   http=[{"backend":"ecommerce/backend","shard":"1/2"},…]
+#   smoke=["ecommerce",…]   categories whose backend is affected and that
+#                           have a stack smoke (<category>/docker-compose.test.yml)
 # Each is [] when nothing is affected. HTTP-test parts come from
 # scripts/test/ci-apps.txt.
 set -euo pipefail
@@ -13,10 +15,14 @@ cd "$(dirname "$0")/../.."
 
 AFFECTED=$(scripts/test/affected.sh "$1")
 
-V=""; H=""
+V=""; H=""; S=""
 for A in $AFFECTED; do
   V="$V,\"$A\""
   N=$(awk -v a="$A" '$1 == a {print $2}' scripts/test/ci-apps.txt)
+  case "$A" in
+    */backend) C=${A%/backend}
+      [ -f "$C/docker-compose.test.yml" ] && [ -f "scripts/test/smoke/$C.mjs" ] && S="$S,\"$C\"" ;;
+  esac
   case "$N" in
     ''|-) ;;
     *) for i in $(seq 1 "$N"); do H="$H,{\"backend\":\"$A\",\"shard\":\"$i/$N\"}"; done ;;
@@ -24,3 +30,4 @@ for A in $AFFECTED; do
 done
 echo "verify=[${V#,}]"
 echo "http=[${H#,}]"
+echo "smoke=[${S#,}]"

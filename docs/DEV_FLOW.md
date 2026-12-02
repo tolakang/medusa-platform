@@ -16,6 +16,7 @@
 | All HTTP test parts at once (local) | `VERIFY_HTTP_PARALLEL=1 VERIFY_HTTP_SHARDS=4 scripts/verify.sh <category>/backend` | §5 Gate 3 |
 | One part of the HTTP tests, as CI runs it | `scripts/verify.sh <category>/backend --http-shard 2/4` | §10 |
 | Which apps CI will test for this branch | `scripts/test/affected.sh origin/main` | §10 |
+| Whole-stack smoke (production image, Redis, worker) | `scripts/test/stack-smoke.sh ecommerce` (~20 s with a built image) | §5 Gate 4 |
 | Medusa upgrade | `scripts/update-medusa.sh <category>` on its own branch | §4 |
 | Local stack | `docker compose -f <category>/docker-compose.local.yml up -d` (Kiri, one stack at a time) | §5 Gate 2 |
 
@@ -124,6 +125,8 @@ Minimum test set per task:
 ```bash
 scripts/verify.sh <category>/<app> --image      # builds from the repo root (BUILD_PLAN §7.1)
 ```
+Categories with a stack smoke also run `scripts/test/stack-smoke.sh <category>` (server + worker + Redis together, one order end to end).
+
 Backend: the image runs once with `MEDUSA_WORKER_MODE=server` (`/health` and `/app/` return 200) and once as `worker` with `DISABLE_MEDUSA_ADMIN=true` and `RUN_MIGRATIONS=false` (still running after 25 s). Clients: the standalone server answers on its port.
 
 **Screen check** for any change a user sees (storefront, portal, POS app, admin widget): open the changed screen in a browser on the local stack, do the task's main flow once, and check a phone-width view for client screens. Write what you checked (page, action, result) in the PR. For client bundles, confirm no server-only code reached the browser chunks.
@@ -222,6 +225,7 @@ After every finished task or phase, **before the PR is merged and pushed to `mai
    - `changes`: which apps to test. On a PR, only the apps the diff touches (`scripts/test/affected.sh origin/main`): an app's own folder → that app; `packages/<pkg>/**` → the apps that depend on it; Markdown and local-only files → none; anything else (`scripts/**`, `.github/**`, root manifests, lockfile) → every app. On `main`: every app. The run's summary page lists the apps tested.
    - `verify (<app>)`: `scripts/verify.sh <app> --image` for each of those apps, except the backends' HTTP integration tests (`VERIFY_SKIP_HTTP=1`).
    - `http-tests (<backend> i/n)`: those backends' HTTP integration tests, split into parts that run at the same time (`scripts/verify.sh <backend> --http-shard i/n`, Jest `--shard`). Part counts are in `scripts/test/ci-apps.txt`; add one when a backend's slowest part passes ~6 minutes.
+   - `stack-smoke (<category>)`: for each affected category with a `<category>/docker-compose.test.yml`: `scripts/test/stack-smoke.sh <category>` starts the production image with Redis and a separate worker, seeds it, places an order by API, checks it in the admin and checks the worker handled `order.placed` (`docs/TEST_STRATEGY.md` L4).
    - `ci-ok`: passes only when all of the above passed; a job counts as passed when it was skipped because no app was affected. It is the one check the `protect main` ruleset requires.
    A new app needs a line in `scripts/test/ci-apps.txt` (backends with their part count); `guard` fails otherwise. To see what a branch will test: `scripts/test/affected.sh origin/main`.
 3. If CI fails, go back to the fix cycle (§6), treating the CI log as the captured error.
