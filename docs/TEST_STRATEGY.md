@@ -33,7 +33,7 @@ L0–L3 stay as they are (DEV_FLOW Gates 1–5). L4–L9 are new.
 
 ## 2. What each new layer checks, per category
 
-### L4 Stack smoke (API level, `scripts/test/stack-smoke.sh <category>`; ecommerce built in T-03)
+### L4 Stack smoke (API level, `scripts/test/stack-smoke.sh <category>`; ecommerce built in T-03, the other five in T-04)
 Common to every backend: `/health` 200 on server; worker running; `/app/` 200; `db:migrate` printed no prompt; seed ran; Store API lists products with a price in USD; Khmer locale present (`/store/locales`).
 
 | Category | Main flow by API | Worker side effect checked |
@@ -41,7 +41,7 @@ Common to every backend: `/health` 200 on server; worker running; `/app/` 200; `
 | ecommerce | cart → Cambodian address (province/khan/postal) → shipping option → system payment → complete → order | order-placed subscriber ran (notification row / log line), stock reserved |
 | pos | the same online flow + a POS sale on shared stock | stock decreases for both channels |
 | booking-services | slot list → hold → cart → complete → booking confirmed; cancel → refund note | hold expiry job releases a slot |
-| wholesale | company buyer login → quote request → merchant accepts → order | approval / quote events handled |
+| wholesale | guest refused by the catalog → buyer registers → company + employee → order (T-04; quotes later in E2E) | invoice created by the worker |
 | reseller | seller shop domain resolves → order → commission row | commission subscriber ran |
 | marketplace | vendor product → customer order → order split per vendor | vendor order created |
 

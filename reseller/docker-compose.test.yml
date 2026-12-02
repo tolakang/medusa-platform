@@ -1,0 +1,84 @@
+# reseller: stack smoke test (TASKS T-04, docs/TEST_STRATEGY.md L4).
+# Run it with scripts/test/stack-smoke.sh reseller, not by hand.
+# Production images, Redis and a separate worker, like Dokploy. No host
+# ports: the smoke runner talks to the backend inside this network, so the
+# test stack can run next to docker-compose.local.yml and other test stacks
+# (each run has its own compose project name). Data is thrown away.
+services:
+  postgres:
+    image: docker.io/library/postgres:15-alpine
+    environment:
+      POSTGRES_USER: medusa
+      POSTGRES_PASSWORD: medusa
+      POSTGRES_DB: reseller
+    # Test data only: in memory, crash safety off (T-01).
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medusa -d reseller"]
+      interval: 2s
+      retries: 60
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  backend:
+    image: ${SMOKE_IMAGE:-reseller-backend:smoke}
+    build:
+      context: ..   # repo root (BUILD_PLAN.md §5.3)
+      dockerfile: reseller/backend/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    # No curl in the slim image; Node 22 has fetch.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 100
+    environment: &backend-env
+      NODE_ENV: production
+      PORT: "9000"
+      DATABASE_URL: postgres://medusa:medusa@postgres:5432/reseller
+      DATABASE_SSL: "false"
+      REDIS_URL: redis://redis:6379
+      MEDUSA_FF_CACHING: "true"
+      JWT_SECRET: smoke-jwt-secret
+      COOKIE_SECRET: smoke-cookie-secret
+      ORDER_ACCESS_SECRET: smoke-order-access-secret
+      SESSION_COOKIE_SECURE: "false"
+      STOREFRONT_URL: http://storefront.invalid
+      STORE_CORS: http://storefront.invalid
+      ADMIN_CORS: http://backend:9000
+      AUTH_CORS: http://backend:9000
+      # Empty tokens and keys: email and Telegram only log (no messages sent).
+      SELLER_CORS: http://portal.invalid
+      SELLER_PORTAL_URL: http://portal.invalid
+      MEDUSA_WORKER_MODE: server
+      DISABLE_MEDUSA_ADMIN: "false"
+      RUN_MIGRATIONS: "true"
+
+  worker:
+    image: ${SMOKE_IMAGE:-reseller-backend:smoke}
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+      MEDUSA_WORKER_MODE: worker
+      DISABLE_MEDUSA_ADMIN: "true"
+      RUN_MIGRATIONS: "false"
+
+  # The smoke checks (scripts/test/smoke/reseller.mjs, shared shop.mjs): plain Node 22, no
+  # packages. Started by stack-smoke.sh with `compose run`.
+  smoke:
+    image: docker.io/library/node:22-alpine
+    profiles: [smoke]
+    working_dir: /smoke
+    volumes: ["../scripts/test/smoke:/smoke:ro"]
+    environment:
+      BACKEND_URL: http://backend:9000
+    depends_on:
+      backend: { condition: service_healthy }

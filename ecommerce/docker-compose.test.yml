@@ -69,7 +69,7 @@ services:
       DISABLE_MEDUSA_ADMIN: "true"
       RUN_MIGRATIONS: "false"
 
-  # The smoke checks (scripts/test/smoke/ecommerce.mjs): plain Node 22, no
+  # The smoke checks (scripts/test/smoke/ecommerce.mjs, shared shop.mjs): plain Node 22, no
   # packages. Started by stack-smoke.sh with `compose run`.
   smoke:
     image: docker.io/library/node:22-alpine
