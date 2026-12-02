@@ -9,7 +9,7 @@ Customer storefront for the marketplace category (BUILD_PLAN §9.6). Standard: `
 **P6-08:** checkout completes through the backend's `POST /store/carts/:id/complete-vendor` (`placeOrder` in `src/lib/data/cart.ts`), which also makes one order per vendor; product pages say "Sold by" with a link to the vendor's shop page `/[countryCode]/vendors/[handle]` (`src/lib/data/vendors.ts`).
 
 Still in force from the copy and the starter (plan §7.2):
-- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.22.6**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
+- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.23.1**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
 - `output: "standalone"` in `next.config.js`; image host from `S3_IMAGE_HOSTNAME` / `S3_IMAGE_PATHNAME`.
 - `src/lib/config.ts`: server-side calls prefer the runtime `MEDUSA_BACKEND_URL` (private URL); `src/middleware.ts` uses the public `NEXT_PUBLIC_MEDUSA_BACKEND_URL`.
 - `products/[handle]/page.tsx` is `force-dynamic` (TASKS F-015).

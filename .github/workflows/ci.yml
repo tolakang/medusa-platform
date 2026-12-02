@@ -1,5 +1,6 @@
 # CI gate (BUILD_PLAN.md §6.3, §8.2; docs/DEV_FLOW.md §10). One verify job per
-# app; add a matrix entry when a new app gets app code.
+# app, plus parallel HTTP-test parts per backend (http-tests); add matrix
+# entries when a new app gets app code.
 # Branch protection requires only `ci-ok` (bottom), which needs every job.
 name: ci
 
@@ -73,6 +74,8 @@ jobs:
       CONTAINER_CLI: docker
       VERIFY_DOCKER_NETWORK: host
       VERIFY_DATABASE_URL: postgres://medusa:medusa@localhost:5432/verify
+      # Backend HTTP integration tests run in the http-tests job, in parts.
+      VERIFY_SKIP_HTTP: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -86,14 +89,68 @@ jobs:
       - name: Verify (DEV_FLOW Gates 1-4)
         run: scripts/verify.sh ${{ matrix.deployable }} --image
 
+  # Backend HTTP integration tests, split into parts that run at the same
+  # time (Jest --shard). Each spec boots its own app and database, so one
+  # job ran them one by one for up to 30 minutes (booking). Give a backend
+  # more parts when its job gets slow: one part per ~12 spec files.
+  http-tests:
+    name: http-tests (${{ matrix.backend }} ${{ matrix.shard }})
+    needs: guard
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { backend: ecommerce/backend, shard: 1/2 }
+          - { backend: ecommerce/backend, shard: 2/2 }
+          - { backend: pos/backend, shard: 1/2 }
+          - { backend: pos/backend, shard: 2/2 }
+          - { backend: booking-services/backend, shard: 1/4 }
+          - { backend: booking-services/backend, shard: 2/4 }
+          - { backend: booking-services/backend, shard: 3/4 }
+          - { backend: booking-services/backend, shard: 4/4 }
+          - { backend: wholesale/backend, shard: 1/1 }
+          - { backend: reseller/backend, shard: 1/2 }
+          - { backend: reseller/backend, shard: 2/2 }
+          - { backend: marketplace/backend, shard: 1/2 }
+          - { backend: marketplace/backend, shard: 2/2 }
+    services:
+      postgres:
+        image: docker.io/library/postgres:15-alpine
+        env:
+          POSTGRES_USER: medusa
+          POSTGRES_PASSWORD: medusa
+          POSTGRES_DB: verify
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medusa" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: medusa
+      DB_PASSWORD: medusa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ matrix.backend }}/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ${{ matrix.backend }}/pnpm-lock.yaml
+      - name: HTTP integration tests (DEV_FLOW Gate 3, part ${{ matrix.shard }})
+        run: scripts/verify.sh ${{ matrix.backend }} --http-shard ${{ matrix.shard }}
+
   # The one check the `protect main` ruleset requires (owner, 2026-11-04).
-  # It passes only when guard and every verify matrix job passed, so a new
+  # It passes only when guard and every verify and http-tests job passed, so a new
   # app added to the matrix is covered without editing the ruleset,
   # and PR auto-merge waits for the whole CI. `if: always()` makes it run
   # (and fail) when a needed job failed or was skipped, instead of being
   # skipped itself, which a required check would treat as passing.
   ci-ok:
-    needs: [guard, verify]
+    needs: [guard, verify, http-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -101,6 +158,7 @@ jobs:
         env:
           GUARD: ${{ needs.guard.result }}
           VERIFY: ${{ needs.verify.result }}
+          HTTP: ${{ needs.http-tests.result }}
         run: |
-          echo "guard: $GUARD, verify: $VERIFY"
-          test "$GUARD" = success && test "$VERIFY" = success
+          echo "guard: $GUARD, verify: $VERIFY, http-tests: $HTTP"
+          test "$GUARD" = success && test "$VERIFY" = success && test "$HTTP" = success

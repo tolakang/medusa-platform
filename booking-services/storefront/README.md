@@ -5,7 +5,7 @@ Customer storefront for the booking services category (BUILD_PLAN §9.3). Standa
 **Copied from `ecommerce/storefront` at `main` `26c3d97`** (2026-11-04, TASKS F-044). It talks to `booking-services/backend`, so PayWay checkout, the Cambodia address and phone rules, Telegram contact, CAPTCHA, wishlist, account emails and revalidation work as in Ecommerce. On top: service pages by booking kind, the slot picker and Account → Bookings.
 
 Still in force from the copy and the starter (plan §7.2):
-- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.22.6**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
+- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.23.1**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
 - Package name `booking-services-storefront`; `.guard-baseline` is `776911e ecommerce/storefront`.
 - `output: "standalone"` in `next.config.js`; image host from `S3_IMAGE_HOSTNAME` / `S3_IMAGE_PATHNAME`.
 - `src/lib/config.ts`: server-side calls prefer the runtime `MEDUSA_BACKEND_URL` (private URL); `src/middleware.ts` uses the public `NEXT_PUBLIC_MEDUSA_BACKEND_URL`.

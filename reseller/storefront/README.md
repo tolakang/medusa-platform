@@ -10,7 +10,7 @@ Customer storefront for the reseller category (BUILD_PLAN §9.5). Standard: `BUI
 **P5-07, multi-tenant:** one deployment serves every seller's domain. `src/lib/data/seller.ts` maps the request's `Host` (or the `path` cookie from `/api/seller/<handle>`) to the seller's publishable key through the backend's `GET /store/sellers/resolve` (cached 300 s); `src/lib/config.ts` sends it with every request (server side from the host, browser side from the `<meta>` the root layout writes). No seller → your own channel (`NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`). Browser search on a seller's domain needs that origin in the backend's `STORE_CORS`.
 
 Still in force from the copy and the starter (plan §7.2):
-- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.22.6**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
+- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.23.1**, `"catalog:"`); pnpm from the root `packageManager`. Next.js **16.4.5**.
 - `output: "standalone"` in `next.config.js`; image host from `S3_IMAGE_HOSTNAME` / `S3_IMAGE_PATHNAME`.
 - `src/lib/config.ts`: server-side calls prefer the runtime `MEDUSA_BACKEND_URL` (private URL); `src/middleware.ts` uses the public `NEXT_PUBLIC_MEDUSA_BACKEND_URL`.
 - `products/[handle]/page.tsx` is `force-dynamic` (TASKS F-015).

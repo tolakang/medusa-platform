@@ -2,7 +2,7 @@
 
 Next.js B2B buyer shop for the wholesale category. Standard: `BUILD_PLAN.md` §7.2; scope: §6.4 (TASKS P4-08).
 
-**Starter:** `medusajs/b2b-starter` `apps/storefront` at commit **`f352e3c`** (2026-11-09, Medusa 2.22.6, Next.js 16.3.8). Here: Next.js **16.4.5**; `@medusajs/*` from the root catalog (2.22.6, `"catalog:"`); pnpm from the root `packageManager`.
+**Starter:** `medusajs/b2b-starter` `apps/storefront` at commit **`f352e3c`** (2026-11-09, Medusa 2.22.6, Next.js 16.3.8). Here: Next.js **16.4.5**; `@medusajs/*` from the root catalog (2.23.1, `"catalog:"`); pnpm from the root `packageManager`.
 
 ## What buyers get
 

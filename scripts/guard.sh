@@ -217,6 +217,20 @@ if [ "$TARGET" = all ]; then
     grep -qE "^[[:space:]]*- $D[[:space:]]*$" .github/workflows/ci.yml || MISSING="$MISSING $D"
   done
   [ -z "$MISSING" ] && pass "every app is in the CI matrix" || fail "not in the CI matrix (.github/workflows/ci.yml):$MISSING"
+
+  # Backends skip HTTP tests in verify (VERIFY_SKIP_HTTP), so every part
+  # 1..n of each backend must be listed in the http-tests job.
+  BAD=""
+  for D in $DEPLOYABLES; do
+    case "$D" in */backend) ;; *) continue ;; esac
+    N=$(grep -oE "backend: $D, shard: [0-9]+/[0-9]+" .github/workflows/ci.yml | head -1 | sed -E 's#.*/##')
+    if [ -z "$N" ]; then BAD="$BAD $D(none)"; continue; fi
+    for i in $(seq 1 "$N"); do
+      grep -qE "backend: $D, shard: $i/$N \}" .github/workflows/ci.yml || BAD="$BAD $D($i/$N)"
+    done
+    [ "$(grep -cE "backend: $D, shard: " .github/workflows/ci.yml)" = "$N" ] || BAD="$BAD $D(count)"
+  done
+  [ -z "$BAD" ] && pass "every backend's HTTP-test parts are in CI" || fail "http-tests parts missing or uneven (.github/workflows/ci.yml):$BAD"
 fi
 
 echo

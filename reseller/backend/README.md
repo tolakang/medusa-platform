@@ -1,6 +1,6 @@
 # reseller / backend
 
-Medusa **2.22.6** backend for the reseller category (sellers sell your products on their own domains, you ship; BUILD_PLAN §9.5). One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1. Medusa reference: `docs/MEDUSA_SKILL.md`.
+Medusa **2.23.1** backend for the reseller category (sellers sell your products on their own domains, you ship; BUILD_PLAN §9.5). One image, deployed twice (server + worker). Standard: `BUILD_PLAN.md` §7.1. Medusa reference: `docs/MEDUSA_SKILL.md`.
 
 **Copied from `ecommerce/backend` at `main` `847465d`** (TASKS Phase 5, owner 2026-11-10: "1" = full copy of Ecommerce; F-061), tracked files only: PayWay, Resend, Telegram, Cambodia contact rules, anti-abuse, account emails, admin 2FA, wishlist and upload limits work the same here.
 - Package `reseller-backend`; the Dockerfile, entrypoint, `.env.example` and comments name `reseller/*` (database `reseller`, `reseller-postgres`, `reseller-redis`).
@@ -12,7 +12,7 @@ Medusa **2.22.6** backend for the reseller category (sellers sell your products 
 ---
 
 Still in force from the Ecommerce copy and the starter (plan §7.1):
-- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.22.6**, `"catalog:"`); pnpm from the root `packageManager`. Shared code (PayWay, seeds, …) comes from `packages/medusa-core` in library mode.
+- Part of the root pnpm workspace: no own lockfile; `@medusajs/*` come from the root catalog (**2.23.1**, `"catalog:"`); pnpm from the root `packageManager`. Shared code (PayWay, seeds, …) comes from `packages/medusa-core` in library mode.
 - Env-driven `medusa-config.ts`: Redis modules (caching, event bus, workflow engine, locking), S3, worker mode, admin, `DATABASE_SSL`.
 - The starter's demo seed lives in `src/scripts/seed-initial-data.ts` (not a migration script), run by hand; it reuses Medusa's first-boot store, sales channel and key (TASKS F-017) and keeps the store's default currency (F-101).
 - Scripts `typecheck`, `predeploy` (safe migrate flags), `seed:*`.
