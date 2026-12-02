@@ -45,7 +45,7 @@ Common to every backend: `/health` 200 on server; worker running; `/app/` 200; `
 | reseller | seller shop domain resolves → order → commission row | commission subscriber ran |
 | marketplace | vendor product → customer order → order split per vendor | vendor order created |
 
-### L5 Browser E2E (Playwright, `e2e/<category>/*.spec.ts`; ecommerce `@smoke` built in T-05; pos, reseller, marketplace and the admin sign-in + Locations widget in T-06a; booking and wholesale in T-06b)
+### L5 Browser E2E (Playwright, `e2e/<category>/*.spec.ts`; ecommerce `@smoke` built in T-05; pos, reseller, marketplace and the admin sign-in + Locations widget in T-06a; booking and wholesale in T-06b; POS app and portals in T-06c)
 Tag `@smoke` = 1–2 journeys per category for PRs; the rest nightly.
 
 | Category | Journeys |
@@ -58,7 +58,7 @@ Tag `@smoke` = 1–2 journeys per category for PRs; the rest nightly.
 | reseller | seller portal: pick products, set price; buyer buys on the seller's shop |
 | marketplace | vendor portal: add product; customer buys; vendor sees its order |
 
-Every test runs at desktop (1280×800) and phone (390×844) size, with an accessibility check (`@axe-core/playwright`, fail on serious and critical issues only) on the pages it visits. Known issues sit in `e2e/a11y.ts` with their finding (F-117; wholesale's starter-wide rules F-118 via `knownRules`) until fixed.
+Every test runs at desktop (1280×800) and phone (390×844) size, with an accessibility check (`@axe-core/playwright`, fail on serious and critical issues only) on the pages it visits. Known issues sit in `e2e/a11y.ts` with their finding until fixed (F-117 and F-118 were fixed in T-06c; the list is empty).
 
 How the test stack serves the storefront (T-05): the browser shares the storefront container's network and opens `http://localhost:8000`, because the storefront's cookies are `Secure` in production and browsers accept those over http only on localhost; the storefront image is built with the fixed key `pk_e2e_<category>`, and `e2e.sh` gives the seeded key that token after seeding.
 
@@ -199,7 +199,7 @@ DEV_FLOW Gates 1–5 and their numbers; the evidence and fix-cycle rules; `verif
 | T-03 | `docker-compose.test.yml` + `stack-smoke.sh` for **ecommerce**; CI job | green 10 runs in a row locally and in CI |
 | T-04 | Stack smoke for the other five categories | same |
 | T-05 | Playwright setup + ecommerce `@smoke` journeys (desktop + phone + axe) | same; trace on failure |
-| T-06 | E2E for the other categories and admin widgets (a: shop copies + admin; b: booking, wholesale; c: apps and portals) | same |
+| T-06 | E2E for the other categories and admin widgets (a: shop copies + admin; b: booking, wholesale; c: apps, portals, accessibility fixes; d: admin widget saves) | same |
 | T-07 | `upgrade.sh` + CI job on migration / upgrade PRs | catches a deliberately unsafe test migration |
 | T-08 | `run.sh` local orchestrator with Kiri budget; DEV_FLOW quick reference updated | one command runs L0–L5 for a category |
 | T-09 | `nightly.yml`: full E2E, upgrade, resilience, k6, Grype, audit; issue on failure | 7 nights green or failures triaged |

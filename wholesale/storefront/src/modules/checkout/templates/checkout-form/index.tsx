@@ -38,7 +38,7 @@ export default async function CheckoutForm({
     <div>
       <div className="w-full grid grid-cols-1 gap-y-2">
         <LocalizedClientLink
-          className="flex items-baseline gap-2 text-sm text-neutral-400 hover:text-neutral-500"
+          className="flex items-baseline gap-2 text-sm text-neutral-500 hover:text-neutral-700"
           href="/cart"
         >
           <Button variant="secondary">

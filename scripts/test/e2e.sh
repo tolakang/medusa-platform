@@ -25,7 +25,7 @@ grep -q '^  storefront:' "$FILE" || { echo "$FILE has no storefront service"; ex
 
 TAG=e2e
 . scripts/test/lib/stack.sh
-LOG_SERVICES="storefront backend worker"
+LOG_SERVICES="storefront portal backend worker"
 export E2E_STOREFRONT_IMAGE="${E2E_STOREFRONT_IMAGE:-$CAT-storefront:e2e}"
 
 if [ "$E2E_STOREFRONT_IMAGE" = "$CAT-storefront:e2e" ]; then
@@ -44,6 +44,13 @@ stack_sql "update api_key set token = '$KEY' where token = '$PK'" >/dev/null
 
 step "start the storefront (deadline 180 s)"
 compose --profile e2e up -d --wait --wait-timeout 180 storefront
+# Categories with a portal or POS app (TASKS T-06c): it runs in the
+# storefront's network on port 3000.
+if grep -q '^  portal:' "$FILE"; then
+  step "build and start the portal (deadline 180 s)"
+  [ -n "${E2E_PORTAL_IMAGE:-}" ] || compose --profile e2e build portal
+  compose --profile e2e up -d --wait --wait-timeout 180 portal
+fi
 
 step "Playwright (e2e/$CAT, desktop + phone)"
 rm -rf e2e/report e2e/results

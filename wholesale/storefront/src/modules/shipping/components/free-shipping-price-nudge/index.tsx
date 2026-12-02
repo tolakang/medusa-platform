@@ -131,7 +131,7 @@ function FreeShippingPopup({
       <div className="w-[400px] bg-black text-white p-6 rounded-lg ">
         <div className="pb-4">
           <div className="space-y-3">
-            <div className="flex justify-between text-[15px] text-neutral-400">
+            <div className="flex justify-between text-[15px] text-neutral-500">
               <div>
                 {price.target_reached ? (
                   <div className="flex items-center gap-1.5">

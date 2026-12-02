@@ -2,6 +2,12 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
+/* Accessibility (TASKS F-117): Medusa UI's interactive blue is below the
+   WCAG AA 4.5:1 contrast on white; blue-700 passes (5.9:1). */
+:root {
+  --fg-interactive: rgba(29, 78, 216, 1);
+}
+
 @layer utilities {
   /* Chrome, Safari and Opera */
   .no-scrollbar::-webkit-scrollbar {

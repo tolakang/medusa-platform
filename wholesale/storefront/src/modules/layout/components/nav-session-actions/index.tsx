@@ -8,7 +8,10 @@ import { RequestQuoteConfirmation } from "@/modules/quotes/components/request-qu
 import { RequestQuotePrompt } from "@/modules/quotes/components/request-quote-prompt"
 
 const QuoteButton = () => (
-  <button className="flex gap-1.5 items-center rounded-2xl bg-none shadow-none border-none hover:bg-neutral-100 px-2 py-1">
+  <button
+    aria-label="Request a quote"
+    className="flex gap-1.5 items-center rounded-2xl bg-none shadow-none border-none hover:bg-neutral-100 px-2 py-1"
+  >
     <FilePlus />
     <span className="hidden small:inline-block">Quote</span>
   </button>
