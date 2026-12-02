@@ -859,3 +859,38 @@ Fresh for production; never copy a staging value.
 4. Run the smoke test (§9).
 
 **Rollback** (plan §8.2) = redeploy the previous commit, plus `medusa db:rollback` of the migrated modules, or a restore of that backup.
+
+---
+
+## 12. Optional: build the images on your Mac with Kiri
+
+Use this when the server is too slow or short on memory to build. Dokploy cannot call Kiri on your Mac: you build and push the image yourself, and Dokploy only pulls it. Git pushes then no longer deploy by themselves. Staging only; production keeps building from `release/ecommerce` (§11).
+
+**1. Server CPU.** In the Dokploy server terminal run `uname -m`: `x86_64` → `linux/amd64`, `aarch64` → `linux/arm64`. The image must match, or the container exits with `exec format error`. Staging is `aarch64` (checked 2026-12-01), so the commands below use `linux/arm64`.
+
+**2. Build on the Mac**, from the repo root (the Docker Context Path is `.`, as in §2–§4):
+```bash
+~/.kiri/bin/kiri build --platform linux/arm64 -f ecommerce/backend/Dockerfile -t ghcr.io/<github user>/ecommerce-backend:staging .
+```
+The storefront's `NEXT_PUBLIC_*`, `S3_IMAGE_HOSTNAME` and `S3_IMAGE_PATHNAME` values are fixed at build time: pass the same values as its Dokploy **Build-time Arguments** (§4), one `--build-arg NAME=value` each:
+```bash
+~/.kiri/bin/kiri build --platform linux/arm64 -f ecommerce/storefront/Dockerfile --build-arg NEXT_PUBLIC_MEDUSA_BACKEND_URL=https://<api host> --build-arg NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=<pk_…> --build-arg S3_IMAGE_HOSTNAME=<storage host> -t ghcr.io/<github user>/ecommerce-storefront:staging .
+```
+Kiri builds with Forge and falls back to BuildKit by itself (`kiri builder check`); the build shows in `kiri ui --view builds`.
+
+**3. Push** (GitHub token with `write:packages`; type it at the prompt, never in chat):
+```bash
+~/.kiri/bin/docker --context kiri login ghcr.io -u <github user>
+```
+```bash
+~/.kiri/bin/docker --context kiri push ghcr.io/<github user>/ecommerce-backend:staging
+```
+
+**4. Dokploy.**
+1. **Settings → Registry** → add `ghcr.io`, your GitHub user, a token with only `read:packages`.
+2. `ecommerce-backend` → **General → Provider → Docker**: image `ghcr.io/<github user>/ecommerce-backend:staging`, the registry from step 1. Environment variables stay as they are.
+3. `ecommerce-worker`: the **same** backend image (it differs only by its env, §3).
+4. `ecommerce-storefront`: the storefront image.
+5. **Deploy** each one, then run the smoke test (§9).
+
+Every later change: build → push → **Deploy** in Dokploy. To go back to server builds, set the Provider to GitHub again with the values in §2–§4.
