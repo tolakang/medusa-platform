@@ -165,14 +165,14 @@ settings:
 catalogs:
   default:
     '@medusajs/js-sdk':
-      specifier: 2.22.6
-      version: 2.22.6
+      specifier: 2.23.1
+      version: 2.23.1
     '@medusajs/types':
-      specifier: 2.22.6
-      version: 2.22.6
+      specifier: 2.23.1
+      version: 2.23.1
     '@medusajs/ui-preset':
-      specifier: 2.22.6
-      version: 2.22.6
+      specifier: 2.23.1
+      version: 2.23.1
 
 overrides:
   tsconfig-paths: ^4.2.0
@@ -183,7 +183,7 @@ importers:
     dependencies:
       '@medusajs/js-sdk':
         specifier: 'catalog:'
-        version: 2.22.6
+        version: 2.23.1
       next:
         specifier: 16.4.5
         version: 16.4.5(@types/node@22.20.5)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
@@ -199,10 +199,10 @@ importers:
     devDependencies:
       '@medusajs/types':
         specifier: 'catalog:'
-        version: 2.22.6
+        version: 2.23.1
       '@medusajs/ui-preset':
         specifier: 'catalog:'
-        version: 2.22.6(tailwindcss@3.4.19)
+        version: 2.23.1(tailwindcss@3.4.19)
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -409,27 +409,27 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@medusajs/js-sdk@2.22.6':
-    resolution: {integrity: sha512-YGYUytnY9GaRyaNVKTrwq68y98GYMqrdEqmobp4N0+Iym9fV/LLUZNCQ3TQViTi/MVLBSpgf50oN6Plhc3ahdg==}
+  '@medusajs/js-sdk@2.23.1':
+    resolution: {integrity: sha512-epSZWlP7WblLU3UMi4DbWFIz0hDh2Rd2EyUqKwpMp7OlhncRk1RTdfxSDrvizHO3IcKD+8dUULjwadzm78+3kw==}
     engines: {node: '>=22.22.0'}
 
-  '@medusajs/types@2.22.6':
-    resolution: {integrity: sha512-SNPY7Scxsq7N4PK63bSCfCjbPm4glkYmqGNLHXu+F5P9vjPtd3hAL790nvk/JyWgAf6dOHrVp22261391q0bVw==}
+  '@medusajs/types@2.23.1':
+    resolution: {integrity: sha512-npM1qd6mjuaTNgquCYBdH4TC6jCVG7i6MTS6nSXUROh61vim/+DFkEnAodMC6nSmy+lwllv14oDrWEC/SLU7NA==}
     engines: {node: '>=22.22.0'}
     peerDependencies:
-      express: ^4.21.0
-      ioredis: ^5.11.1
+      express: ^5.3.0
+      redis: ^6.3.0
       vite: '>=5'
     peerDependenciesMeta:
       express:
         optional: true
-      ioredis:
+      redis:
         optional: true
       vite:
         optional: true
 
-  '@medusajs/ui-preset@2.22.6':
-    resolution: {integrity: sha512-Q1L4iefImN5KNrFtAKjjYgkZtHVPMI6XgTHLoMxd/Gq+Qgt9cHLKlhK1HsWfI+8yjo5jBlTvdZFPCPxz0Az1oA==}
+  '@medusajs/ui-preset@2.23.1':
+    resolution: {integrity: sha512-+cbfgfaI0UDDm7cTtAQ49bGIgQk3QSlgtJ2lahoBZZ4DHGPmlEvH8aejG0gCDKAaqOTV8U1zwL4OUu2Q9A0Mug==}
     peerDependencies:
       tailwindcss: ^3.4.3 || ^4.0.0
 
@@ -1120,16 +1120,16 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@medusajs/js-sdk@2.22.6':
+  '@medusajs/js-sdk@2.23.1':
     dependencies:
       fetch-event-stream: 0.1.6
       qs: 6.16.1
 
-  '@medusajs/types@2.22.6':
+  '@medusajs/types@2.23.1':
     dependencies:
       bignumber.js: 11.1.5
 
-  '@medusajs/ui-preset@2.22.6(tailwindcss@3.4.19)':
+  '@medusajs/ui-preset@2.23.1(tailwindcss@3.4.19)':
     dependencies:
       tailwindcss: 3.4.19
       tailwindcss-animate: 1.0.7(tailwindcss@3.4.19)
