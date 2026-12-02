@@ -18,6 +18,9 @@ ARG NODE_VERSION=22
 # ---------- build ----------
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /repo
+# pnpm store in a BuildKit cache mount: rebuilds reuse downloaded packages
+# (TASKS T-01). The image never contains it.
+ENV npm_config_store_dir=/pnpm-store
 
 # Optional: absolute backend URL baked into the admin dashboard.
 # Leave empty when the admin is served by this same app (recommended).
@@ -35,7 +38,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/medusa-core/package.json packages/medusa-core/pnpm-lock.yaml packages/medusa-core/
 COPY packages/kh-locations/package.json packages/kh-locations/pnpm-lock.yaml packages/kh-locations/
 COPY ecommerce/backend/package.json ecommerce/backend/pnpm-lock.yaml ecommerce/backend/
-RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    npm install -g "$(node -p "require('./package.json').packageManager")" \
  && pnpm install --frozen-lockfile --filter ecommerce-backend...
 
 # The shared packages first: the backend imports their built output
@@ -50,7 +54,8 @@ RUN pnpm --filter @medusa-platform/kh-locations build \
 # Production install: `medusa build` copies package.json as is, so its
 # "catalog:" versions can't be installed inside .medusa/server. pnpm deploy
 # (pnpm >= 12.2) resolves them into a portable node_modules (SC-1 proof).
-RUN pnpm --filter ecommerce-backend --prod deploy /prod \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    pnpm --filter ecommerce-backend --prod deploy /prod \
  && mkdir /out \
  && cp -R /prod/node_modules /out/node_modules \
  && cp -R ecommerce/backend/.medusa/server/. /out/

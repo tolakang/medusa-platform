@@ -12,6 +12,8 @@
 | All gates for one app | `scripts/verify.sh <category>/<app> --image` | §5 |
 | Guardrails | `scripts/guard.sh <category\|all>` | §5 Gate 5 |
 | One HTTP test file (fast loop) | `cd <category>/backend && pnpm test:integration:http integration-tests/http/<file>.spec.ts` | §5 Gate 3 |
+| Fast test Postgres on Kiri (in memory) | `scripts/test/pg.sh up`, then `eval "$(scripts/test/pg.sh env)"` | §5 |
+| All HTTP test parts at once (local) | `VERIFY_HTTP_PARALLEL=1 VERIFY_HTTP_SHARDS=4 scripts/verify.sh <category>/backend` | §5 Gate 3 |
 | One part of the HTTP tests, as CI runs it | `scripts/verify.sh <category>/backend --http-shard 2/4` | §10 |
 | Medusa upgrade | `scripts/update-medusa.sh <category>` on its own branch | §4 |
 | Local stack | `docker compose -f <category>/docker-compose.local.yml up -d` (Kiri, one stack at a time) | §5 Gate 2 |
@@ -108,7 +110,8 @@ pnpm test:integration:modules   # src/modules/*/__tests__
 pnpm test:integration:http      # integration-tests/http (routes, workflows, hooks); real Postgres
 ```
 - While you work, run only the file you're changing: `pnpm test:integration:http integration-tests/http/<file>.spec.ts`. Run the whole set before you commit.
-- Every HTTP spec file boots its own app and database (~30–60 s each). `verify.sh` runs them in `VERIFY_HTTP_SHARDS` separate Node processes (default 2, to stay under the heap limit); CI runs them as parallel jobs instead (§10).
+- Every HTTP spec file boots its own app and database (~30–60 s each). `verify.sh` runs them in `VERIFY_HTTP_SHARDS` separate Node processes (default 2, to stay under the heap limit); `VERIFY_HTTP_PARALLEL=1` runs those parts at the same time (about one core each; wholesale 168 s → 84 s with 2 parts on Kiri, TASKS F-116). CI runs them as parallel jobs instead (§10).
+- Use the throwaway test Postgres (`scripts/test/pg.sh`: in memory, crash safety off) for tests; CI does the same. Never for real data. Strategy and later layers: `docs/TEST_STRATEGY.md`.
 
 Minimum test set per task:
 - One test per **acceptance criterion** the task touches (named after the criterion).

@@ -63,9 +63,11 @@ jobs:
           POSTGRES_PASSWORD: medusa
           POSTGRES_DB: verify
         ports: ["5432:5432"]
+        # Test data lives in memory (tmpfs); thrown away with the job.
         options: >-
           --health-cmd "pg_isready -U medusa" --health-interval 5s
           --health-timeout 5s --health-retries 20
+          --tmpfs /var/lib/postgresql/data:rw --shm-size 1g
     env:
       DB_HOST: localhost
       DB_PORT: "5432"
@@ -86,6 +88,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: ${{ matrix.deployable }}/pnpm-lock.yaml
+      - name: Fast test Postgres (crash safety off; TASKS T-01)
+        # services: can't pass server flags, so set them here; all three
+        # take effect on reload. Test databases only, never real data.
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U medusa -d verify -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - name: Verify (DEV_FLOW Gates 1-4)
         run: scripts/verify.sh ${{ matrix.deployable }} --image
 
@@ -109,7 +116,8 @@ jobs:
           - { backend: booking-services/backend, shard: 2/4 }
           - { backend: booking-services/backend, shard: 3/4 }
           - { backend: booking-services/backend, shard: 4/4 }
-          - { backend: wholesale/backend, shard: 1/1 }
+          - { backend: wholesale/backend, shard: 1/2 }
+          - { backend: wholesale/backend, shard: 2/2 }
           - { backend: reseller/backend, shard: 1/2 }
           - { backend: reseller/backend, shard: 2/2 }
           - { backend: marketplace/backend, shard: 1/2 }
@@ -122,9 +130,11 @@ jobs:
           POSTGRES_PASSWORD: medusa
           POSTGRES_DB: verify
         ports: ["5432:5432"]
+        # Test data lives in memory (tmpfs); thrown away with the job.
         options: >-
           --health-cmd "pg_isready -U medusa" --health-interval 5s
           --health-timeout 5s --health-retries 20
+          --tmpfs /var/lib/postgresql/data:rw --shm-size 1g
     env:
       DB_HOST: localhost
       DB_PORT: "5432"
@@ -140,6 +150,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: ${{ matrix.backend }}/pnpm-lock.yaml
+      - name: Fast test Postgres (crash safety off; TASKS T-01)
+        # services: can't pass server flags, so set them here; all three
+        # take effect on reload. Test databases only, never real data.
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U medusa -d verify -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - name: HTTP integration tests (DEV_FLOW Gate 3, part ${{ matrix.shard }})
         run: scripts/verify.sh ${{ matrix.backend }} --http-shard ${{ matrix.shard }}
 
