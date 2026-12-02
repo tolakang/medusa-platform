@@ -50,8 +50,8 @@ services:
       COOKIE_SECRET: smoke-cookie-secret
       ORDER_ACCESS_SECRET: smoke-order-access-secret
       SESSION_COOKIE_SECURE: "false"
-      STOREFRONT_URL: http://storefront.invalid
-      STORE_CORS: http://storefront.invalid
+      STOREFRONT_URL: http://localhost:8000
+      STORE_CORS: http://localhost:8000,http://storefront:8000
       ADMIN_CORS: http://backend:9000
       AUTH_CORS: http://backend:9000
       # Empty tokens and keys: email and Telegram only log (no messages sent).
@@ -81,3 +81,47 @@ services:
       BACKEND_URL: http://backend:9000
     depends_on:
       backend: { condition: service_healthy }
+
+  # Browser tests (TASKS T-05, scripts/test/e2e.sh). The publishable key is
+  # baked in at build time, so the test sets the seeded key's token to this
+  # fixed value; the image can then be built before seeding (and cached).
+  # The browser shares this container's network, so the shop is
+  # http://localhost:8000 to it, as on a laptop: the storefront's cookies are
+  # Secure in production, and browsers accept those over http only on
+  # localhost. http://backend:9000 is the public backend URL.
+  storefront:
+    image: ${E2E_STOREFRONT_IMAGE:-pos-storefront:e2e}
+    profiles: [e2e]
+    build:
+      context: ..
+      dockerfile: pos/storefront/Dockerfile
+      args:
+        NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://backend:9000
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_e2e_pos
+        NEXT_PUBLIC_BASE_URL: http://localhost:8000
+        NEXT_PUBLIC_DEFAULT_REGION: kh
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      HOSTNAME: 0.0.0.0
+      MEDUSA_BACKEND_URL: http://backend:9000
+      ORDER_ACCESS_SECRET: smoke-order-access-secret
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 60
+
+  # Playwright, same version as e2e/package.json.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: [e2e]
+    network_mode: service:storefront
+    working_dir: /e2e
+    volumes: ["../e2e:/e2e"]
+    environment:
+      STOREFRONT_URL: http://localhost:8000
+      CI: ${CI:-}
+    depends_on:
+      storefront: { condition: service_healthy }

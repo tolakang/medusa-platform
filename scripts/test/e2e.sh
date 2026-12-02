@@ -7,7 +7,7 @@
 # Starts <category>/docker-compose.test.yml (production images, Redis,
 # worker, storefront), seeds it, sets the publishable key's token to the
 # value the storefront image was built with, then runs Playwright
-# (e2e/<category>/, desktop and phone) in a container inside the stack's
+# (e2e/<category>/: storefront and admin, desktop and phone) in a container inside the stack's
 # network. Report: e2e/report/; traces, screenshots and videos of failures:
 # e2e/results/. Always removes the stack.
 #
@@ -47,7 +47,8 @@ compose --profile e2e up -d --wait --wait-timeout 180 storefront
 
 step "Playwright (e2e/$CAT, desktop + phone)"
 rm -rf e2e/report e2e/results
-compose --profile e2e run --rm -T -e E2E_WORKERS="${E2E_WORKERS:-2}" e2e \
+compose --profile e2e run --rm -T -e E2E_WORKERS="${E2E_WORKERS:-2}" \
+  -e ADMIN_URL=http://backend:9000 -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" e2e \
   sh -c 'npm install -g --silent "$(node -p "require(\"./package.json\").packageManager")" && pnpm install --frozen-lockfile --reporter=silent && pnpm exec playwright test "$@"' \
   sh "$CAT/" "$@"
 
