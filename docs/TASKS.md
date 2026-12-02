@@ -140,7 +140,7 @@ One list of what the Booking tasks above left out, so nothing is lost. Each line
 
 ### Testing and CI/CD · docs/TEST_STRATEGY.md (owner approved 2026-12-02)
 - [x] **T-01** Speed basics: pnpm store cache mounts in every Dockerfile, fast test Postgres (`scripts/test/pg.sh` on Kiri; tmpfs + crash safety off in CI), `VERIFY_HTTP_PARALLEL` in `verify.sh`, wholesale HTTP tests in 2 parts, Kiri builder check (BuildKit 0.33). Numbers in F-116. — done: #145 (`f4e96e921`).
-- [~] **T-02** `scripts/test/affected.sh` + affected-only PR CI (`changes` job): matrices from `scripts/test/ci-apps.txt` (booking 5 parts, marketplace 3, others 2), `ci-ok` accepts jobs skipped for no affected app, guard 13 checks the list. Checked on past PRs: #140 → the five storefronts, #142 → the six backends, docs-only → none.
+- [x] **T-02** `scripts/test/affected.sh` + affected-only PR CI (`changes` job): matrices from `scripts/test/ci-apps.txt` (booking 5 parts, marketplace 3, others 2), `ci-ok` accepts jobs skipped for no affected app, guard 13 checks the list. Checked on past PRs: #140 → the five storefronts, #142 → the six backends, docs-only → none. — done: #146 (`88f649e33`); this docs-only PR confirms CI runs only guard.
 - [ ] **T-03** `docker-compose.test.yml` + `scripts/test/stack-smoke.sh` for ecommerce; CI job.
 - [ ] **T-04** Stack smoke for the other five categories.
 - [ ] **T-05** Playwright setup + ecommerce `@smoke` journeys (desktop, phone, axe).
