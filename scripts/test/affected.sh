@@ -12,6 +12,8 @@
 #   <category>/docker-compose.local.yml          -> nothing (docs, local only;
 #                                                   guard still runs)
 #   <category>/<app>/**                          -> that app
+#   <category>/docker-compose.test.yml           -> that category's backend
+#                                                   (its stack smoke)
 #   packages/<pkg>/**                            -> every app whose package.json
 #                                                   depends on that package
 #   anything else (scripts/**, .github/**, root manifests and lockfile,
@@ -41,6 +43,12 @@ for F in $FILES; do
     case "$F" in "$A"/*) add "$A"; HIT=1 ;; esac
   done
   [ -n "$HIT" ] && continue
+  case "$F" in
+    */docker-compose.test.yml)
+      B="${F%/docker-compose.test.yml}/backend"
+      echo "$APPS" | grep -qx "$B" && { add "$B"; continue; }
+      ;;
+  esac
   case "$F" in
     packages/*/*)
       PKG_DIR=$(echo "$F" | cut -d/ -f1-2)

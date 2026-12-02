@@ -40,6 +40,7 @@ jobs:
     outputs:
       verify: ${{ steps.m.outputs.verify }}
       http: ${{ steps.m.outputs.http }}
+      smoke: ${{ steps.m.outputs.smoke }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,15 +156,36 @@ jobs:
       - name: HTTP integration tests (DEV_FLOW Gate 3, part ${{ matrix.shard }})
         run: scripts/verify.sh ${{ matrix.backend }} --http-shard ${{ matrix.shard }}
 
+  # Whole-stack smoke from the production image: Postgres, Redis, server and
+  # a separate worker (TASKS T-03, docs/TEST_STRATEGY.md L4). Runs for each
+  # affected category that has <category>/docker-compose.test.yml.
+  stack-smoke:
+    name: stack-smoke (${{ matrix.category }})
+    needs: [guard, changes]
+    if: needs.changes.outputs.smoke != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        category: ${{ fromJSON(needs.changes.outputs.smoke) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stack smoke (scripts/test/stack-smoke.sh)
+        env:
+          CONTAINER_CLI: docker
+        run: scripts/test/stack-smoke.sh ${{ matrix.category }}
+
   # The one check the `protect main` ruleset requires (owner, 2026-11-04).
-  # It passes only when guard, changes and every verify and http-tests job passed
+  # It passes only when guard, changes and every verify, http-tests and
+  # stack-smoke job passed
   # (a job skipped because no app was affected counts as passed), so a new
   # app added to the matrix is covered without editing the ruleset,
   # and PR auto-merge waits for the whole CI. `if: always()` makes it run
   # (and fail) when a needed job failed or was skipped, instead of being
   # skipped itself, which a required check would treat as passing.
   ci-ok:
-    needs: [guard, changes, verify, http-tests]
+    needs: [guard, changes, verify, http-tests, stack-smoke]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -173,11 +195,13 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           VERIFY: ${{ needs.verify.result }}
           HTTP: ${{ needs.http-tests.result }}
+          SMOKE: ${{ needs.stack-smoke.result }}
           VERIFY_APPS: ${{ needs.changes.outputs.verify }}
           HTTP_PARTS: ${{ needs.changes.outputs.http }}
+          SMOKE_CATS: ${{ needs.changes.outputs.smoke }}
         run: |
-          echo "guard: $GUARD, changes: $CHANGES, verify: $VERIFY, http-tests: $HTTP"
+          echo "guard: $GUARD, changes: $CHANGES, verify: $VERIFY, http-tests: $HTTP, stack-smoke: $SMOKE"
           test "$GUARD" = success && test "$CHANGES" = success
           # A job may be skipped only when `changes` gave it nothing to do.
           ok() { [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = "[]" ]; }; }
-          ok "$VERIFY" "$VERIFY_APPS" && ok "$HTTP" "$HTTP_PARTS"
+          ok "$VERIFY" "$VERIFY_APPS" && ok "$HTTP" "$HTTP_PARTS" && ok "$SMOKE" "$SMOKE_CATS"

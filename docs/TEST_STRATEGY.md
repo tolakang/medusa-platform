@@ -33,7 +33,7 @@ L0–L3 stay as they are (DEV_FLOW Gates 1–5). L4–L9 are new.
 
 ## 2. What each new layer checks, per category
 
-### L4 Stack smoke (API level, `scripts/test/stack-smoke.sh <category>`)
+### L4 Stack smoke (API level, `scripts/test/stack-smoke.sh <category>`; ecommerce built in T-03)
 Common to every backend: `/health` 200 on server; worker running; `/app/` 200; `db:migrate` printed no prompt; seed ran; Store API lists products with a price in USD; Khmer locale present (`/store/locales`).
 
 | Category | Main flow by API | Worker side effect checked |
