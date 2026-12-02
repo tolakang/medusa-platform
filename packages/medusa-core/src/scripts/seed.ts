@@ -122,7 +122,7 @@ export default async function seed({
           name: "Phnom Penh",
           address: {
             city: "Phnom Penh",
-            country_code: "KH",
+            country_code: COUNTRY_CODE,
             address_1: "",
           },
         },
