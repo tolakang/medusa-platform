@@ -15,6 +15,7 @@
 | Fast test Postgres on Kiri (in memory) | `scripts/test/pg.sh up`, then `eval "$(scripts/test/pg.sh env)"` | §5 |
 | All HTTP test parts at once (local) | `VERIFY_HTTP_PARALLEL=1 VERIFY_HTTP_SHARDS=4 scripts/verify.sh <category>/backend` | §5 Gate 3 |
 | One part of the HTTP tests, as CI runs it | `scripts/verify.sh <category>/backend --http-shard 2/4` | §10 |
+| Which apps CI will test for this branch | `scripts/test/affected.sh origin/main` | §10 |
 | Medusa upgrade | `scripts/update-medusa.sh <category>` on its own branch | §4 |
 | Local stack | `docker compose -f <category>/docker-compose.local.yml up -d` (Kiri, one stack at a time) | §5 Gate 2 |
 
@@ -218,10 +219,11 @@ After every finished task or phase, **before the PR is merged and pushed to `mai
 1. `git push -u origin <branch>` and open a PR using the template below.
 2. **CI** (`.github/workflows/ci.yml`) runs the same gates:
    - `guard`: `scripts/guard.sh all`.
-   - `verify (<app>)`: `scripts/verify.sh <app> --image` for every app, except the backends' HTTP integration tests (`VERIFY_SKIP_HTTP=1`).
-   - `http-tests (<backend> i/n)`: the backends' HTTP integration tests, split into parts that run at the same time (`scripts/verify.sh <backend> --http-shard i/n`, Jest `--shard`). Give a backend more parts when its slowest part passes ~10 minutes (about one part per 12 spec files).
-   - `ci-ok`: passes only when all of the above passed. It is the one check the `protect main` ruleset requires.
-   A new app needs a `verify` matrix entry; a new backend also needs every `http-tests` part listed. `guard` fails otherwise.
+   - `changes`: which apps to test. On a PR, only the apps the diff touches (`scripts/test/affected.sh origin/main`): an app's own folder → that app; `packages/<pkg>/**` → the apps that depend on it; Markdown and local-only files → none; anything else (`scripts/**`, `.github/**`, root manifests, lockfile) → every app. On `main`: every app. The run's summary page lists the apps tested.
+   - `verify (<app>)`: `scripts/verify.sh <app> --image` for each of those apps, except the backends' HTTP integration tests (`VERIFY_SKIP_HTTP=1`).
+   - `http-tests (<backend> i/n)`: those backends' HTTP integration tests, split into parts that run at the same time (`scripts/verify.sh <backend> --http-shard i/n`, Jest `--shard`). Part counts are in `scripts/test/ci-apps.txt`; add one when a backend's slowest part passes ~6 minutes.
+   - `ci-ok`: passes only when all of the above passed; a job counts as passed when it was skipped because no app was affected. It is the one check the `protect main` ruleset requires.
+   A new app needs a line in `scripts/test/ci-apps.txt` (backends with their part count); `guard` fails otherwise. To see what a branch will test: `scripts/test/affected.sh origin/main`.
 3. If CI fails, go back to the fix cycle (§6), treating the CI log as the captured error.
 4. A PR that edits `BUILD_PLAN.md` passes `guard` only with the owner's **`plan-revision`** label.
 5. Before merging: the PR is up to date with `main` (resolve conflicts on the branch, never on `main`), and no other open PR is based on this branch. Then turn on **squash auto-merge**: GitHub merges once `ci-ok` is green and holds it when anything fails. Never force-push `main`. Squash merges delete the branch (repo setting).

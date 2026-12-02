@@ -1,6 +1,7 @@
-# CI gate (BUILD_PLAN.md §6.3, §8.2; docs/DEV_FLOW.md §10). One verify job per
-# app, plus parallel HTTP-test parts per backend (http-tests); add matrix
-# entries when a new app gets app code.
+# CI gate (BUILD_PLAN.md §6.3, §8.2; docs/DEV_FLOW.md §10). `changes` picks the
+# apps a PR touches (scripts/test/affected.sh; every app on main); then one
+# verify job per app and parallel HTTP-test parts per backend (http-tests).
+# The app list and part counts live in scripts/test/ci-apps.txt (TASKS T-02).
 # Branch protection requires only `ci-ok` (bottom), which needs every job.
 name: ci
 
@@ -32,29 +33,38 @@ jobs:
           PLAN_REVISION_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'plan-revision') }}
         run: scripts/guard.sh all
 
+  # Which apps to build and test. PRs: only the apps the change touches
+  # (docs-only PRs: none). main: every app, so main never misses a break.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      verify: ${{ steps.m.outputs.verify }}
+      http: ${{ steps.m.outputs.http }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # merge base with the PR's base branch
+      - id: m
+        name: Affected apps (scripts/test/affected.sh)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then REF="origin/$BASE"; else REF=--all; fi
+          scripts/test/ci-matrix.sh "$REF" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Apps tested in this run"
+            if [ "$EVENT" = pull_request ]; then scripts/test/affected.sh "origin/$BASE"; else scripts/test/affected.sh --all; fi | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verify:
-    needs: guard
+    needs: [guard, changes]
+    if: needs.changes.outputs.verify != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        deployable:
-          - ecommerce/backend
-          - ecommerce/storefront
-          - pos/backend
-          - pos/storefront
-          - pos/pos-app
-          - booking-services/backend
-          - booking-services/storefront
-          - booking-services/provider-portal
-          - wholesale/backend
-          - wholesale/storefront
-          - reseller/backend
-          - reseller/storefront
-          - reseller/seller-portal
-          - marketplace/backend
-          - marketplace/storefront
-          - marketplace/vendor-portal
+        deployable: ${{ fromJSON(needs.changes.outputs.verify) }}
     services:
       postgres:
         image: docker.io/library/postgres:15-alpine
@@ -99,29 +109,16 @@ jobs:
   # Backend HTTP integration tests, split into parts that run at the same
   # time (Jest --shard). Each spec boots its own app and database, so one
   # job ran them one by one for up to 30 minutes (booking). Give a backend
-  # more parts when its job gets slow: one part per ~12 spec files.
+  # more parts in scripts/test/ci-apps.txt when its slowest part gets slow.
   http-tests:
     name: http-tests (${{ matrix.backend }} ${{ matrix.shard }})
-    needs: guard
+    needs: [guard, changes]
+    if: needs.changes.outputs.http != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { backend: ecommerce/backend, shard: 1/2 }
-          - { backend: ecommerce/backend, shard: 2/2 }
-          - { backend: pos/backend, shard: 1/2 }
-          - { backend: pos/backend, shard: 2/2 }
-          - { backend: booking-services/backend, shard: 1/4 }
-          - { backend: booking-services/backend, shard: 2/4 }
-          - { backend: booking-services/backend, shard: 3/4 }
-          - { backend: booking-services/backend, shard: 4/4 }
-          - { backend: wholesale/backend, shard: 1/2 }
-          - { backend: wholesale/backend, shard: 2/2 }
-          - { backend: reseller/backend, shard: 1/2 }
-          - { backend: reseller/backend, shard: 2/2 }
-          - { backend: marketplace/backend, shard: 1/2 }
-          - { backend: marketplace/backend, shard: 2/2 }
+        include: ${{ fromJSON(needs.changes.outputs.http) }}
     services:
       postgres:
         image: docker.io/library/postgres:15-alpine
@@ -159,21 +156,28 @@ jobs:
         run: scripts/verify.sh ${{ matrix.backend }} --http-shard ${{ matrix.shard }}
 
   # The one check the `protect main` ruleset requires (owner, 2026-11-04).
-  # It passes only when guard and every verify and http-tests job passed, so a new
+  # It passes only when guard, changes and every verify and http-tests job passed
+  # (a job skipped because no app was affected counts as passed), so a new
   # app added to the matrix is covered without editing the ruleset,
   # and PR auto-merge waits for the whole CI. `if: always()` makes it run
   # (and fail) when a needed job failed or was skipped, instead of being
   # skipped itself, which a required check would treat as passing.
   ci-ok:
-    needs: [guard, verify, http-tests]
+    needs: [guard, changes, verify, http-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: All CI jobs passed
         env:
           GUARD: ${{ needs.guard.result }}
+          CHANGES: ${{ needs.changes.result }}
           VERIFY: ${{ needs.verify.result }}
           HTTP: ${{ needs.http-tests.result }}
+          VERIFY_APPS: ${{ needs.changes.outputs.verify }}
+          HTTP_PARTS: ${{ needs.changes.outputs.http }}
         run: |
-          echo "guard: $GUARD, verify: $VERIFY, http-tests: $HTTP"
-          test "$GUARD" = success && test "$VERIFY" = success && test "$HTTP" = success
+          echo "guard: $GUARD, changes: $CHANGES, verify: $VERIFY, http-tests: $HTTP"
+          test "$GUARD" = success && test "$CHANGES" = success
+          # A job may be skipped only when `changes` gave it nothing to do.
+          ok() { [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = "[]" ]; }; }
+          ok "$VERIFY" "$VERIFY_APPS" && ok "$HTTP" "$HTTP_PARTS"

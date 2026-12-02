@@ -122,7 +122,7 @@ The test database is thrown away, so it doesn't need crash safety:
 - Next.js build cache (`.next/cache`) kept between local builds.
 
 ### 4.6 Only test what changed
-`scripts/test/affected.sh <base>` lists the affected apps from `git diff --name-only <base>`:
+`scripts/test/affected.sh <base>` (built in T-02) lists the affected apps from `git diff --name-only <base>`:
 - a file under `<category>/<app>/` → that app;
 - `packages/medusa-core/**` → every backend; `packages/kh-locations/**` → every app that depends on it (read from `package.json`);
 - `scripts/**`, `.github/**`, `pnpm-workspace.yaml`, root `package.json` → everything;

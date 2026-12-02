@@ -208,29 +208,25 @@ for D in $DEPLOYABLES; do
   fi
 done
 
-# 13. Every app with app code is built and tested in CI: the matrix
-#     in ci.yml is written by hand (REVIEW_FIXES T8).
+# 13. Every app with app code is built and tested in CI: CI's matrices come
+#     from scripts/test/ci-apps.txt (TASKS T-02; REVIEW_FIXES T8).
 if [ "$TARGET" = all ]; then
   echo "== ci"
-  MISSING=""
+  LIST=scripts/test/ci-apps.txt
+  MISSING=""; BAD=""
   for D in $DEPLOYABLES; do
-    grep -qE "^[[:space:]]*- $D[[:space:]]*$" .github/workflows/ci.yml || MISSING="$MISSING $D"
+    N=$(awk -v a="$D" '$1 == a {print $2}' "$LIST")
+    if [ -z "$N" ]; then MISSING="$MISSING $D"; continue; fi
+    case "$D" in
+      */backend) case "$N" in [1-9]|[1-9][0-9]) ;; *) BAD="$BAD $D($N)" ;; esac ;;
+      *) [ "$N" = - ] || BAD="$BAD $D($N)" ;;
+    esac
   done
-  [ -z "$MISSING" ] && pass "every app is in the CI matrix" || fail "not in the CI matrix (.github/workflows/ci.yml):$MISSING"
-
-  # Backends skip HTTP tests in verify (VERIFY_SKIP_HTTP), so every part
-  # 1..n of each backend must be listed in the http-tests job.
-  BAD=""
-  for D in $DEPLOYABLES; do
-    case "$D" in */backend) ;; *) continue ;; esac
-    N=$(grep -oE "backend: $D, shard: [0-9]+/[0-9]+" .github/workflows/ci.yml | head -1 | sed -E 's#.*/##')
-    if [ -z "$N" ]; then BAD="$BAD $D(none)"; continue; fi
-    for i in $(seq 1 "$N"); do
-      grep -qE "backend: $D, shard: $i/$N \}" .github/workflows/ci.yml || BAD="$BAD $D($i/$N)"
-    done
-    [ "$(grep -cE "backend: $D, shard: " .github/workflows/ci.yml)" = "$N" ] || BAD="$BAD $D(count)"
-  done
-  [ -z "$BAD" ] && pass "every backend's HTTP-test parts are in CI" || fail "http-tests parts missing or uneven (.github/workflows/ci.yml):$BAD"
+  [ -z "$MISSING" ] && pass "every app is in $LIST" || fail "not in $LIST:$MISSING"
+  [ -z "$BAD" ] && pass "backends have HTTP-test parts, clients have -" || fail "wrong part count in $LIST:$BAD"
+  grep -q 'fromJSON(needs.changes.outputs.verify)' .github/workflows/ci.yml \
+    && grep -q 'fromJSON(needs.changes.outputs.http)' .github/workflows/ci.yml \
+    && pass "CI matrices come from the app list" || fail "ci.yml matrices don't come from scripts/test/ci-matrix.sh"
 fi
 
 echo
