@@ -16,13 +16,17 @@ const KNOWN: { rule: string; target: RegExp; finding: string }[] = [
 ]
 
 // Accessibility check (TEST_STRATEGY §2 L5): fail on serious and critical
-// WCAG A/AA issues only; lesser ones are printed.
-export async function checkA11y(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa"])
-    .analyze()
+// WCAG A/AA issues only; lesser ones are printed. `knownRules` lets a whole
+// rule through for one storefront whose starter has it on many unnamed
+// elements (each use names its finding, e.g. wholesale F-118).
+export async function checkA11y(
+  page: Page,
+  where: string,
+  { knownRules = [] }: { knownRules?: string[] } = {},
+) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
   const known = (rule: string, target: string) =>
-    KNOWN.some((k) => k.rule === rule && k.target.test(target))
+    knownRules.includes(rule) || KNOWN.some((k) => k.rule === rule && k.target.test(target))
   const blocking = violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => ({ ...v, nodes: v.nodes.filter((n) => !known(v.id, n.target.join(" "))) }))
@@ -32,6 +36,6 @@ export async function checkA11y(page: Page, where: string) {
   }
   expect(
     blocking.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0]?.target.join(" ")}`),
-    `serious/critical accessibility issues on ${where}`
+    `serious/critical accessibility issues on ${where}`,
   ).toEqual([])
 }
