@@ -27,23 +27,23 @@ sharedWorkspaceLockfile: false
 # Medusa versions, set once (§4.3). Apps write "catalog:". @medusajs/ui is
 # the version @medusajs/dashboard depends on (§6.2).
 catalog:
-  "@medusajs/admin-sdk": 2.22.6
-  "@medusajs/admin-shared": 2.22.6
-  "@medusajs/caching": 2.22.6
-  "@medusajs/caching-redis": 2.22.6
-  "@medusajs/cli": 2.22.6
-  "@medusajs/dashboard": 2.22.6
-  "@medusajs/draft-order": 2.22.6
-  "@medusajs/eslint-plugin": 2.22.6
-  "@medusajs/framework": 2.22.6
-  "@medusajs/icons": 2.22.6
-  "@medusajs/instantsearch-adapter": 2.22.6
-  "@medusajs/js-sdk": 2.22.6
-  "@medusajs/medusa": 2.22.6
-  "@medusajs/test-utils": 2.22.6
-  "@medusajs/types": 2.22.6
-  "@medusajs/ui": 4.2.13
-  "@medusajs/ui-preset": 2.22.6
+  "@medusajs/admin-sdk": 2.23.1
+  "@medusajs/admin-shared": 2.23.1
+  "@medusajs/caching": 2.23.1
+  "@medusajs/caching-redis": 2.23.1
+  "@medusajs/cli": 2.23.1
+  "@medusajs/dashboard": 2.23.1
+  "@medusajs/draft-order": 2.23.1
+  "@medusajs/eslint-plugin": 2.23.1
+  "@medusajs/framework": 2.23.1
+  "@medusajs/icons": 2.23.1
+  "@medusajs/instantsearch-adapter": 2.23.1
+  "@medusajs/js-sdk": 2.23.1
+  "@medusajs/medusa": 2.23.1
+  "@medusajs/test-utils": 2.23.1
+  "@medusajs/types": 2.23.1
+  "@medusajs/ui": 4.3.1
+  "@medusajs/ui-preset": 2.23.1
 
 # Required by the Medusa Admin build (backends). The docs put these in .npmrc
 # (learn/configurations/pnpm); pnpm >= 11 reads them from here instead.
@@ -65,91 +65,90 @@ allowBuilds:
   unrs-resolver: false
 
 # From the starters' root package.json (pnpm.overrides). The starter's
-# @types/react / @types/react-dom overrides are not kept: they would also move
-# the backends (React 18 admin) to React 19 types, and the storefront pins
-# both directly, so its resolved packages don't change (TASKS SC-1, ecommerce).
+# @types/react / @types/react-dom overrides are not kept: the backends (React 19
+# admin since 2.23.1) and the storefronts pin both directly (TASKS SC-1, F-110).
 overrides:
   tsconfig-paths: ^4.2.0
 
 # Release-day exceptions to pnpm's minimum release age (§6.2, F-057).
 minimumReleaseAgeExclude:
-  - "@medusajs/admin-bundler@2.22.6"
-  - "@medusajs/admin-sdk@2.22.6"
-  - "@medusajs/admin-shared@2.22.6"
-  - "@medusajs/admin-vite-plugin@2.22.6"
-  - "@medusajs/analytics-local@2.22.6"
-  - "@medusajs/analytics-posthog@2.22.6"
-  - "@medusajs/analytics@2.22.6"
-  - "@medusajs/api-key@2.22.6"
-  - "@medusajs/auth-emailpass@2.22.6"
-  - "@medusajs/auth-github@2.22.6"
-  - "@medusajs/auth-google@2.22.6"
-  - "@medusajs/auth-oidc@2.22.6"
-  - "@medusajs/auth@2.22.6"
-  - "@medusajs/cache-inmemory@2.22.6"
-  - "@medusajs/cache-redis@2.22.6"
-  - "@medusajs/caching-redis@2.22.6"
-  - "@medusajs/caching@2.22.6"
-  - "@medusajs/cart@2.22.6"
-  - "@medusajs/cli@2.22.6"
-  - "@medusajs/core-flows@2.22.6"
-  - "@medusajs/currency@2.22.6"
-  - "@medusajs/customer@2.22.6"
-  - "@medusajs/dashboard@2.22.6"
-  - "@medusajs/deps@2.22.6"
-  - "@medusajs/draft-order@2.22.6"
-  - "@medusajs/eslint-plugin@2.22.6"
-  - "@medusajs/event-bus-local@2.22.6"
-  - "@medusajs/event-bus-redis@2.22.6"
-  - "@medusajs/file-local@2.22.6"
-  - "@medusajs/file-s3@2.22.6"
-  - "@medusajs/file@2.22.6"
-  - "@medusajs/framework@2.22.6"
-  - "@medusajs/fulfillment-manual@2.22.6"
-  - "@medusajs/fulfillment@2.22.6"
-  - "@medusajs/icons@2.22.6"
-  - "@medusajs/index@2.22.6"
-  - "@medusajs/instantsearch-adapter@2.22.6"
-  - "@medusajs/inventory@2.22.6"
-  - "@medusajs/js-sdk@2.22.6"
-  - "@medusajs/link-modules@2.22.6"
-  - "@medusajs/locking-postgres@2.22.6"
-  - "@medusajs/locking-redis@2.22.6"
-  - "@medusajs/locking@2.22.6"
-  - "@medusajs/medusa@2.22.6"
-  - "@medusajs/modules-sdk@2.22.6"
-  - "@medusajs/notification-local@2.22.6"
-  - "@medusajs/notification-sendgrid@2.22.6"
-  - "@medusajs/notification@2.22.6"
-  - "@medusajs/orchestration@2.22.6"
-  - "@medusajs/order@2.22.6"
-  - "@medusajs/payment-adyen@2.22.6"
-  - "@medusajs/payment-stripe@2.22.6"
-  - "@medusajs/payment@2.22.6"
-  - "@medusajs/pricing@2.22.6"
-  - "@medusajs/product@2.22.6"
-  - "@medusajs/promotion@2.22.6"
-  - "@medusajs/query@2.22.6"
-  - "@medusajs/rbac@2.22.6"
-  - "@medusajs/region@2.22.6"
-  - "@medusajs/sales-channel@2.22.6"
-  - "@medusajs/search-postgres@2.22.6"
-  - "@medusajs/search@2.22.6"
-  - "@medusajs/settings@2.22.6"
-  - "@medusajs/stock-location@2.22.6"
-  - "@medusajs/store@2.22.6"
-  - "@medusajs/tax@2.22.6"
-  - "@medusajs/telemetry@2.22.6"
-  - "@medusajs/test-utils@2.22.6"
-  - "@medusajs/translation@2.22.6"
-  - "@medusajs/types@2.22.6"
-  - "@medusajs/ui-preset@2.22.6"
+  - "@medusajs/admin-bundler@2.23.1"
+  - "@medusajs/admin-sdk@2.23.1"
+  - "@medusajs/admin-shared@2.23.1"
+  - "@medusajs/admin-vite-plugin@2.23.1"
+  - "@medusajs/analytics-local@2.23.1"
+  - "@medusajs/analytics-posthog@2.23.1"
+  - "@medusajs/analytics@2.23.1"
+  - "@medusajs/api-key@2.23.1"
+  - "@medusajs/auth-emailpass@2.23.1"
+  - "@medusajs/auth-github@2.23.1"
+  - "@medusajs/auth-google@2.23.1"
+  - "@medusajs/auth-oidc@2.23.1"
+  - "@medusajs/auth@2.23.1"
+  - "@medusajs/cache-inmemory@2.23.1"
+  - "@medusajs/cache-redis@2.23.1"
+  - "@medusajs/caching-redis@2.23.1"
+  - "@medusajs/caching@2.23.1"
+  - "@medusajs/cart@2.23.1"
+  - "@medusajs/cli@2.23.1"
+  - "@medusajs/core-flows@2.23.1"
+  - "@medusajs/currency@2.23.1"
+  - "@medusajs/customer@2.23.1"
+  - "@medusajs/dashboard@2.23.1"
+  - "@medusajs/deps@2.23.1"
+  - "@medusajs/draft-order@2.23.1"
+  - "@medusajs/eslint-plugin@2.23.1"
+  - "@medusajs/event-bus-local@2.23.1"
+  - "@medusajs/event-bus-redis@2.23.1"
+  - "@medusajs/file-local@2.23.1"
+  - "@medusajs/file-s3@2.23.1"
+  - "@medusajs/file@2.23.1"
+  - "@medusajs/framework@2.23.1"
+  - "@medusajs/fulfillment-manual@2.23.1"
+  - "@medusajs/fulfillment@2.23.1"
+  - "@medusajs/icons@2.23.1"
+  - "@medusajs/index@2.23.1"
+  - "@medusajs/instantsearch-adapter@2.23.1"
+  - "@medusajs/inventory@2.23.1"
+  - "@medusajs/js-sdk@2.23.1"
+  - "@medusajs/link-modules@2.23.1"
+  - "@medusajs/locking-postgres@2.23.1"
+  - "@medusajs/locking-redis@2.23.1"
+  - "@medusajs/locking@2.23.1"
+  - "@medusajs/medusa@2.23.1"
+  - "@medusajs/modules-sdk@2.23.1"
+  - "@medusajs/notification-local@2.23.1"
+  - "@medusajs/notification-sendgrid@2.23.1"
+  - "@medusajs/notification@2.23.1"
+  - "@medusajs/orchestration@2.23.1"
+  - "@medusajs/order@2.23.1"
+  - "@medusajs/payment-adyen@2.23.1"
+  - "@medusajs/payment-stripe@2.23.1"
+  - "@medusajs/payment@2.23.1"
+  - "@medusajs/pricing@2.23.1"
+  - "@medusajs/product@2.23.1"
+  - "@medusajs/promotion@2.23.1"
+  - "@medusajs/query@2.23.1"
+  - "@medusajs/rbac@2.23.1"
+  - "@medusajs/region@2.23.1"
+  - "@medusajs/sales-channel@2.23.1"
+  - "@medusajs/search-postgres@2.23.1"
+  - "@medusajs/search@2.23.1"
+  - "@medusajs/settings@2.23.1"
+  - "@medusajs/stock-location@2.23.1"
+  - "@medusajs/store@2.23.1"
+  - "@medusajs/tax@2.23.1"
+  - "@medusajs/telemetry@2.23.1"
+  - "@medusajs/test-utils@2.23.1"
+  - "@medusajs/translation@2.23.1"
+  - "@medusajs/types@2.23.1"
+  - "@medusajs/ui-preset@2.23.1"
   - "@medusajs/ui@4.2.13"
-  - "@medusajs/user@2.22.6"
-  - "@medusajs/utils@2.22.6"
-  - "@medusajs/workflow-engine-inmemory@2.22.6"
-  - "@medusajs/workflow-engine-redis@2.22.6"
-  - "@medusajs/workflows-sdk@2.22.6"
+  - "@medusajs/user@2.23.1"
+  - "@medusajs/utils@2.23.1"
+  - "@medusajs/workflow-engine-inmemory@2.23.1"
+  - "@medusajs/workflow-engine-redis@2.23.1"
+  - "@medusajs/workflows-sdk@2.23.1"
 
 # The core is injected into each app (a copy whose Medusa peers are the
 # app's own), refreshed after its build.

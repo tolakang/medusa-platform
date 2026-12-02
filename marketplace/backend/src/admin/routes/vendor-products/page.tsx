@@ -106,9 +106,9 @@ const VendorProductsPage = () => {
                 <Table.Cell>
                   <div className="flex items-start gap-3 py-2">
                     {p.thumbnail ? (
-                      <img src={p.thumbnail} alt="" className="h-12 w-12 rounded object-cover" />
+                      <img src={p.thumbnail} alt="" className="h-12 w-12 rounded-sm object-cover" />
                     ) : (
-                      <div className="bg-ui-bg-subtle text-ui-fg-muted flex h-12 w-12 items-center justify-center rounded text-[10px]">
+                      <div className="bg-ui-bg-subtle text-ui-fg-muted flex h-12 w-12 items-center justify-center rounded-sm text-[10px]">
                         No image
                       </div>
                     )}
