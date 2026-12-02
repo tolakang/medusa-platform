@@ -18,6 +18,9 @@ ARG NODE_VERSION=22
 # ---------- build ----------
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /repo
+# pnpm store in a BuildKit cache mount: rebuilds reuse downloaded packages
+# (TASKS T-01). The image never contains it.
+ENV npm_config_store_dir=/pnpm-store
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # ---- build-time arguments (set in Dokploy "Build-time Arguments") ----
@@ -53,7 +56,8 @@ ENV NEXT_PUBLIC_REQUIRE_LOGIN=${NEXT_PUBLIC_REQUIRE_LOGIN}
 # §4.3). Exact pnpm version from the root package.json "packageManager".
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY wholesale/storefront/package.json wholesale/storefront/pnpm-lock.yaml wholesale/storefront/
-RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    npm install -g "$(node -p "require('./package.json').packageManager")" \
  && pnpm install --frozen-lockfile --filter wholesale-storefront
 
 COPY wholesale/storefront wholesale/storefront

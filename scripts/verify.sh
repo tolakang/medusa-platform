@@ -21,6 +21,11 @@
 #           CI runs the parts as parallel jobs (DEV_FLOW §10).
 # VERIFY_SKIP_HTTP=1  skip the HTTP integration tests (CI runs them in the
 #           shard jobs instead).
+# VERIFY_HTTP_SHARDS=n  split the HTTP tests into n parts (default 2), each a
+#           fresh Node process.
+# VERIFY_HTTP_PARALLEL=1  run those parts at the same time (local machines
+#           with spare cores; each spec file already gets its own database).
+#           Each part's output is printed when it ends. TASKS T-01.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -119,8 +124,26 @@ for D in $DEPLOYABLES; do
       # process: one process for every spec ran out of heap on the CI runner
       # (Booking, P3-21). Jest 29 --shard splits the spec files.
       SHARDS="${VERIFY_HTTP_SHARDS:-2}"
-      (cd "$D" && pnpm test:unit && pnpm test:integration:modules \
-        && for i in $(seq 1 "$SHARDS"); do pnpm test:integration:http --shard="$i/$SHARDS" || exit 1; done)
+      (cd "$D" && pnpm test:unit && pnpm test:integration:modules)
+      if [ "${VERIFY_HTTP_PARALLEL:-0}" = 1 ]; then
+        step "$D" "http tests: $SHARDS parts at the same time"
+        LOGDIR=$(mktemp -d); PIDS=""; T0=$(date +%s)
+        for i in $(seq 1 "$SHARDS"); do
+          (cd "$D" && pnpm test:integration:http --shard="$i/$SHARDS") >"$LOGDIR/$i.log" 2>&1 &
+          PIDS="$PIDS $!"
+        done
+        FAILED=""; i=0
+        for P in $PIDS; do
+          i=$((i + 1))
+          if wait "$P"; then R=ok; else R=FAILED; FAILED="$FAILED $i"; fi
+          echo "---- part $i/$SHARDS: $R"; cat "$LOGDIR/$i.log"
+        done
+        rm -rf "$LOGDIR"
+        echo "http tests: $(( $(date +%s) - T0 )) s for $SHARDS parts"
+        [ -z "$FAILED" ] || { echo "http tests FAILED in part(s):$FAILED"; exit 1; }
+      else
+        (cd "$D" && for i in $(seq 1 "$SHARDS"); do pnpm test:integration:http --shard="$i/$SHARDS" || exit 1; done)
+      fi
       fi
       ;;
     *)

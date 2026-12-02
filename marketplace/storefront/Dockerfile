@@ -19,6 +19,9 @@ ARG NODE_VERSION=22
 # ---------- build ----------
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /repo
+# pnpm store in a BuildKit cache mount: rebuilds reuse downloaded packages
+# (TASKS T-01). The image never contains it.
+ENV npm_config_store_dir=/pnpm-store
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # ---- build-time arguments (set in Dokploy "Build-time Arguments") ----
@@ -62,7 +65,8 @@ ENV S3_IMAGE_PATHNAME=${S3_IMAGE_PATHNAME}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/kh-locations/package.json packages/kh-locations/pnpm-lock.yaml packages/kh-locations/
 COPY marketplace/storefront/package.json marketplace/storefront/pnpm-lock.yaml marketplace/storefront/
-RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    npm install -g "$(node -p "require('./package.json').packageManager")" \
  && pnpm install --frozen-lockfile --filter marketplace-storefront...
 
 # The client-safe place list (BUILD_PLAN.md §4.6): built before the app.
