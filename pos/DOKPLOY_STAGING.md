@@ -160,6 +160,14 @@ RESEND_FROM=My Shop <orders@<verified domain>>
 # Bot token and chat ID: see "Telegram bot and chat ID, step by step" (alerts section)
 TELEGRAM_BOT_TOKEN=<staff bot token>
 TELEGRAM_CHAT_ID=<staff group id, negative>
+# Customer Telegram updates (P1-17; refunds too, D16): a SEPARATE bot from the staff bot.
+# Set on the backend AND the worker. After the first deploy, register its webhook once
+# in the backend terminal, or pressing Start on the order page links nothing:
+#   cd /app && docker-entrypoint.sh medusa exec ./src/scripts/telegram-set-webhook.js https://<api host>/telegram/webhook
+# Check: https://api.telegram.org/bot<customer bot token>/getWebhookInfo shows that url (close the tab after).
+TELEGRAM_CUSTOMER_BOT_TOKEN=<customer bot token>
+TELEGRAM_CUSTOMER_BOT_USERNAME=<customer bot username, without @>
+TELEGRAM_CUSTOMER_WEBHOOK_SECRET=<openssl rand -hex 32>
 # ABA PayWay sandbox (empty API URL = sandbox)
 PAYWAY_MERCHANT_ID=<merchant id>
 PAYWAY_API_KEY=<the "Public Key" from ABA's email>
