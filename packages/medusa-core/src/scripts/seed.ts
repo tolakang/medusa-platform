@@ -1,4 +1,5 @@
 import { MedusaContainer } from "@medusajs/framework";
+import { ensureKhmerLocale } from "../lib/khmer-locale";
 import {
   ContainerRegistrationKeys,
   MedusaError,
@@ -102,6 +103,9 @@ export default async function seed({
       },
     },
   });
+
+  logger.info("Adding Khmer (km-KH) to the store languages...");
+  await ensureKhmerLocale(container);
 
   logger.info("Seeding tax region (no rate yet)...");
   await createTaxRegionsWorkflow(container).run({

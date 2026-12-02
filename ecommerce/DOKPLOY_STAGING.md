@@ -394,7 +394,7 @@ MEDUSA_BACKEND_URL=https://<api host>
 REVALIDATE_SECRET=<same value as on the backend and worker>
 SHOPPER_IP_SECRET=<same value as on the backend>
 CLIENT_IP_HEADER=                 # only behind another proxy (Cloudflare: cf-connecting-ip)
-STOREFRONT_LOCALES=               # "true" only if the backend has the Translation module (F-051)
+STOREFRONT_LOCALES=               # "true" shows the English / Khmer language picker (F-051, F-111; §8.1)
 ```
 - **Per-shopper limits** (P1-21): sign-in, sign-up and password emails run on the storefront's server, so the backend would see one IP for every shopper, and one bot could lock everyone out. With the same `SHOPPER_IP_SECRET` on the storefront and the backend, the storefront forwards each shopper's IP and the backend trusts it only with that secret.
 - **Backend URL:** the public API URL is fine for staging. The backend's internal hostname also works (starter change 6), but only use it once you have confirmed the exact name.
@@ -673,6 +673,19 @@ Once per project; repeat for production. Do these after the backend, worker and 
    From then on every admin sign-in asks for a code. "Lost access to your authenticator app? Use a recovery code" covers a lost phone. Switching 2FA off also asks for a code (`disable_policy: "challenge"`).
 
    **Check:** sign out and in again → the dashboard asks for the code.
+
+### 8.1 Khmer for product content (F-111)
+
+New databases get English and Khmer from the seed. On a database seeded before 2026-12-02, once:
+1. In the `ecommerce-backend` terminal:
+   ```bash
+   cd /app && docker-entrypoint.sh medusa exec ./src/scripts/add-khmer-locale.js
+   ```
+   The log ends with `Store languages: en-US, km-KH`. Re-running changes nothing.
+2. Admin → **Settings → Translations**: Khmer (Cambodia) is listed. Translate a product's title and description there (or from the product page).
+3. Storefront → set `STOREFRONT_LOCALES=true` → redeploy. The language picker shows English and Khmer; choose Khmer and the translated product shows its Khmer text. Untranslated fields stay in English.
+
+Same script in every backend. Wholesale's storefront has no language picker yet.
 
 ---
 
