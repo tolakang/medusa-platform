@@ -36,7 +36,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
 - **Repository:** `medusa-platform` (General → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
 - **Docker File:** `ecommerce/<app>/Dockerfile` (unchanged).
 - **Docker Context Path:** `.` (the repo root) instead of `ecommerce/<app>`.
-- **Watch Paths:** `ecommerce/<app>/**` (the worker: `ecommerce/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`.
+- **Watch Paths:** `ecommerce/<app>/**` (the worker: `ecommerce/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`; since F-114 also `packages/kh-locations/**` (backends and storefront, plan §4.6).
 - **When to switch:** once that app's SC-1 PR is green, change these fields and save **without** redeploying; then the PR merges and staging builds with the new fields. If a build fails, set the fields back and redeploy: the old image keeps running until then.
 
 **Staging and production branches** (SC-3, before this category's first production deploy):
@@ -111,7 +111,7 @@ migrating).
 
 ## Independence rules
 
-- Shared backend code comes only from `packages/medusa-core` (plan §4–§5); this category's own code stays here, and its clients never use the core.
+- Shared backend code comes only from `packages/medusa-core` (plan §4–§5); this category's own code stays here, and its clients never use the core. The Cambodian place list comes from the client-safe package `packages/kh-locations` (plan §4.6), used by the backend's admin address widgets and the storefront's address picker.
 - This project has its **own** Postgres and Redis. Never point two businesses at the same database.
 - A second business of the same type = a second Dokploy project built from the same repo, with its own env.
 - To add another category's features to this business (e.g. POS for a marketplace), add that module to **this** backend; do not deploy a second backend.

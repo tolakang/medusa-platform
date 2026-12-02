@@ -4,7 +4,7 @@
 # Dokploy: Build Type = Dockerfile, Build Path = /,
 #   Docker File = marketplace/storefront/Dockerfile,
 #   Docker Context Path = . (repo root),
-#   Watch Paths = marketplace/storefront/**, pnpm-workspace.yaml, package.json, pnpm-lock.yaml  (BUILD_PLAN.md §5.3)
+#   Watch Paths = marketplace/storefront/**, packages/kh-locations/**, pnpm-workspace.yaml, package.json, pnpm-lock.yaml  (BUILD_PLAN.md §5.3)
 #   Environment -> Build-time Arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
 #   Domain -> port 8000
@@ -60,9 +60,14 @@ ENV S3_IMAGE_PATHNAME=${S3_IMAGE_PATHNAME}
 # Workspace manifests first (root pnpm workspace, Medusa catalog; BUILD_PLAN.md
 # §4.3). Exact pnpm version from the root package.json "packageManager".
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/kh-locations/package.json packages/kh-locations/pnpm-lock.yaml packages/kh-locations/
 COPY marketplace/storefront/package.json marketplace/storefront/pnpm-lock.yaml marketplace/storefront/
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
- && pnpm install --frozen-lockfile --filter marketplace-storefront
+ && pnpm install --frozen-lockfile --filter marketplace-storefront...
+
+# The client-safe place list (BUILD_PLAN.md §4.6): built before the app.
+COPY packages/kh-locations packages/kh-locations
+RUN pnpm --filter @medusa-platform/kh-locations build
 
 COPY marketplace/storefront marketplace/storefront
 WORKDIR /repo/marketplace/storefront

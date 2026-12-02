@@ -3,7 +3,8 @@
 #
 # Dokploy: Build Type = Dockerfile, Build Path = /,
 #   Docker File = booking-services/backend/Dockerfile, Docker Context Path = . (repo root),
-#   Watch Paths = booking-services/backend/**, packages/medusa-core/**, pnpm-workspace.yaml,
+#   Watch Paths = booking-services/backend/**, packages/medusa-core/**, packages/kh-locations/**,
+#                 pnpm-workspace.yaml,
 #                 package.json, pnpm-lock.yaml
 #   (BUILD_PLAN.md §5.3, §8.1; F-011)
 #   server app : MEDUSA_WORKER_MODE=server   (domain -> port 9000)
@@ -32,14 +33,18 @@ ENV UPLOAD_MAX_FILE_SIZE_CEILING_MB=${UPLOAD_MAX_FILE_SIZE_CEILING_MB}
 # the root package.json "packageManager".
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/medusa-core/package.json packages/medusa-core/pnpm-lock.yaml packages/medusa-core/
+COPY packages/kh-locations/package.json packages/kh-locations/pnpm-lock.yaml packages/kh-locations/
 COPY booking-services/backend/package.json booking-services/backend/pnpm-lock.yaml booking-services/backend/
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
  && pnpm install --frozen-lockfile --filter booking-services-backend...
 
-# The shared core first: the backend imports its built output (packages/medusa-core).
+# The shared packages first: the backend imports their built output
+# (packages/medusa-core, and packages/kh-locations for the admin widgets, §4.6).
 COPY packages/medusa-core packages/medusa-core
+COPY packages/kh-locations packages/kh-locations
 COPY booking-services/backend booking-services/backend
-RUN pnpm --filter @medusa-platform/medusa-core build \
+RUN pnpm --filter @medusa-platform/kh-locations build \
+ && pnpm --filter @medusa-platform/medusa-core build \
  && pnpm --filter booking-services-backend build
 
 # Production install: `medusa build` copies package.json as is, so its

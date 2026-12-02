@@ -5,7 +5,7 @@ import {
   findProvince,
   KH_COUNTRY_CODE,
   provinceOptions,
-} from "@medusa-platform/medusa-core/lib/kh-locations"
+} from "@medusa-platform/kh-locations"
 import { useState } from "react"
 
 // Cambodian address picker for the admin (TASKS F-113, from the storefront's

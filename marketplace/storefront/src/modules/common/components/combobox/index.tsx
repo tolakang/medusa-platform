@@ -5,7 +5,7 @@ import {
   matchOptions,
   normalizeKh,
   type KhOption,
-} from "@lib/util/kh-locations"
+} from "@medusa-platform/kh-locations"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 
 // Text box with a list of matching options (TASKS P1-15). The customer can

@@ -1,5 +1,5 @@
 import { HttpTypes } from "@medusajs/types"
-import { KH_COUNTRY_CODE } from "@lib/util/kh-locations"
+import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { isServiceOnlyCart } from "@lib/util/booking"
 
 // Required contact by delivery country (owner, TASKS P1-16): Cambodia needs

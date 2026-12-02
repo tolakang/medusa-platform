@@ -7,7 +7,7 @@ import {
   findDistrict,
   findProvince,
   provinceOptions,
-} from "@lib/util/kh-locations"
+} from "@medusa-platform/kh-locations"
 import { useMemo, useState } from "react"
 
 // Province / Capital → Khan / Srok → Postal code for Cambodian addresses

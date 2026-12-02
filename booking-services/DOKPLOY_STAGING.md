@@ -7,7 +7,7 @@ A click-by-click setup of the Booking services category on a Dokploy **staging**
 Already did the Ecommerce or POS staging? The short version, each line a step below:
 1. Two hostnames (A records) and five secrets A–E (Step 0); your shop's name.
 2. Project `booking-staging`, `booking-postgres` (database `booking_services`), `booking-redis` (Step 1).
-3. `booking-backend`: Docker File `booking-services/backend/Dockerfile`, Context Path `.`, Watch Paths `booking-services/backend/**`, `packages/medusa-core/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`; env block; port 9000; health check (Step 2).
+3. `booking-backend`: Docker File `booking-services/backend/Dockerfile`, Context Path `.`, Watch Paths `booking-services/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`; env block; port 9000; health check (Step 2).
 4. Admin user, `seed.js`, `seed-booking-demo.js`, store currency USD, copy the `pk_…` (Step 3).
 5. `booking-worker`: the backend's env with the three worker lines (Step 4).
 6. `booking-storefront`: build args with the `pk_…`, runtime env, port 8000 (Step 5).
@@ -108,7 +108,7 @@ The name shown in the shop's header, footer and page titles (e.g. "Siem Reap Spa
    - **Docker Context Path:** `.` (the repo root)
    - Docker Build Stage: leave empty
    - **Save**
-4. **Watch Paths:** `booking-services/backend/**` (with `/**` at the end), `packages/medusa-core/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, one per line → **Save**.
+4. **Watch Paths:** `booking-services/backend/**` (with `/**` at the end), `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, one per line → **Save**.
 
 ### B. Environment variables
 1. **Environment** tab → **Environment Variables** box. Paste this, then replace every `<…>`:
@@ -287,7 +287,7 @@ Admin → **Settings** → **Regions** → **Cambodia** → **Payment providers*
 3. **Build Type: Dockerfile:**
    - Docker File `booking-services/backend/Dockerfile`
    - Docker Context Path `.` (the repo root)
-4. **Watch Paths:** `booking-services/backend/**`, `packages/medusa-core/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`. Never leave this box empty: an empty box redeploys the worker on every push (F-019).
+4. **Watch Paths:** `booking-services/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`. Never leave this box empty: an empty box redeploys the worker on every push (F-019).
 
 ### B. Environment
 1. Copy **all** of `booking-backend`'s Environment Variables, including the three `BOOKING_*` lines and any optional extras. The worker sends the emails, Telegram alerts and booking reminders, and frees times whose hold ran out.

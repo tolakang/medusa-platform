@@ -1,3 +1,4 @@
+const path = require("path")
 const checkEnvVariables = require("./check-env-variables")
 
 checkEnvVariables()
@@ -18,6 +19,15 @@ const nextConfig = {
   // Trace from this app only, so .next/standalone/server.js sits at the
   // standalone root even if a parent folder holds another lockfile.
   outputFileTracingRoot: __dirname,
+  // The client-safe place list (packages/kh-locations, BUILD_PLAN.md §4.6) is
+  // a workspace link outside this app; Turbopack follows that one link only
+  // (Next 16.4 docs: turbopack "Additional roots"). Its code is bundled, so
+  // the standalone output still needs nothing outside this folder.
+  experimental: {
+    turbopackAdditionalRoots: {
+      khLocations: { path: path.join(__dirname, "../../packages/kh-locations") },
+    },
+  },
   reactStrictMode: true,
   // No X-Powered-By header (pre-deploy audit E-A2).
   poweredByHeader: false,

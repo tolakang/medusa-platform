@@ -1,7 +1,12 @@
-import { KH_PROVINCES, type KhProvince } from "@lib/data/kh-locations"
+import { KH_PROVINCES, type KhProvince } from "./data.js"
 
-// Cambodian addresses (TASKS P1-15): Medusa's `province` holds the
-// province/capital and `city` the khan/srok/krong. Matching ignores case,
+export { KH_PROVINCES }
+export type { KhDistrict, KhProvince } from "./data.js"
+
+// Cambodian addresses (TASKS P1-15), shared by the admin widgets and the
+// storefronts (client-safe package, plan §4.6, F-114): plain data and pure
+// functions only. Medusa's `province` holds the province/capital and `city`
+// the khan/srok/krong. Matching ignores case,
 // spaces, punctuation and the words Khan/Srok/Krong/District/Municipality, and
 // works on Khmer names too.
 
