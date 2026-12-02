@@ -1,0 +1,20 @@
+# Apps CI builds and tests (TASKS T-02). One line per app:
+#   <category>/<app>   <HTTP-test parts, backends only; "-" for clients>
+# Give a backend more parts when its slowest part passes ~6 minutes.
+# scripts/guard.sh (check 13) fails when an app with package.json is missing.
+ecommerce/backend                 2
+ecommerce/storefront              -
+pos/backend                       2
+pos/storefront                    -
+pos/pos-app                       -
+booking-services/backend          5
+booking-services/storefront       -
+booking-services/provider-portal  -
+wholesale/backend                 2
+wholesale/storefront              -
+reseller/backend                  2
+reseller/storefront               -
+reseller/seller-portal            -
+marketplace/backend               3
+marketplace/storefront            -
+marketplace/vendor-portal         -
