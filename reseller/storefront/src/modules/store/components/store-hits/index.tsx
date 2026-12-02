@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react"
 import { useHits, useInstantSearch } from "react-instantsearch"
 
 import useSearchSettled from "@lib/hooks/use-search-settled"
+import useTranslatedTitles from "@lib/hooks/use-translated-titles"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Text } from "@modules/common/components/ui"
 import Thumbnail from "@modules/products/components/thumbnail"
@@ -27,6 +28,7 @@ type StoreHitsProps = {
 
 const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
   const { items } = useHits<ProductHit>()
+  const translatedTitles = useTranslatedTitles(items.map((hit) => hit.objectID))
   const { status, error, indexUiState } = useInstantSearch()
   const { isSearching, hasNoResultsYet } = useSearchSettled()
 
@@ -96,7 +98,7 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
                         className="text-ui-fg-subtle"
                         data-testid="product-title"
                       >
-                        {hit.title}
+                        {translatedTitles[hit.objectID] ?? hit.title}
                       </Text>
                       <HitPrice hit={hit} currencyCode={currencyCode} />
                     </div>
