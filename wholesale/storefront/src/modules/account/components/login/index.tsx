@@ -45,7 +45,7 @@ const Login = ({ setCurrentView }: Props) => {
           />
           <div className="flex flex-col gap-2 w-full border-b border-neutral-200 my-6" />
           <div className="flex items-center gap-2">
-            <Checkbox name="remember_me" data-testid="remember-me-checkbox" />
+            <Checkbox name="remember_me" aria-label="Remember me" data-testid="remember-me-checkbox" />
             <Text className="text-neutral-950 text-base-regular">
               Remember me
             </Text>

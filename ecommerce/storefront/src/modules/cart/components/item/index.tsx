@@ -87,6 +87,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       <Table.Cell className="!pl-0 p-4 w-24">
         <LocalizedClientLink
           href={`/products/${item.product_handle}`}
+          aria-label={item.product_title ?? undefined}
           className={clx("flex", {
             "w-16": type === "preview",
             "small:w-24 w-12": type === "full",

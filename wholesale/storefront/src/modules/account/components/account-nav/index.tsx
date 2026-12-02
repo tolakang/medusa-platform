@@ -270,7 +270,7 @@ const AccountNav = ({
                 Quick order
               </AccountNavLink>
             </li>
-            <li className="text-neutral-400 hover:text-neutral-950">
+            <li className="text-neutral-600 hover:text-neutral-950">
               <button
                 type="button"
                 onClick={handleLogout}
@@ -306,7 +306,7 @@ const AccountNavLink = ({
     <LocalizedClientLink
       href={href}
       className={clx(
-        "text-neutral-400 hover:text-neutral-950 flex items-center gap-x-2",
+        "text-neutral-600 hover:text-neutral-950 flex items-center gap-x-2",
         {
           "text-neutral-950": active,
         }

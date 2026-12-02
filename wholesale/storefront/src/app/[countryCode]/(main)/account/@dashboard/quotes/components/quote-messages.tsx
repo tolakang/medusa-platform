@@ -137,7 +137,7 @@ const QuoteMessages = ({
                 control={control}
                 render={({ field: { onChange, ref, value, ...field } }) => (
                   <Select {...field} onValueChange={onChange} value={value}>
-                    <Select.Trigger className="bg-ui-bg-base" ref={ref}>
+                    <Select.Trigger className="bg-ui-bg-base" ref={ref} aria-label="Quote item">
                       <Select.Value />
                       {value ? <Select.Value /> : "Select Item"}
                     </Select.Trigger>
@@ -156,7 +156,7 @@ const QuoteMessages = ({
             </div>
           </div>
 
-          <Textarea {...register("text")} />
+          <Textarea aria-label="Message" {...register("text")} />
           {errors.text?.message && <p>{errors.text?.message}</p>}
 
           <Button
