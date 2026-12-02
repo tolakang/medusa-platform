@@ -1,0 +1,3 @@
+# Settings-only workspace file: e2e/ is test-only and not part of the root
+# workspace (its own lockfile, like the apps not moved yet; BUILD_PLAN §4.3).
+packages: []
