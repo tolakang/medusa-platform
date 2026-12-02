@@ -15,7 +15,7 @@ import { Button, Heading, Text, clx } from "@modules/common/components/ui"
 import Spinner from "@modules/common/icons/spinner"
 import React, { useActionState, useEffect, useState } from "react"
 import { phoneInputProps } from "@lib/util/phone"
-import { KH_COUNTRY_CODE } from "@lib/util/kh-locations"
+import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { KhLocationFieldsWithState } from "@modules/common/components/kh-location-fields"
 
 type EditAddressProps = {

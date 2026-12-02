@@ -1,0 +1,36 @@
+{
+  "name": "@medusa-platform/kh-locations",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Cambodian provinces, khan/srok and postal codes with pure helpers. Client-safe shared package (BUILD_PLAN.md §4.6): no Medusa, Node, server or React code and no runtime dependencies.",
+  "license": "CC-BY-SA-4.0",
+  "packageManager": "pnpm@12.18.0",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/mark-dist.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.esm.json",
+    "test:unit": "jest --silent --runInBand",
+    "generate": "node scripts/build-kh-locations.mjs"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.7.28",
+    "@swc/jest": "^0.2.36",
+    "@types/jest": "^29.5.13",
+    "jest": "^29.7.0",
+    "typescript": "^5.6.2"
+  }
+}

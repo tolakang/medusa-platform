@@ -4,7 +4,7 @@
 # Dokploy: Build Type = Dockerfile, Build Path = /,
 #   Docker File = ecommerce/storefront/Dockerfile,
 #   Docker Context Path = . (repo root),
-#   Watch Paths = ecommerce/storefront/**, pnpm-workspace.yaml, package.json,
+#   Watch Paths = ecommerce/storefront/**, packages/kh-locations/**, pnpm-workspace.yaml, package.json,
 #                 pnpm-lock.yaml  (BUILD_PLAN.md §5.3)
 #   Environment -> Build-time Arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
@@ -61,9 +61,14 @@ ENV S3_IMAGE_PATHNAME=${S3_IMAGE_PATHNAME}
 # Workspace manifests first (root pnpm workspace, Medusa catalog; BUILD_PLAN.md
 # §4.3). Exact pnpm version from the root package.json "packageManager".
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/kh-locations/package.json packages/kh-locations/pnpm-lock.yaml packages/kh-locations/
 COPY ecommerce/storefront/package.json ecommerce/storefront/pnpm-lock.yaml ecommerce/storefront/
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
- && pnpm install --frozen-lockfile --filter ecommerce-storefront
+ && pnpm install --frozen-lockfile --filter ecommerce-storefront...
+
+# The client-safe place list (BUILD_PLAN.md §4.6): built before the app.
+COPY packages/kh-locations packages/kh-locations
+RUN pnpm --filter @medusa-platform/kh-locations build
 
 COPY ecommerce/storefront ecommerce/storefront
 WORKDIR /repo/ecommerce/storefront

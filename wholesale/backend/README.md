@@ -43,7 +43,7 @@ docker build -f Dockerfile -t wholesale-backend:check ../..   # context: the rep
 ```
 
 ## Deploy
-Dokploy (server and worker, same image): Build Path `/`, Docker File `wholesale/backend/Dockerfile`, Docker Context Path `.`, Watch Paths `wholesale/backend/**`, `packages/medusa-core/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`. Optional build arg (the Dockerfile's only `ARG`): `MEDUSA_BACKEND_URL` (empty when the admin is served by this app). Env: `.env.example`. Keep `DATABASE_SSL=false` for the Dokploy internal Postgres. Order of steps: `../README.md`.
+Dokploy (server and worker, same image): Build Path `/`, Docker File `wholesale/backend/Dockerfile`, Docker Context Path `.`, Watch Paths `wholesale/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`. Optional build arg (the Dockerfile's only `ARG`): `MEDUSA_BACKEND_URL` (empty when the admin is served by this app). Env: `.env.example`. Keep `DATABASE_SSL=false` for the Dokploy internal Postgres. Order of steps: `../README.md`.
 
 **Search index (F-102):** adding products to the Wholesale channel in the admin doesn't update the search index. Re-run `seed-b2b` once after that, and once on any staging seeded before 2026-11-25:
 ```bash

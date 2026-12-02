@@ -3,7 +3,7 @@ import Input from "@modules/common/components/input"
 import React, { useState } from "react"
 import CountrySelect from "../country-select"
 import { phoneInputProps } from "@lib/util/phone"
-import { KH_COUNTRY_CODE } from "@lib/util/kh-locations"
+import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { KhLocationFields } from "@modules/common/components/kh-location-fields"
 
 const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {

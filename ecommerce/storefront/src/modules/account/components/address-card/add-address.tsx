@@ -12,7 +12,7 @@ import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
 import Modal from "@modules/common/components/modal"
 import { phoneInputProps } from "@lib/util/phone"
-import { KH_COUNTRY_CODE } from "@lib/util/kh-locations"
+import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { KhLocationFieldsWithState } from "@modules/common/components/kh-location-fields"
 
 const AddAddress = ({

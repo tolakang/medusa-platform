@@ -11,7 +11,7 @@ import {
   TELEGRAM_CONTACT_KEY,
   telegramInputProps,
 } from "@lib/util/telegram-contact"
-import { KH_COUNTRY_CODE } from "@lib/util/kh-locations"
+import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { KhLocationFields } from "@modules/common/components/kh-location-fields"
 
 const ShippingAddress = ({

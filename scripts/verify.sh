@@ -63,6 +63,13 @@ for D in $DEPLOYABLES; do
     (cd packages/medusa-core && pnpm build && pnpm test:unit)
   fi
 
+  # Apps that use the client-safe place list (BUILD_PLAN.md §4.6) import its
+  # built output too: build it first and run its unit tests.
+  if grep -q '"@medusa-platform/kh-locations"' "$D/package.json"; then
+    step "$D" "client-safe package: build + unit tests (packages/kh-locations)"
+    (cd packages/kh-locations && pnpm install --frozen-lockfile && pnpm build && pnpm test:unit)
+  fi
+
   step "$D" "build"
   (cd "$D" && pnpm build)
 

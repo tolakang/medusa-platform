@@ -105,6 +105,16 @@ for PJ in packages/*/package.json; do
   [ -z "$BAD" ] && pass "$PJ: Medusa peers on the catalog version ($WANT)" || fail "$PJ: Medusa peers must be $WANT: $BAD"
 done
 
+# 3d. Client-safe packages (BUILD_PLAN.md §4.6) are safe in a browser bundle:
+#     no runtime dependencies, and no Medusa, React or Node/server imports.
+for PKG in packages/kh-locations; do
+  [ -f "$PKG/package.json" ] || continue
+  DEPS=$(node -e 'const d=require("./"+process.argv[1]+"/package.json").dependencies||{};console.log(Object.keys(d).join(" "))' "$PKG")
+  [ -z "$DEPS" ] && pass "$PKG: no runtime dependencies" || fail "$PKG: client-safe package has dependencies: $DEPS"
+  HITS=$(grep -rnE 'from "(@medusajs/|react|node:|fs|path|crypto|http)|require\(|process\.' "$PKG/src" --include='*.ts' | grep -v '/__tests__/' || true)
+  [ -z "$HITS" ] && pass "$PKG: no Medusa, React or Node imports" || fail "$PKG: not client-safe: $HITS"
+done
+
 DEPLOYABLES=$(list_deployables)
 [ -n "$DEPLOYABLES" ] || { echo "no apps with package.json for '$TARGET'"; exit $FAILED; }
 

@@ -5,7 +5,7 @@ import {
   KH_PROVINCES,
   matchOptions,
   provinceOptions,
-} from "../kh-locations"
+} from ".."
 
 describe("kh-locations", () => {
   it("holds 25 provinces and their khan/srok", () => {
