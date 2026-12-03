@@ -11,6 +11,7 @@ const ERRORS: Record<string, string> = {
   exists:
     "This email already has an account. Sign in with your email and password.",
   failed: "Google sign-in didn't work. Please try again.",
+  blocked: "This account is blocked. Please contact the shop.",
 }
 
 export default function GoogleSignIn() {
