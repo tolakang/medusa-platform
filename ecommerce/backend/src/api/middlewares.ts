@@ -139,6 +139,19 @@ export default defineMiddlewares({
       middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login')],
     },
     {
+      // Sign in with Google (TASKS P1-20): each start stores a sign-in state
+      // on the server, so scripts must not call it without end. Same budget
+      // as password sign-in; Google itself shows its own checks.
+      method: ['POST'],
+      matcher: '/auth/customer/google',
+      middlewares: [limitPerIp('google_login', AUTH_LIMITS.login, 60)],
+    },
+    {
+      method: ['GET', 'POST'],
+      matcher: '/auth/customer/google/callback',
+      middlewares: [limitPerIp('google_callback', AUTH_LIMITS.login, 60)],
+    },
+    {
       method: ['POST'],
       matcher: '/auth/customer/emailpass/reset-password',
       middlewares: [
