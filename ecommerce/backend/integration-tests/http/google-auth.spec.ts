@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { generateKeyPairSync } from "node:crypto"
 import jwt from "jsonwebtoken"
+import { AUTH_LIMITS } from "@medusa-platform/medusa-core/api/auth-guards"
 
 // Sign in with Google for customers (TASKS P1-20) through Medusa's real
 // routes and the installed @medusajs/auth-google provider. Google is mocked:
@@ -11,6 +12,8 @@ import jwt from "jsonwebtoken"
 process.env.GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com"
 process.env.GOOGLE_CLIENT_SECRET = "test-secret"
 process.env.GOOGLE_CALLBACK_URL = "https://shop.example.com/api/auth/google/callback"
+// Per-IP limit test: the client IP comes from this test header.
+process.env.CLIENT_IP_HEADER = "x-test-ip"
 jest.setTimeout(120 * 1000)
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
@@ -127,6 +130,27 @@ medusaIntegrationTestRunner({
           .resolve(Modules.CUSTOMER)
           .listCustomers({ email: "taken@example.com" })
         expect(customers).toHaveLength(1)
+      })
+
+      it("limits Google sign-in starts and callbacks per IP", async () => {
+        const call = (method: "post" | "get", path: string, ip: string) =>
+          (method === "post"
+            ? api.post(path, {}, { headers: { "x-test-ip": ip } })
+            : api.get(path, { headers: { "x-test-ip": ip } })
+          )
+            .then((r) => r.status)
+            .catch((e) => e.response.status)
+        for (let i = 0; i < AUTH_LIMITS.login; i++) {
+          expect(await call("post", "/auth/customer/google", "203.0.113.20")).toEqual(200)
+        }
+        expect(await call("post", "/auth/customer/google", "203.0.113.20")).toEqual(429)
+        expect(await call("post", "/auth/customer/google", "203.0.113.21")).toEqual(200)
+
+        const callback = "/auth/customer/google/callback?code=x&state=unknown"
+        for (let i = 0; i < AUTH_LIMITS.login; i++) {
+          expect(await call("get", callback, "203.0.113.22")).toEqual(401)
+        }
+        expect(await call("get", callback, "203.0.113.22")).toEqual(429)
       })
 
       it("rejects a callback with an unknown state", async () => {
