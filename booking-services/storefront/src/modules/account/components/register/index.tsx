@@ -1,9 +1,12 @@
 "use client"
 
+import { Suspense } from "react"
+
 import { startTransition, useActionState } from "react"
 import { useCaptcha } from "@modules/common/components/captcha"
 import Input from "@modules/common/components/input"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
+import GoogleSignIn from "@modules/account/components/google-sign-in"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -128,6 +131,9 @@ const Register = ({ setCurrentView }: Props) => {
           Join
         </SubmitButton>
       </form>
+      <Suspense>
+        <GoogleSignIn />
+      </Suspense>
       <span className="text-center text-ui-fg-base text-small-regular mt-6">
         Already a member?{" "}
         <button

@@ -246,3 +246,21 @@ export function lockAfterFailedSignIns(
     next()
   }
 }
+
+// Per-IP limits on Google sign-in (TASKS P1-20): each start stores a sign-in
+// state on the server, so scripts must not call it without end. Same budget
+// as password sign-in. Spread into an app's middlewares routes.
+export function googleSignInRoutes() {
+  return [
+    {
+      method: ["POST"] as ("POST" | "GET")[],
+      matcher: "/auth/customer/google",
+      middlewares: [limitPerIp("google_login", AUTH_LIMITS.login, 60)],
+    },
+    {
+      method: ["GET", "POST"] as ("POST" | "GET")[],
+      matcher: "/auth/customer/google/callback",
+      middlewares: [limitPerIp("google_callback", AUTH_LIMITS.login, 60)],
+    },
+  ]
+}

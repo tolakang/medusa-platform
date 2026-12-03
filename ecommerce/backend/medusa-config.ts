@@ -1,4 +1,5 @@
 import { loadEnv, defineConfig } from "@medusajs/framework/utils"
+import { googleAuthProviders as googleAuthProvidersFromEnv } from "@medusa-platform/medusa-core/lib/google-auth"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -211,25 +212,9 @@ const uploadCeilingMb = Number(process.env.UPLOAD_MAX_FILE_SIZE_CEILING_MB)
 const uploadCeilingBytes =
   (Number.isFinite(uploadCeilingMb) && uploadCeilingMb > 0 ? uploadCeilingMb : 5) * 1024 * 1024
 
-// Sign in with Google for customers (TASKS P1-20; @medusajs/types
-// GoogleAuthProviderOptions: clientId, clientSecret, callbackUrl). Off unless
-// all three are set (the provider throws without them). callbackUrl is the
-// storefront's /api/auth/google/callback and must be listed in the Google
-// client's authorized redirect URIs.
-const googleAuthProviders =
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CALLBACK_URL
-    ? [
-        {
-          resolve: "@medusajs/medusa/auth-google",
-          id: "google",
-          options: {
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-            callbackUrl: process.env.GOOGLE_CALLBACK_URL,
-          },
-        },
-      ]
-    : []
+// Sign in with Google for customers (TASKS P1-20): off unless GOOGLE_CLIENT_ID,
+// GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL are set (shared core helper).
+const googleAuthProviders = googleAuthProvidersFromEnv()
 
 module.exports = defineConfig({
   projectConfig: {

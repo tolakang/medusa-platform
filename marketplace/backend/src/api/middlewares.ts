@@ -19,6 +19,7 @@ import {
   requireCaptcha,
   requireStrongPassword,
   lockAfterFailedSignIns,
+  googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { requireVendor, vendorCors } from './vendor-auth'
 import { refuseSuspendedVendorItems } from '../lib/vendor-suspension'
@@ -45,6 +46,8 @@ import {
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
   routes: [
+    // Sign in with Google (TASKS P1-20): per-IP limits from the core.
+    ...googleSignInRoutes(),
     // Blocked customers (TASKS P1-24): admin block/unblock, and refusals for
     // a blocked customer's token, sign-in, new account and checkout (core).
     {

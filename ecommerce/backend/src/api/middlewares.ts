@@ -19,6 +19,7 @@ import {
   requireCaptcha,
   requireStrongPassword,
   lockAfterFailedSignIns,
+  googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
@@ -158,19 +159,8 @@ export default defineMiddlewares({
       matcher: '/auth/customer/emailpass',
       middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login'), lockAfterFailedSignIns('customer'), refuseBlockedSignIn],
     },
-    {
-      // Sign in with Google (TASKS P1-20): each start stores a sign-in state
-      // on the server, so scripts must not call it without end. Same budget
-      // as password sign-in; Google itself shows its own checks.
-      method: ['POST'],
-      matcher: '/auth/customer/google',
-      middlewares: [limitPerIp('google_login', AUTH_LIMITS.login, 60)],
-    },
-    {
-      method: ['GET', 'POST'],
-      matcher: '/auth/customer/google/callback',
-      middlewares: [limitPerIp('google_callback', AUTH_LIMITS.login, 60)],
-    },
+    // Sign in with Google (TASKS P1-20): per-IP limits from the core.
+    ...googleSignInRoutes(),
     {
       method: ['POST'],
       matcher: '/auth/customer/emailpass/reset-password',
