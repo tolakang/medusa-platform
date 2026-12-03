@@ -1,6 +1,7 @@
 import { sdk } from "@lib/config"
 import { getCacheTag, removePendingAuth, setAuthToken } from "@lib/data/cookies"
 import { transferCart } from "@lib/data/customer"
+import { getBaseURL } from "@lib/util/env"
 import { GOOGLE_RETURN_COOKIE } from "@lib/util/google-auth"
 import { revalidateTag } from "next/cache"
 import { NextRequest, NextResponse } from "next/server"
@@ -27,7 +28,10 @@ function readClaims(token: string): GoogleClaims {
 // password account is refused, never linked (owner, 2026-12-03): the
 // store rejects creating a second account for the email.
 export async function GET(req: NextRequest) {
-  const { origin, searchParams } = req.nextUrl
+  const { searchParams } = req.nextUrl
+  // The public storefront URL, not req.nextUrl.origin: behind Dokploy's proxy
+  // that is the container's own address (https://0.0.0.0:8000).
+  const origin = getBaseURL().replace(/\/+$/, "")
   const country = req.cookies.get(GOOGLE_RETURN_COOKIE)?.value
   const prefix = country && /^[a-z]{2}$/.test(country) ? `/${country}` : ""
   const done = (query = "") => {
