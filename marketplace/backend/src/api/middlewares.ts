@@ -40,6 +40,7 @@ import {
   refuseBlockedCheckout,
   refuseBlockedCustomer,
   refuseBlockedSignIn,
+  refuseDeletingCustomerWithOrders,
 } from '@medusa-platform/medusa-core/api/customer-block-guards'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
@@ -55,6 +56,8 @@ export default defineMiddlewares({
       matcher: '/admin/customers/:id/block',
       middlewares: [validateAndTransformBody(PostAdminCustomerBlock)],
     },
+    // Customers with orders are blocked, not deleted (TASKS P1-26).
+    { method: ['DELETE'], matcher: '/admin/customers/:id', middlewares: [refuseDeletingCustomerWithOrders] },
     { matcher: '/store/customers/me*', middlewares: [refuseBlockedCustomer] },
     { matcher: '/store/carts*', middlewares: [refuseBlockedCustomer] },
     { matcher: '/store/orders*', middlewares: [refuseBlockedCustomer] },

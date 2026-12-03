@@ -72,3 +72,31 @@ export async function refuseBlockedCheckout(
   }
   next()
 }
+
+export const HAS_ORDERS_MESSAGE =
+  "This customer has orders, so deleting them would leave orders without their customer. Block them instead."
+
+// DELETE /admin/customers/:id (TASKS P1-26): refused while the customer has
+// orders; the admin blocks them instead (the Access card). Customers without
+// orders (abandoned sign-ups, spam accounts) can still be deleted.
+export async function refuseDeletingCustomerWithOrders(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  try {
+    const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "order",
+      fields: ["id"],
+      filters: { customer_id: req.params.id },
+      pagination: { take: 1 },
+    })
+    if (data.length) {
+      return res.status(409).json({ type: "not_allowed", message: HAS_ORDERS_MESSAGE })
+    }
+  } catch (e) {
+    return next(e)
+  }
+  next()
+}
