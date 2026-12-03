@@ -1,4 +1,5 @@
 import { loadEnv, defineConfig } from "@medusajs/framework/utils"
+import { googleAuthProviders } from "@medusa-platform/medusa-core/lib/google-auth"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -301,7 +302,12 @@ module.exports = defineConfig({
     {
       resolve: "@medusajs/medusa/auth",
       options: {
-        providers: [{ resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" }],
+        providers: [
+          { resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" },
+          // Sign in with Google for customers (TASKS P1-20): off unless
+          // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL are set.
+          ...googleAuthProviders(),
+        ],
         mfa: {
           encryption_key: process.env.AUTH_MFA_ENCRYPTION_KEY,
           disable_policy: "challenge",

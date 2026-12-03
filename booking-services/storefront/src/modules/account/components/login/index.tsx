@@ -1,7 +1,9 @@
+import { Suspense } from "react"
 import { login } from "@lib/data/customer"
 import CompleteProfile from "@modules/account/components/complete-profile"
 import VerifyEmailNotice from "@modules/account/components/verify-email-notice"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
+import GoogleSignIn from "@modules/account/components/google-sign-in"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
@@ -93,6 +95,9 @@ const Login = ({ setCurrentView }: Props) => {
           Sign in
         </SubmitButton>
       </form>
+      <Suspense>
+        <GoogleSignIn />
+      </Suspense>
       <span className="text-center text-ui-fg-base text-small-regular mt-6">
         Not a member?{" "}
         <button
