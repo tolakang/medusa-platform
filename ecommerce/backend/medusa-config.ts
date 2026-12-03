@@ -211,6 +211,26 @@ const uploadCeilingMb = Number(process.env.UPLOAD_MAX_FILE_SIZE_CEILING_MB)
 const uploadCeilingBytes =
   (Number.isFinite(uploadCeilingMb) && uploadCeilingMb > 0 ? uploadCeilingMb : 5) * 1024 * 1024
 
+// Sign in with Google for customers (TASKS P1-20; @medusajs/types
+// GoogleAuthProviderOptions: clientId, clientSecret, callbackUrl). Off unless
+// all three are set (the provider throws without them). callbackUrl is the
+// storefront's /api/auth/google/callback and must be listed in the Google
+// client's authorized redirect URIs.
+const googleAuthProviders =
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_CALLBACK_URL
+    ? [
+        {
+          resolve: "@medusajs/medusa/auth-google",
+          id: "google",
+          options: {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            callbackUrl: process.env.GOOGLE_CALLBACK_URL,
+          },
+        },
+      ]
+    : []
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -262,7 +282,10 @@ module.exports = defineConfig({
     {
       resolve: "@medusajs/medusa/auth",
       options: {
-        providers: [{ resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" }],
+        providers: [
+          { resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" },
+          ...googleAuthProviders,
+        ],
         mfa: {
           encryption_key: process.env.AUTH_MFA_ENCRYPTION_KEY,
           disable_policy: "challenge",
