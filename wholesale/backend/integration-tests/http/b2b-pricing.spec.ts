@@ -12,6 +12,7 @@ import {
   setupDemoPriceTiers,
 } from "../../src/scripts/seed-b2b";
 import { adminHeaders, createAdminUser } from "../utils/admin";
+import { testIpHeader } from "../utils/test-ip";
 
 jest.setTimeout(180 * 1000);
 
@@ -40,7 +41,7 @@ medusaIntegrationTestRunner({
           await api.post("/auth/customer/emailpass/register", {
             email,
             password: "password",
-          })
+          }, { headers: testIpHeader() })
         ).data.token;
         const { customer } = (
           await api.post(
@@ -58,7 +59,7 @@ medusaIntegrationTestRunner({
           await api.post("/auth/customer/emailpass", {
             email,
             password: "password",
-          })
+          }, { headers: testIpHeader() })
         ).data.token;
         return { customer, token };
       };

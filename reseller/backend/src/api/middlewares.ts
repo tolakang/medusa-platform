@@ -18,6 +18,7 @@ import {
   limitVerificationEmails,
   requireCaptcha,
   requireStrongPassword,
+  lockAfterFailedSignIns,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { requireSeller, sellerCors } from './seller-auth'
 import { PostSellerAccept, PostSellerProducts } from './sellers/validators'
@@ -123,7 +124,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/auth/seller/emailpass',
-      middlewares: [limitPerIp('seller_login', AUTH_LIMITS.login, 60)],
+      middlewares: [limitPerIp('seller_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('seller')],
     },
     {
       method: ['POST'],
@@ -202,7 +203,7 @@ export default defineMiddlewares({
       // backend from the browser, so req.ip is the admin's address.
       method: ['POST'],
       matcher: '/auth/user/emailpass',
-      middlewares: [limitPerIp('admin_login', AUTH_LIMITS.login, 60)],
+      middlewares: [limitPerIp('admin_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('user')],
     },
     {
       method: ['POST'],
@@ -213,7 +214,7 @@ export default defineMiddlewares({
       // CAPTCHA on customer sign-in and forgot password (sign-up above).
       method: ['POST'],
       matcher: '/auth/customer/emailpass',
-      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login')],
+      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login'), lockAfterFailedSignIns('customer')],
     },
     {
       method: ['POST'],

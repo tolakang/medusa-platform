@@ -6,6 +6,7 @@ import {
 import seedInitialData from "../../src/scripts/seed-initial-data";
 import { setupB2bCatalog } from "../../src/scripts/seed-b2b";
 import { adminHeaders, createAdminUser } from "./admin";
+import { testIpHeader } from "./test-ip";
 
 // Shared B2B test setup (P4-05): first boot, the demo seed, the B2B channel
 // and key; then helpers for buyers, carts and checkout. Every request
@@ -50,7 +51,7 @@ export async function setupB2b(api, container) {
       await api.post("/auth/customer/emailpass/register", {
         email,
         password: "password",
-      })
+      }, { headers: testIpHeader() })
     ).data.token;
     const { customer } = (
       await api.post(
@@ -65,7 +66,7 @@ export async function setupB2b(api, container) {
       )
     ).data;
     const token = (
-      await api.post("/auth/customer/emailpass", { email, password: "password" })
+      await api.post("/auth/customer/emailpass", { email, password: "password" }, { headers: testIpHeader() })
     ).data.token;
     return { customer, token: token as string };
   };
@@ -101,7 +102,7 @@ export async function setupB2b(api, container) {
       await api.post("/auth/customer/emailpass", {
         email: buyer.customer.email,
         password: "password",
-      })
+      }, { headers: testIpHeader() })
     ).data.token;
     return { ...buyer, token: token as string };
   };

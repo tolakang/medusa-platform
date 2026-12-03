@@ -5,6 +5,7 @@ import {
 import { Modules } from "@medusajs/framework/utils";
 import jwt from "jsonwebtoken";
 import Scrypt from "scrypt-kdf";
+import { testIpHeader } from "./test-ip";
 
 export const adminHeaders = {
   headers: {},
@@ -61,7 +62,7 @@ export const createStoreUser = async ({ api, storeHeaders }) => {
     await api.post("/auth/customer/emailpass/register", {
       email: "test@email.com",
       password: "password",
-    })
+    }, { headers: testIpHeader() })
   ).data.token;
 
   const customer = (
@@ -83,7 +84,7 @@ export const createStoreUser = async ({ api, storeHeaders }) => {
     await api.post("/auth/customer/emailpass", {
       email: "test@email.com",
       password: "password",
-    })
+    }, { headers: testIpHeader() })
   ).data.token;
 
   return { customer, token };

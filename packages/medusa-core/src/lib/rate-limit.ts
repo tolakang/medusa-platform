@@ -25,6 +25,16 @@ export class FixedWindowLimiter {
     }
   }
 
+  // The key's count in its current window, without counting a request.
+  peek(key: string, now = Date.now()) {
+    const current = this.windows.get(key)
+    return current && current.resetAt > now ? { ...current } : undefined
+  }
+
+  clear(key: string) {
+    this.windows.delete(key)
+  }
+
   private prune(now: number) {
     for (const [key, window] of this.windows) {
       if (window.resetAt <= now) this.windows.delete(key)

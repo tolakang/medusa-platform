@@ -7,6 +7,7 @@ import {
 import seedInitialData from "../../src/scripts/seed-initial-data";
 import { setupB2bCatalog } from "../../src/scripts/seed-b2b";
 import { adminHeaders, createAdminUser } from "../utils/admin";
+import { testIpHeader } from "../utils/test-ip";
 
 jest.setTimeout(240 * 1000);
 
@@ -43,7 +44,7 @@ medusaIntegrationTestRunner({
           await api.post("/auth/customer/emailpass/register", {
             email,
             password: "password",
-          })
+          }, { headers: testIpHeader() })
         ).data.token;
         const { customer } = (
           await api.post(
@@ -58,7 +59,7 @@ medusaIntegrationTestRunner({
           )
         ).data;
         const token = (
-          await api.post("/auth/customer/emailpass", { email, password: "password" })
+          await api.post("/auth/customer/emailpass", { email, password: "password" }, { headers: testIpHeader() })
         ).data.token;
         return { customer, token };
       };

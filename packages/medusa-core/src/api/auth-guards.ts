@@ -157,3 +157,46 @@ export const AUTH_LIMITS = {
   verification: 10,
   password_change: 10,
 } as const
+
+// Per-account lockout (owner, 2026-12-03): the per-IP limit can't stop one
+// account being guessed from many IPs. After SIGN_IN_LOCKOUT.failures wrong
+// passwords for one email (any IP) within the window, that email's sign-in
+// answers 429 until the window ends, even with the right password. A right
+// password before that clears the count. Trade-off: someone can lock a
+// customer out for up to 15 minutes by guessing; the per-IP limit and CAPTCHA
+// slow that down, and password reset still works. Keyed by actor type, so a
+// vendor and a customer with the same email are counted apart. In memory like
+// the per-IP limits (one server replica, BUILD_PLAN §8.1).
+export const SIGN_IN_LOCKOUT = { failures: 10, windowSeconds: 15 * 60 } as const
+export const ACCOUNT_LOCKED_MESSAGE = (seconds: number) =>
+  `Too many wrong passwords for this account. Please wait ${Math.max(1, Math.ceil(seconds / 60))} minute${seconds > 60 ? "s" : ""}, or reset your password.`
+
+const failedSignIns = new FixedWindowLimiter()
+
+export function lockAfterFailedSignIns(
+  actor: string,
+  options: { failures: number; windowSeconds: number } = SIGN_IN_LOCKOUT
+) {
+  return function signInLockout(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
+    const email = (req.body as { email?: unknown } | undefined)?.email
+    if (typeof email !== "string" || !email.trim()) {
+      return next()
+    }
+    const key = `${actor}:${email.trim().toLowerCase()}`
+    const now = Date.now()
+    const state = failedSignIns.peek(key, now)
+    if (state && state.count >= options.failures) {
+      const seconds = Math.max(1, Math.ceil((state.resetAt - now) / 1000))
+      res.setHeader("Retry-After", String(seconds))
+      return res.status(429).json({ type: "too_many_requests", message: ACCOUNT_LOCKED_MESSAGE(seconds) })
+    }
+    res.on("finish", () => {
+      if (res.statusCode === 401) {
+        failedSignIns.hit(key, options.failures, options.windowSeconds * 1000)
+      } else if (res.statusCode >= 200 && res.statusCode < 300) {
+        failedSignIns.clear(key)
+      }
+    })
+    next()
+  }
+}
