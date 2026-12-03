@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { AUTH_LIMITS } from "@medusa-platform/medusa-core/api/auth-guards"
+import { AUTH_LIMITS, SIGN_IN_LOCKOUT } from "@medusa-platform/medusa-core/api/auth-guards"
 import { VERIFY_EMAIL_TEMPLATE } from "@medusa-platform/medusa-core/lib/auth-email"
 import { cleanupUnverifiedAccountsWorkflow } from "@medusa-platform/medusa-core/workflows"
 
@@ -28,8 +28,11 @@ medusaIntegrationTestRunner({
         .catch((e) => ({ status: e.response.status, headers: e.response.headers, data: e.response.data }))
 
     describe("Per-IP limits (TASKS P1-21)", () => {
+      // A new email each time, so the per-account lockout never trips here.
+      let seq = 0
+      const anyEmail = () => `ip-test-${++seq}@example.com`
       it("refuses the next sign-in from an IP over its limit, and only that IP", async () => {
-        const attempt = (ip: string) => post("/auth/customer/emailpass", { email: "x@example.com", password: "wrong-pass-1" }, ip)
+        const attempt = (ip: string) => post("/auth/customer/emailpass", { email: anyEmail(), password: "wrong-pass-1" }, ip)
         for (let i = 0; i < AUTH_LIMITS.login; i++) {
           expect((await attempt("203.0.113.7")).status).toEqual(401)
         }
@@ -48,7 +51,7 @@ medusaIntegrationTestRunner({
             api
               .post(
                 "/auth/customer/emailpass",
-                { email: "x@example.com", password: "wrong-pass-1" },
+                { email: anyEmail(), password: "wrong-pass-1" },
                 { headers: { "x-test-ip": "192.0.2.50", "x-shopper-ip": shopper, "x-shopper-ip-secret": secret } }
               )
               .then((r) => r.status)
@@ -66,7 +69,7 @@ medusaIntegrationTestRunner({
       })
 
       it("limits admin sign-in and admin forgot password per IP (audit E-A1)", async () => {
-        const login = (ip: string) => post("/auth/user/emailpass", { email: "nobody@example.com", password: "wrong-pass-1" }, ip)
+        const login = (ip: string) => post("/auth/user/emailpass", { email: anyEmail(), password: "wrong-pass-1" }, ip)
         for (let i = 0; i < AUTH_LIMITS.login; i++) {
           expect((await login("203.0.113.30")).status).toEqual(401)
         }
@@ -84,6 +87,36 @@ medusaIntegrationTestRunner({
           expect(await reset("203.0.113.40")).toBeLessThan(300)
         }
         expect(await reset("203.0.113.40")).toEqual(429)
+      })
+    })
+
+    describe("Per-account lockout (owner, 2026-12-03)", () => {
+      it("locks one account after too many wrong passwords from any IP", async () => {
+        const email = "locked-admin@example.com"
+        const password = "Admin-Test-Pass-1"
+        const container = getContainer()
+        const user = await container.resolve(Modules.USER).createUsers({ email })
+        await container.resolve(Modules.AUTH).createAuthIdentities({
+          provider_identities: [{ provider: "emailpass", entity_id: email }],
+          app_metadata: { user_id: user.id },
+        })
+        await container.resolve(Modules.AUTH).updateProvider("emailpass", { entity_id: email, password })
+        const login = (pass: string, ip: string, who = email) =>
+          post("/auth/user/emailpass", { email: who, password: pass }, ip)
+
+        // A right password clears earlier wrong ones.
+        expect((await login("wrong-pass-1", "203.0.113.60")).status).toEqual(401)
+        expect((await login(password, "203.0.113.60")).status).toEqual(200)
+        // Wrong passwords from many IPs, each under its per-IP limit.
+        for (let i = 0; i < SIGN_IN_LOCKOUT.failures; i++) {
+          expect((await login("wrong-pass-1", `203.0.113.${100 + i}`)).status).toEqual(401)
+        }
+        const locked = await login(password, "203.0.113.200")
+        expect(locked.status).toEqual(429)
+        expect(Number(locked.headers["retry-after"])).toBeGreaterThan(0)
+        expect(locked.data.message).toMatch(/^Too many wrong passwords/)
+        // Other accounts are not affected.
+        expect((await login("wrong-pass-1", "203.0.113.200", "other@example.com")).status).toEqual(401)
       })
     })
 

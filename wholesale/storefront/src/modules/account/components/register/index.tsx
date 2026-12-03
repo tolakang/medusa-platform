@@ -90,7 +90,7 @@ const Register = ({ setCurrentView, regions }: Props) => {
     !!formData.email &&
     !!formData.first_name &&
     !!formData.last_name &&
-    !!formData.password &&
+    formData.password.length >= 8 &&
     (joining
       ? !!formData.join_code
       : !!formData.company_name &&
@@ -160,9 +160,10 @@ const Register = ({ setCurrentView, regions }: Props) => {
             onChange={handleChange}
           />
           <Input
-            label="Password"
+            label="Password (at least 8 characters)"
             name="password"
             required
+            minLength={8}
             type="password"
             autoComplete="new-password"
             data-testid="password-input"

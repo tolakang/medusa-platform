@@ -1,5 +1,11 @@
 import { allowFields } from "@medusajs/framework/http";
 import { defineMiddlewares } from "@medusajs/medusa";
+import {
+  AUTH_LIMITS,
+  limitPerIp,
+  lockAfterFailedSignIns,
+  requireStrongPassword,
+} from "@medusa-platform/medusa-core/api/auth-guards";
 import { adminMiddlewares } from "./admin/middlewares";
 import { storeMiddlewares } from "./store/middlewares";
 
@@ -7,6 +13,39 @@ export default defineMiddlewares({
   routes: [
     ...adminMiddlewares,
     ...storeMiddlewares,
+    // Sign-in protection (owner, 2026-12-03), as in the other five apps but
+    // without CAPTCHA (this storefront has no widget). Buyers' IPs come from
+    // the storefront with SHOPPER_IP_SECRET.
+    {
+      method: ["POST"],
+      matcher: "/auth/customer/emailpass/register",
+      middlewares: [limitPerIp("signup", AUTH_LIMITS.signup, 60), requireStrongPassword],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/customer/emailpass",
+      middlewares: [limitPerIp("login", AUTH_LIMITS.login, 60), lockAfterFailedSignIns("customer")],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/customer/emailpass/reset-password",
+      middlewares: [limitPerIp("password_reset", AUTH_LIMITS.password_reset, 60)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/customer/emailpass/update",
+      middlewares: [requireStrongPassword],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/user/emailpass",
+      middlewares: [limitPerIp("admin_login", AUTH_LIMITS.login, 60), lockAfterFailedSignIns("user")],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/user/emailpass/reset-password",
+      middlewares: [limitPerIp("admin_password_reset", AUTH_LIMITS.password_reset, 60)],
+    },
     {
       matcher: "/store/customers/me",
       middlewares: [allowFields("employee")],

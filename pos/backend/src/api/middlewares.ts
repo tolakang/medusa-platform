@@ -33,6 +33,7 @@ import {
   limitVerificationEmails,
   requireCaptcha,
   requireStrongPassword,
+  lockAfterFailedSignIns,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { posCors, requireCashier } from './pos-auth'
 import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
@@ -147,7 +148,7 @@ export default defineMiddlewares({
       // backend from the browser, so req.ip is the admin's address.
       method: ['POST'],
       matcher: '/auth/user/emailpass',
-      middlewares: [limitPerIp('admin_login', AUTH_LIMITS.login, 60)],
+      middlewares: [limitPerIp('admin_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('user')],
     },
     {
       method: ['POST'],
@@ -158,7 +159,7 @@ export default defineMiddlewares({
       // CAPTCHA on customer sign-in and forgot password (sign-up above).
       method: ['POST'],
       matcher: '/auth/customer/emailpass',
-      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login')],
+      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login'), lockAfterFailedSignIns('customer')],
     },
     {
       method: ['POST'],
@@ -211,7 +212,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/auth/cashier/emailpass',
-      middlewares: [limitPerIp('cashier_login', AUTH_LIMITS.login, 60)],
+      middlewares: [limitPerIp('cashier_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('cashier')],
     },
     {
       // REVIEW_FIXES B17: the same limit as the seller and customer resets.
