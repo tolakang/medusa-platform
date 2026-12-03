@@ -166,6 +166,10 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
    RECAPTCHA_PROJECT_ID=             # recaptcha: Google Cloud project ID
    RECAPTCHA_API_KEY=                # recaptcha: API key (reCAPTCHA Enterprise API)
    RECAPTCHA_SITE_KEY=               # recaptcha: key ID (score-based)
+   # Sign in with Google (P1-20), server only; off unless all three are set
+   GOOGLE_CLIENT_ID=                 # Google Auth Platform → Clients → Web application
+   GOOGLE_CLIENT_SECRET=
+   GOOGLE_CALLBACK_URL=https://<storefront host>/api/auth/google/callback   # also an authorized redirect URI
    # Anti-abuse (P1-21): per-IP limits on customer auth are built in; set this
    # only behind another proxy (e.g. Cloudflare orange cloud: cf-connecting-ip)
    CLIENT_IP_HEADER=
@@ -377,6 +381,7 @@ NEXT_PUBLIC_CONTACT_URL=          # e.g. https://t.me/<shop>, or empty
 NEXT_PUBLIC_STRIPE_KEY=
 NEXT_PUBLIC_CAPTCHA_PROVIDER=     # P1-21: same as the backend's CAPTCHA_PROVIDER
 NEXT_PUBLIC_CAPTCHA_SITE_KEY=     # recaptcha: key ID; turnstile: site key
+NEXT_PUBLIC_GOOGLE_SIGN_IN=       # P1-20: true only when the backend has the GOOGLE_* variables (build arg)
 S3_IMAGE_HOSTNAME=<host part of the backend's S3_FILE_URL>
 S3_IMAGE_PATHNAME=/**
 ```
@@ -665,7 +670,14 @@ Once per project; repeat for production. Do these after the backend, worker and 
        ```bash
        curl -s -X POST https://<api host>/auth/customer/emailpass -H 'content-type: application/json' -d '{"email":"x@example.com","password":"x"}'
        ```
-9. **Two-factor sign-in for every admin** (P1-22). Medusa has no setting that forces it, so make it a rule. With `AUTH_MFA_ENCRYPTION_KEY` set, each admin:
+9. **Sign in with Google** (P1-20, optional). In Google Cloud → Google Auth Platform:
+   1. Branding: app name, support email, authorized domain (the storefront's root domain).
+   2. Audience: External; keep it in Testing with your own account as a test user until production, then publish.
+   3. Data Access: only `openid`, `userinfo.email`, `userinfo.profile`.
+   4. Clients → Web application: JavaScript origin `https://<storefront host>`; redirect URI `https://<storefront host>/api/auth/google/callback`.
+   5. Backend (and worker): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (the redirect URI). Storefront: build arg `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`, then rebuild.
+   6. Check: "Continue with Google" on the account page signs a new Google account in; an email that already has a password account shows "This email already has an account" and is not linked (owner, 2026-12-03).
+10. **Two-factor sign-in for every admin** (P1-22). Medusa has no setting that forces it, so make it a rule. With `AUTH_MFA_ENCRYPTION_KEY` set, each admin:
    1. opens the dashboard → **Settings** → **Profile** → **Two-factor authentication** → **Enable**;
    2. scans the QR code with an authenticator app (Google Authenticator, 1Password, …) and enters the 6-digit code;
    3. **downloads the recovery codes** and keeps them offline.
