@@ -3,13 +3,17 @@
 #
 #   scripts/test/ci-matrix.sh <base-ref | --all>
 #
-# Prints four lines for $GITHUB_OUTPUT:
+# Prints five lines for $GITHUB_OUTPUT:
 #   verify=["ecommerce/backend","ecommerce/storefront",…]
 #   http=[{"backend":"ecommerce/backend","shard":"1/2"},…]
 #   smoke=["ecommerce",…]   categories whose backend is affected and that
 #                           have a stack smoke (<category>/docker-compose.test.yml)
 #   e2e=["ecommerce",…]     categories whose backend or storefront is affected
 #                           and that have browser tests (e2e/<category>/)
+#   upgrade=["ecommerce",…] categories whose database can change: the PR
+#                           touches the backend's migrations, links or
+#                           dependencies, the shared core / version catalog, or upgrade.sh
+#                           (TASKS T-07, scripts/test/upgrade.sh). [] for --all.
 # Each is [] when nothing is affected. HTTP-test parts come from
 # scripts/test/ci-apps.txt.
 set -euo pipefail
@@ -38,3 +42,14 @@ echo "verify=[${V#,}]"
 echo "http=[${H#,}]"
 echo "smoke=[${S#,}]"
 echo "e2e=[${E#,}]"
+
+U=""
+if [ "$1" != "--all" ]; then
+  CHANGED=$(git diff --name-only "$(git merge-base "$1" HEAD)" HEAD)
+  for C in $(echo "$S" | tr -d '"' | tr ',' ' '); do
+    if echo "$CHANGED" | grep -qE "^($C/backend/(src/.*/migrations/|src/links/|package\.json$|pnpm-lock\.yaml$|Dockerfile$|docker-entrypoint\.sh$)|packages/medusa-core/|pnpm-workspace\.yaml$|scripts/test/upgrade\.sh$)"; then
+      U="$U,\"$C\""
+    fi
+  done
+fi
+echo "upgrade=[${U#,}]"

@@ -42,6 +42,7 @@ jobs:
       http: ${{ steps.m.outputs.http }}
       smoke: ${{ steps.m.outputs.smoke }}
       e2e: ${{ steps.m.outputs.e2e }}
+      upgrade: ${{ steps.m.outputs.upgrade }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,16 +208,39 @@ jobs:
             e2e/results
           retention-days: 7
 
+  # Upgrade path (TASKS T-07, scripts/test/upgrade.sh): the base branch's
+  # backend image, seeded with an order, then this PR's image on the same
+  # database. Only for PRs that can change the database (ci-matrix.sh).
+  upgrade:
+    name: upgrade (${{ matrix.category }})
+    needs: [guard, changes]
+    if: needs.changes.outputs.upgrade != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        category: ${{ fromJSON(needs.changes.outputs.upgrade) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base branch, for its image
+      - name: Upgrade from the base branch (scripts/test/upgrade.sh)
+        env:
+          CONTAINER_CLI: docker
+          BASE: ${{ github.base_ref }}
+        run: scripts/test/upgrade.sh ${{ matrix.category }} "origin/$BASE"
+
   # The one check the `protect main` ruleset requires (owner, 2026-11-04).
   # It passes only when guard, changes and every verify, http-tests,
-  # stack-smoke and e2e job passed
+  # stack-smoke, e2e and upgrade job passed
   # (a job skipped because no app was affected counts as passed), so a new
   # app added to the matrix is covered without editing the ruleset,
   # and PR auto-merge waits for the whole CI. `if: always()` makes it run
   # (and fail) when a needed job failed or was skipped, instead of being
   # skipped itself, which a required check would treat as passing.
   ci-ok:
-    needs: [guard, changes, verify, http-tests, stack-smoke, e2e]
+    needs: [guard, changes, verify, http-tests, stack-smoke, e2e, upgrade]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -228,13 +252,15 @@ jobs:
           HTTP: ${{ needs.http-tests.result }}
           SMOKE: ${{ needs.stack-smoke.result }}
           E2E: ${{ needs.e2e.result }}
+          UPGRADE: ${{ needs.upgrade.result }}
           VERIFY_APPS: ${{ needs.changes.outputs.verify }}
           HTTP_PARTS: ${{ needs.changes.outputs.http }}
           SMOKE_CATS: ${{ needs.changes.outputs.smoke }}
           E2E_CATS: ${{ needs.changes.outputs.e2e }}
+          UPGRADE_CATS: ${{ needs.changes.outputs.upgrade }}
         run: |
-          echo "guard: $GUARD, changes: $CHANGES, verify: $VERIFY, http-tests: $HTTP, stack-smoke: $SMOKE, e2e: $E2E"
+          echo "guard: $GUARD, changes: $CHANGES, verify: $VERIFY, http-tests: $HTTP, stack-smoke: $SMOKE, e2e: $E2E, upgrade: $UPGRADE"
           test "$GUARD" = success && test "$CHANGES" = success
           # A job may be skipped only when `changes` gave it nothing to do.
           ok() { [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = "[]" ]; }; }
-          ok "$VERIFY" "$VERIFY_APPS" && ok "$HTTP" "$HTTP_PARTS" && ok "$SMOKE" "$SMOKE_CATS" && ok "$E2E" "$E2E_CATS"
+          ok "$VERIFY" "$VERIFY_APPS" && ok "$HTTP" "$HTTP_PARTS" && ok "$SMOKE" "$SMOKE_CATS" && ok "$E2E" "$E2E_CATS" && ok "$UPGRADE" "$UPGRADE_CATS"
