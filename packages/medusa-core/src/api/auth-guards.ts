@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { captchaConfig, verifyCaptcha, type CaptchaAction } from "../lib/captcha"
 import { FixedWindowLimiter } from "../lib/rate-limit"
 import { safeEqual } from "../lib/safe-equal"
+import { TELEGRAM_TEXT_TEMPLATE } from "../lib/telegram/templates"
 import { MIN_PASSWORD_LENGTH } from "./store/customers/me/password/validators"
 
 // Checks in front of Medusa's own auth routes (owner, 2026-10-06; registered
@@ -132,6 +133,46 @@ export function clientIp(req: MedusaRequest, env: NodeJS.ProcessEnv = process.en
   return fromHeader || req.ip || req.socket?.remoteAddress || "unknown"
 }
 
+// Attack alerts (owner, 2026-12-03; TASKS P1-25): when a per-IP limit or an
+// account lockout refuses a request, the staff Telegram group hears about it,
+// at most once per IP or account every ALERT_EVERY_SECONDS, so an attack
+// sends a few messages, not thousands. Sent in the background: the refusal
+// never waits for Telegram. An app without a Telegram provider (wholesale)
+// sends nothing.
+export const ALERT_EVERY_SECONDS = 30 * 60
+const alertThrottle = new FixedWindowLimiter()
+
+export function attackAlertText(kind: "ip" | "account", detail: { key: string; route: string; limit: number }) {
+  return kind === "ip"
+    ? `⚠️ Too many sign-in attempts from one IP\nIP: ${detail.key}\nRoute: ${detail.route}\nLimit: ${detail.limit} a minute; this IP waits now.\nIf it goes on, block the IP at the proxy.`
+    : `🔒 Account locked after ${detail.limit} wrong passwords\nAccount: ${detail.key}\nRoute: ${detail.route}\nLocked for 15 minutes. If it isn't the owner, they may need a password reset.`
+}
+
+export function alertStaff(
+  req: MedusaRequest,
+  kind: "ip" | "account",
+  detail: { key: string; route: string; limit: number }
+) {
+  const { allowed } = alertThrottle.hit(`${kind}:${detail.key}`, 1, ALERT_EVERY_SECONDS * 1000)
+  if (!allowed) return
+  let notification: { createNotifications: (data: object) => Promise<unknown> }
+  try {
+    notification = req.scope.resolve(Modules.NOTIFICATION)
+  } catch {
+    return
+  }
+  notification
+    .createNotifications({
+      to: "staff",
+      channel: "telegram",
+      template: TELEGRAM_TEXT_TEMPLATE,
+      data: { text: attackAlertText(kind, detail) },
+    })
+    .catch(() => {
+      // No Telegram provider, or Telegram is down: the refusal still stands.
+    })
+}
+
 export function limitPerIp(name: string, limit: number, windowSeconds: number) {
   return function perIpLimit(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
     const { allowed, retryAfterSeconds } = limiter.hit(
@@ -140,6 +181,7 @@ export function limitPerIp(name: string, limit: number, windowSeconds: number) {
       windowSeconds * 1000
     )
     if (!allowed) {
+      alertStaff(req, "ip", { key: clientIp(req), route: req.path ?? name, limit })
       res.setHeader("Retry-After", String(retryAfterSeconds))
       return res
         .status(429)
@@ -192,7 +234,11 @@ export function lockAfterFailedSignIns(
     }
     res.on("finish", () => {
       if (res.statusCode === 401) {
-        failedSignIns.hit(key, options.failures, options.windowSeconds * 1000)
+        const { allowed } = failedSignIns.hit(key, options.failures, options.windowSeconds * 1000)
+        const after = failedSignIns.peek(key)
+        if (allowed && after && after.count === options.failures) {
+          alertStaff(req, "account", { key, route: req.path ?? actor, limit: options.failures })
+        }
       } else if (res.statusCode >= 200 && res.statusCode < 300) {
         failedSignIns.clear(key)
       }
