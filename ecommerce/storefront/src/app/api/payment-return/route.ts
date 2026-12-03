@@ -4,9 +4,13 @@ import { getAuthHeaders, setCartId } from "@lib/data/cookies"
 import { HttpTypes } from "@medusajs/types"
 import { unstable_rethrow } from "next/navigation"
 import { NextRequest, NextResponse } from "next/server"
+import { getBaseURL } from "@lib/util/env"
 
 export async function GET(req: NextRequest) {
-  const { origin, searchParams } = req.nextUrl
+  const { searchParams } = req.nextUrl
+  // The public storefront URL, not req.nextUrl.origin: behind Dokploy's proxy
+  // that is the container's own address (https://0.0.0.0:8000).
+  const origin = getBaseURL().replace(/\/+$/, "")
 
   const cartId = searchParams.get("cart_id")
   const countryCode = searchParams.get("country_code")
