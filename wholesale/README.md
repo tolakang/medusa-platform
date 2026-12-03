@@ -67,7 +67,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. In the admin: create a region (this backend has no Cambodia `seed`). Then run `docker-entrypoint.sh medusa exec ./src/scripts/seed-b2b.js` once in the backend terminal (safe to re-run): it creates the **"Wholesale"** sales channel and its **publishable API key** (printed in the log) and puts the products in it (TASKS P4-03). It also rebuilds the product search index (F-102): re-run it once on a staging seeded before 2026-11-25, and after adding products to the Wholesale channel in the admin, or the shop lists none. Price tiers: create customer groups and price lists in the admin, and add each company to its group.
 5. Deploy `wholesale-worker` (same Build Path, worker overrides).
-6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, then deploy `wholesale-storefront`.
+6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, set runtime `SHOPPER_IP_SECRET` (the backend's value, `openssl rand -hex 32`), then deploy `wholesale-storefront`.
 7. Set the final domains in the backend CORS variables and redeploy the backend.
 
 After the first deploy, every service can be redeployed, rebuilt or rolled back **independently**.
@@ -81,6 +81,13 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
   - `AUTH_CORS` = every domain where someone logs in
 - The storefront reaches the backend through the public `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (build-time). Runtime `MEDUSA_BACKEND_URL` can be the backend's **internal** Dokploy hostname once starter change 6 in BUILD_PLAN.md §7.2 is applied (faster, private; copy the exact name Dokploy shows for the service, it may carry a suffix). Build-time URLs must be **public**, because the build runs on the build server.
 - `NEXT_PUBLIC_*` values are baked in at build time. Changing one = rebuild that client.
+
+## Customer safety (TASKS P1-23 – P1-25)
+
+- **Sign-in limits:** per IP (sign-in 20, sign-up 10, forgot password 10 a minute) and per account (10 wrong passwords lock that email for 15 minutes, from any IP). Set the same `SHOPPER_IP_SECRET` on the backend and every client that signs people in, or all shoppers share one limit.
+- **Block a customer:** admin → Customers → a customer → **Access** card → Block (staff-only reason, optional end date) or Unblock. A blocked customer can't sign in, use a session they already have, open a new account or check out, also as a guest with the same email. **Blocked customers** above the customer list shows who is blocked.
+- **Attack alerts:** none: this backend has no Telegram provider.
+- **No CAPTCHA** here (the storefront has no widget); the per-IP limits, the lockout and the 8-character password minimum apply.
 
 ## Independence rules
 
