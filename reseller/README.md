@@ -92,3 +92,12 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
 - This project has its **own** Postgres and Redis. Never point two businesses at the same database.
 - A second business of the same type = a second Dokploy project built from the same folder, with its own env.
 - To add another category's features to this business (e.g. POS for a marketplace), add that module to **this** backend; do not deploy a second backend.
+
+## Tests
+
+All test layers are in `docs/TEST_STRATEGY.md`; the commands in `docs/DEV_FLOW.md` (quick reference).
+
+- Everything for this category on your machine (Kiri): `scripts/test/run.sh reseller` (`--upgrade` adds the upgrade test).
+- One layer: `scripts/test/stack-smoke.sh reseller`, `scripts/test/e2e.sh reseller` (browser tests in `e2e/reseller/`), `scripts/test/upgrade.sh reseller`, `scripts/test/resilience.sh reseller`, `scripts/test/load.sh reseller`. The test stack is `docker-compose.test.yml` in this folder.
+- CI tests this category when a PR touches it; the nightly run tests it every night.
+- After a deploy: `scripts/test/deploy-check.sh <api-url> <shop-url> [publishable-key]` (read-only). GitHub runs it on staging every 30 minutes (`STAGING_TARGETS` variable) and on production when the owner starts `release-check`.
