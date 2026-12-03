@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
       )
     } catch (error) {
       const message = String((error as Error)?.message ?? "")
+      if (/blocked/i.test(message)) return done("?google_error=blocked")
       return done(
         /already (exists|has an account)/i.test(message) ? "?google_error=exists" : "?google_error=failed"
       )
@@ -86,6 +87,16 @@ export async function GET(req: NextRequest) {
     } catch {
       return done("?google_error=failed")
     }
+  }
+
+  // A blocked customer's token is refused by every account route (403,
+  // TASKS P1-24): say so instead of looking signed out.
+  const blocked = await sdk.client
+    .fetch("/store/customers/me", { headers: { authorization: `Bearer ${token}` }, cache: "no-store" })
+    .then(() => false)
+    .catch((error) => /blocked/i.test(String((error as Error)?.message ?? "")))
+  if (blocked) {
+    return done("?google_error=blocked")
   }
 
   await setAuthToken(token)
