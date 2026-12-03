@@ -84,6 +84,10 @@ Check:
 - `SHOPPER_IP_SECRET` is set on both backend and storefront in production. Without it, all shoppers share the storefront's IP and lock each other out.
 - CAPTCHA (`CAPTCHA_PROVIDER`) is on for production signup and login, or there is a recorded RISK.
 - **Test:** send `limit + 1` login attempts and expect a 429 with `Retry-After`. Cite `anti-abuse.spec.ts`.
+- **Per-account lockout (P1-23):** every `/auth/<actor>/emailpass` sign-in matcher also has `lockAfterFailedSignIns('<actor>')`: `git grep -n "lockAfterFailedSignIns(" -- '<category>/backend/src/api/middlewares.ts'`. Cite the lockout test in `anti-abuse.spec.ts` (wholesale: `sign-in-protection.spec.ts`).
+- **Attack alerts (P1-25):** the staff Telegram group receives one message after 11 wrong passwords for one email on staging.
+- **Customer blocking (P1-24):** the `customer_block` table exists after the deploy's migrations; the guards are wired (`git grep -n "refuseBlocked" -- '<category>/backend/src/api/middlewares.ts'`, 6 entries). Cite `customer-block.spec.ts`.
+- **Google sign-in (ecommerce, if on):** production has its own Google OAuth client (not staging's), the consent screen is **In production** with the shop's brand and only `openid`, `email`, `profile`; the redirect URIs list only the production storefront's `/api/auth/google/callback`; `GOOGLE_CLIENT_SECRET` is only on the backend and worker.
 
 ## 6. Error handling and leaks
 
