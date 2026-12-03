@@ -55,7 +55,7 @@ fi
 step "Playwright (e2e/$CAT, desktop + phone)"
 rm -rf e2e/report e2e/results
 compose --profile e2e run --rm -T -e E2E_WORKERS="${E2E_WORKERS:-2}" \
-  -e ADMIN_URL=http://backend:9000 -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" e2e \
+  -e CATEGORY="$CAT" -e ADMIN_URL=http://backend:9000 -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" e2e \
   sh -c 'npm install -g --silent "$(node -p "require(\"./package.json\").packageManager")" && pnpm install --frozen-lockfile --reporter=silent && pnpm exec playwright test "$@"' \
   sh "$CAT/" "$@"
 
