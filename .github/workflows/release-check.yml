@@ -1,0 +1,43 @@
+# Production release check (TASKS T-11, docs/TEST_STRATEGY.md L9): the same
+# read-only checks as deploy-check (scripts/test/deploy-check.sh: GET only,
+# no sign-in, no cart, no order) against production. Started only by the
+# owner, by hand, after moving a release/* branch; nothing else triggers it.
+name: release-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: Category (for the run's title only)
+        required: true
+        type: choice
+        options: [ecommerce, pos, booking-services, wholesale, reseller, marketplace]
+      api_url:
+        description: Production API URL (https://…)
+        required: true
+      shop_url:
+        description: Production shop URL (https://…)
+        required: true
+      publishable_key:
+        description: Publishable key (public; empty skips the Store API checks)
+        required: false
+
+run-name: release-check ${{ inputs.category }}
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read-only checks on production
+        env:
+          API: ${{ inputs.api_url }}
+          SHOP: ${{ inputs.shop_url }}
+          PK: ${{ inputs.publishable_key }}
+        run: |
+          case "$API$SHOP" in *http://*) echo "production URLs must be https"; exit 1 ;; esac
+          scripts/test/deploy-check.sh "$API" "$SHOP" "$PK"
