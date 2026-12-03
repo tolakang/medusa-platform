@@ -126,10 +126,11 @@ Card and QR payments are taken on the shop's own terminal or KHQR stand, and the
 
 Stock that only the online shop should sell (a warehouse) goes in a location that no register uses.
 
-## Customer safety (TASKS P1-23 – P1-25)
+## Customer safety (TASKS P1-23 – P1-26)
 
 - **Sign-in limits:** per IP (sign-in 20, sign-up 10, forgot password 10 a minute) and per account (10 wrong passwords lock that email for 15 minutes, from any IP). Set the same `SHOPPER_IP_SECRET` on the backend and every client that signs people in, or all shoppers share one limit.
 - **Block a customer:** admin → Customers → a customer → **Access** card → Block (staff-only reason, optional end date) or Unblock. A blocked customer can't sign in, use a session they already have, open a new account or check out, also as a guest with the same email. **Blocked customers** above the customer list shows who is blocked.
+- **Customer sign-in tools** (P1-26): the customer page's **Sign-in** card shows how they sign in (email and password, Google, or guest) and whether the email is verified; **Send password reset** emails them a reset link, **Mark email verified** confirms it by hand. A customer with orders can't be deleted (block them instead); one without orders can.
 - **Attack alerts:** the staff Telegram group gets one message per IP or account every 30 minutes when a limit or a lockout triggers.
 
 ## Independence rules

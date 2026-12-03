@@ -97,10 +97,11 @@ People who serve bookings sign in as the actor `provider` (plan §9.3 "Providers
 - **Money (P3-33):** the customer pays the shop. Each partner booking records the shop's commission at the partner's rate (`BOOKING_DEFAULT_COMMISSION_RATE` when unset, else 10%); staff bookings earn none. Cancelling with a refund cancels the commission; cancelling without one keeps it. Any other refund on the order (or a refund after the payout) holds the commission for the admin to **Keep** or **Cancel**. On `BOOKING_PAYOUT_DAY` (default the 1st) the worker makes last month's payout per partner and currency; admin **Partner payouts** lists them to pay by transfer and **Mark paid** with the reference. Partners see it all under **Earnings** in the portal.
 - Env: `PROVIDER_CORS` and `PROVIDER_PORTAL_URL` (the portal's origin for `/providers/*` and its verify link), and the portal's origin in `AUTH_CORS`. The portal itself is P3-32.
 
-## Customer safety (TASKS P1-23 – P1-25)
+## Customer safety (TASKS P1-23 – P1-26)
 
 - **Sign-in limits:** per IP (sign-in 20, sign-up 10, forgot password 10 a minute) and per account (10 wrong passwords lock that email for 15 minutes, from any IP). Set the same `SHOPPER_IP_SECRET` on the backend and every client that signs people in, or all shoppers share one limit.
 - **Block a customer:** admin → Customers → a customer → **Access** card → Block (staff-only reason, optional end date) or Unblock. A blocked customer can't sign in, use a session they already have, open a new account or check out, also as a guest with the same email. **Blocked customers** above the customer list shows who is blocked.
+- **Customer sign-in tools** (P1-26): the customer page's **Sign-in** card shows how they sign in (email and password, Google, or guest) and whether the email is verified; **Send password reset** emails them a reset link, **Mark email verified** confirms it by hand. A customer with orders can't be deleted (block them instead); one without orders can.
 - **Attack alerts:** the staff Telegram group gets one message per IP or account every 30 minutes when a limit or a lockout triggers.
 - **Sign in with Google** (P1-20, optional): set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (`https://<storefront>/api/auth/google/callback`) on the backend and worker, and build the storefront with `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. Use one Google client per business and environment (its consent screen shows this shop's name). Steps: `ecommerce/DOKPLOY_STAGING.md` "Sign in with Google".
 
