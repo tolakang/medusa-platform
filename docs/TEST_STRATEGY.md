@@ -147,7 +147,7 @@ The same script drives the local runner and CI, so both agree.
 | Workflow | Trigger | Jobs |
 |---|---|---|
 | `ci.yml` (existing, extended) | PR, push to `main` | `changes` (affected.sh) → `guard` → `verify` and `http-tests` for affected apps (all on `main`) → `stack-smoke` and `e2e @smoke` for affected categories → `ci-ok` |
-| `nightly.yml` (new) | cron 03:00 Asia/Phnom_Penh (20:00 UTC), manual | everything for every category: full E2E, upgrade, resilience, k6, Grype scan of every image, `pnpm audit --prod` |
+| `nightly.yml` (new) | cron 03:00 Asia/Phnom_Penh (20:00 UTC), manual | everything for every category: full E2E, upgrade, resilience, k6, Grype scan of every image, `pnpm audit --prod`. Built (T-09): upgrade from main as of 7 days ago; resilience restarts Redis, stops the worker while an order is placed and drops DB connections (Postgres is in memory, so not restarted); Grype and audit fail on critical only, lower findings are in the log |
 | `deploy-check.yml` (new) | after a staging deploy (repository_dispatch from Dokploy if its webhook can call GitHub — to be checked first), every 30 min, manual | L9 read-only checks on staging; on failure, a red run and a Telegram alert to the staff group |
 | `release-check.yml` (new) | manual by the owner (input: production URLs) | L9 against production, read-only |
 | `medusa-update-check.yml` | existing | unchanged |

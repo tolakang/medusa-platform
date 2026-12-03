@@ -10,6 +10,8 @@
 | Step | Command (repo root) | Where |
 |---|---|---|
 | Everything for one category, L0–L5 (Kiri budget) | `scripts/test/run.sh <category>` (`--upgrade` adds L6) | §5 |
+| Resilience: Redis, worker, DB connections (L7) | `scripts/test/resilience.sh <category>` | §5 |
+| Light load, k6 on the Store API (L7) | `scripts/test/load.sh <category>` | §5 |
 | All gates for one app | `scripts/verify.sh <category>/<app> --image` | §5 |
 | Guardrails | `scripts/guard.sh <category\|all>` | §5 Gate 5 |
 | One HTTP test file (fast loop) | `cd <category>/backend && pnpm test:integration:http integration-tests/http/<file>.spec.ts` | §5 Gate 3 |
