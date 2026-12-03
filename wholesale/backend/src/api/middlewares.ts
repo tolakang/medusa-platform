@@ -1,4 +1,4 @@
-import { allowFields } from "@medusajs/framework/http";
+import { allowFields, validateAndTransformBody } from "@medusajs/framework/http";
 import { defineMiddlewares } from "@medusajs/medusa";
 import {
   AUTH_LIMITS,
@@ -8,9 +8,27 @@ import {
 } from "@medusa-platform/medusa-core/api/auth-guards";
 import { adminMiddlewares } from "./admin/middlewares";
 import { storeMiddlewares } from "./store/middlewares";
+import { PostAdminCustomerBlock } from "@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators";
+import {
+  refuseBlockedCheckout,
+  refuseBlockedCustomer,
+  refuseBlockedSignIn,
+} from "@medusa-platform/medusa-core/api/customer-block-guards";
 
 export default defineMiddlewares({
   routes: [
+    // Blocked customers (TASKS P1-24): admin block/unblock, and refusals for
+    // a blocked customer's token, sign-in, new account and checkout (core).
+    {
+      method: ["POST"],
+      matcher: "/admin/customers/:id/block",
+      middlewares: [validateAndTransformBody(PostAdminCustomerBlock)],
+    },
+    { matcher: "/store/customers/me*", middlewares: [refuseBlockedCustomer] },
+    { matcher: "/store/carts*", middlewares: [refuseBlockedCustomer] },
+    { matcher: "/store/orders*", middlewares: [refuseBlockedCustomer] },
+    { method: ["POST"], matcher: "/store/carts/:id/complete", middlewares: [refuseBlockedCheckout] },
+    { method: ["POST"], matcher: "/store/customers", middlewares: [refuseBlockedSignIn] },
     ...adminMiddlewares,
     ...storeMiddlewares,
     // Sign-in protection (owner, 2026-12-03), as in the other five apps but
@@ -24,7 +42,7 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/auth/customer/emailpass",
-      middlewares: [limitPerIp("login", AUTH_LIMITS.login, 60), lockAfterFailedSignIns("customer")],
+      middlewares: [limitPerIp("login", AUTH_LIMITS.login, 60), lockAfterFailedSignIns("customer"), refuseBlockedSignIn],
     },
     {
       method: ["POST"],
