@@ -66,7 +66,7 @@ How the test stack serves the storefront (T-05): the browser shares the storefro
 1. Start the image built from `origin/main` (or the last image tag), migrate, seed, create one order.
 2. Stop it; start the new image on the **same database** with `RUN_MIGRATIONS=true`.
 3. Check that migrations ran with the safe flags only, `/health` is 200, and the order and stock from step 1 are unchanged.
-This is the "upgrade path" half of DEV_FLOW Gate 2, which today is manual.
+This is the "upgrade path" half of DEV_FLOW Gate 2 (built in T-07). The snapshot is a count and checksum per table (orders, line items, customers, products, variants, stock levels, reservations, payments); the base version's own smoke checks place the order, and this version's smoke checks then run on the upgraded database. A test migration that zeroes stock fails it.
 
 ### L7 Resilience and load
 - Kill the worker during an order → restart → the event is handled exactly once (idempotency, Gate 3 rule).

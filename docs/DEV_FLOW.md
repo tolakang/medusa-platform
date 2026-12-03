@@ -18,6 +18,7 @@
 | Which apps CI will test for this branch | `scripts/test/affected.sh origin/main` | §10 |
 | Whole-stack smoke (production image, Redis, worker) | `scripts/test/stack-smoke.sh <category>` (~20 s with a built image) | §5 Gate 4 |
 | Browser tests (Playwright, desktop + phone, accessibility) | `scripts/test/e2e.sh ecommerce` (report: `e2e/report/`) | §5 Gate 4 |
+| Upgrade path (base branch's image + an order → this image, same database) | `scripts/test/upgrade.sh ecommerce` (~2 min) | §5 Gate 2 |
 | Medusa upgrade | `scripts/update-medusa.sh <category>` on its own branch | §4 |
 | Local stack | `docker compose -f <category>/docker-compose.local.yml up -d` (Kiri, one stack at a time) | §5 Gate 2 |
 
@@ -105,6 +106,8 @@ curl -fsS http://localhost:9000/health            # must return 200
 curl -fsS -o /dev/null http://localhost:9000/app/ # must return 200 (server/shared mode)
 ```
 `db:migrate` must print no prompt and no "links to delete". An unsafe link or search change is a **release step** (BUILD_PLAN §8.2), not part of the task.
+
+The upgrade path is automated: `scripts/test/upgrade.sh <category> [base-ref]` builds the base branch's backend image (default `origin/main`), seeds it and places an order, then starts this checkout's image on the same database (its entrypoint migrates with the safe flags only), and fails if orders, line items, customers, products, variants, stock, reservations or payments changed, or if the new version's stack smoke fails. Run it when a change touches migrations, links, dependencies or the shared core; CI runs it for those PRs.
 
 ### Gate 3: Tests
 ```bash
@@ -229,7 +232,8 @@ After every finished task or phase, **before the PR is merged and pushed to `mai
    - `verify (<app>)`: `scripts/verify.sh <app> --image` for each of those apps, except the backends' HTTP integration tests (`VERIFY_SKIP_HTTP=1`).
    - `http-tests (<backend> i/n)`: those backends' HTTP integration tests, split into parts that run at the same time (`scripts/verify.sh <backend> --http-shard i/n`, Jest `--shard`). Part counts are in `scripts/test/ci-apps.txt`; add one when a backend's slowest part passes ~6 minutes.
    - `stack-smoke (<category>)`: for each affected category with a `<category>/docker-compose.test.yml`: `scripts/test/stack-smoke.sh <category>` starts the production image with Redis and a separate worker, seeds it, places an order by API, checks it in the admin and checks the worker handled `order.placed` (`docs/TEST_STRATEGY.md` L4).
-   - `e2e (<category>)`: for each affected category with browser tests (`e2e/<category>/`): `scripts/test/e2e.sh <category>` runs Playwright against the test stack with its storefront, at desktop and phone size, with an accessibility check (serious and critical WCAG A/AA issues fail, except those listed in `e2e/a11y.ts` with their finding). On failure the report and traces are uploaded as the `e2e-<category>` artifact.
+   - `e2e (<category>)`: for each affected category with browser tests (`e2e/<category>/`): `scripts/test/e2e.sh <category>` runs Playwright against the test stack with its storefront, at desktop and phone size, with an accessibility check (serious and critical WCAG A/AA issues fail; a known one may be listed in `e2e/a11y.ts` with its finding until fixed). On failure the report and traces are uploaded as the `e2e-<category>` artifact.
+   - `upgrade (<category>)`: for PRs that can change a category's database (its backend's migrations, links, `package.json`, lockfile, Dockerfile or entrypoint; `packages/medusa-core/**`; `pnpm-workspace.yaml`): `scripts/test/upgrade.sh <category> origin/<base>` (see Gate 2).
    - `ci-ok`: passes only when all of the above passed; a job counts as passed when it was skipped because no app was affected. It is the one check the `protect main` ruleset requires.
    A new app needs a line in `scripts/test/ci-apps.txt` (backends with their part count); `guard` fails otherwise. To see what a branch will test: `scripts/test/affected.sh origin/main`.
 3. If CI fails, go back to the fix cycle (§6), treating the CI log as the captured error.
