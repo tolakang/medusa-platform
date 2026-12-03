@@ -34,11 +34,29 @@ import { PostAdminVendorPayoutPay } from './admin/vendor-payouts/validators'
 import { PostAdminVendorProductReview } from './admin/vendor-products/validators'
 import { PostAdminVendorCommissionSettle } from './admin/vendor-commissions/validators'
 import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
+import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
+import {
+  refuseBlockedCheckout,
+  refuseBlockedCustomer,
+  refuseBlockedSignIn,
+} from '@medusa-platform/medusa-core/api/customer-block-guards'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
   routes: [
+    // Blocked customers (TASKS P1-24): admin block/unblock, and refusals for
+    // a blocked customer's token, sign-in, new account and checkout (core).
+    {
+      method: ['POST'],
+      matcher: '/admin/customers/:id/block',
+      middlewares: [validateAndTransformBody(PostAdminCustomerBlock)],
+    },
+    { matcher: '/store/customers/me*', middlewares: [refuseBlockedCustomer] },
+    { matcher: '/store/carts*', middlewares: [refuseBlockedCustomer] },
+    { matcher: '/store/orders*', middlewares: [refuseBlockedCustomer] },
+    { method: ['POST'], matcher: '/store/carts/:id/complete', middlewares: [refuseBlockedCheckout] },
+    { method: ['POST'], matcher: '/store/customers', middlewares: [refuseBlockedSignIn] },
     {
       // Order details only for the customer who owns the order or the
       // browser that placed it (signed x-order-access proof); 404 otherwise.
@@ -255,7 +273,7 @@ export default defineMiddlewares({
       // CAPTCHA on customer sign-in and forgot password (sign-up above).
       method: ['POST'],
       matcher: '/auth/customer/emailpass',
-      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login'), lockAfterFailedSignIns('customer')],
+      middlewares: [limitPerIp('login', AUTH_LIMITS.login, 60), requireCaptcha('login'), lockAfterFailedSignIns('customer'), refuseBlockedSignIn],
     },
     {
       method: ['POST'],

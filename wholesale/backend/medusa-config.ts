@@ -177,6 +177,8 @@ module.exports = defineConfig({
     { resolve: "./src/modules/quote" },
     { resolve: "./src/modules/approval" },
     { resolve: "./src/modules/invoice" },
+    // Blocked customers (TASKS P1-24).
+    { resolve: "@medusa-platform/medusa-core/.medusa/server/src/modules/customer-block" },
     ...paymentModules,
   ],
 })

@@ -255,6 +255,8 @@ module.exports = defineConfig({
     { resolve: "@medusa-platform/medusa-core/.medusa/server/src/modules/telegram-links" },
     // Customer wishlists (TASKS P1-19).
     { resolve: "@medusa-platform/medusa-core/.medusa/server/src/modules/wishlist" },
+    // Blocked customers (TASKS P1-24).
+    { resolve: "@medusa-platform/medusa-core/.medusa/server/src/modules/customer-block" },
     // Vendors, their admins and payouts (BUILD_PLAN §9.6, TASKS P6-01).
     { resolve: "./src/modules/marketplace" },
     // Auth Module with the default email + password provider and two-factor
