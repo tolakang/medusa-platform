@@ -100,7 +100,7 @@ This is the "upgrade path" half of DEV_FLOW Gate 2 (built in T-07). The snapshot
 | Playwright worker (Chromium) | ~1 core | ~0.4 GB | 4 per stack |
 | Image build (BuildKit) | bursts to all | ~2 GB | 2 |
 
-A local runner script (`scripts/test/run.sh`) reads `nproc` and free memory in the VM and picks the parallelism (`KIRI_JOBS`, default `min(cpu/2, mem_gb/3.5)`) so it never swaps; over-committing memory is the usual source of random failures.
+A local runner script (`scripts/test/run.sh`) reads the CPUs and total memory of the engine's VM (`docker info`; it reports no free memory, so run one category at a time) and picks the parallelism (`KIRI_JOBS`, default `min(cpu/2, mem_gb/3.5)`) so it never swaps; over-committing memory is the usual source of random failures.
 
 ### 4.2 Run several stacks at once
 Today every `docker-compose.local.yml` uses fixed host ports (9000, 8000, 55432…), so only one stack can run. For tests:

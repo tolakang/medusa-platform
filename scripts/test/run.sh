@@ -44,7 +44,8 @@ if [ -x "$HOME/.kiri/bin/kiri" ]; then
     echo "kiri doctor failed: fix the engine first (image unpack errors: restart dev.kiri.daemon)"; exit 1; }
 fi
 
-# Budget: CPUs and memory of the engine's VM, not the Mac.
+# Budget: CPUs and total memory of the engine's VM, not the Mac (the engine
+# reports no free memory; run one category at a time, TEST_STRATEGY §4.1).
 read -r CPUS MEM <<<"$($CONTAINER_CLI info --format '{{.NCPU}} {{.MemTotal}}')"
 MEM_GB10=$(( MEM / 107374182 ))          # memory in tenths of a GB
 BY_CPU=$(( CPUS / 2 )); BY_MEM=$(( MEM_GB10 / 35 ))
@@ -77,7 +78,9 @@ layer() { # <name> <command...>
 }
 
 gates() {
-  scripts/test/pg.sh up; PG_UP=1
+  # Remove it at the end only if this run started it.
+  [ -n "$($CONTAINER_CLI ps -q -f name='^medusa-test-pg$')" ] || PG_UP=1
+  scripts/test/pg.sh up
   eval "$(scripts/test/pg.sh env)"
   VERIFY_HTTP_PARALLEL=1 VERIFY_HTTP_SHARDS="$JOBS" scripts/verify.sh "$CAT" --image
 }
