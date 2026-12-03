@@ -139,6 +139,8 @@ Backend: the image runs once with `MEDUSA_WORKER_MODE=server` (`/health` and `/a
 
 Categories with browser tests run them too (`scripts/test/e2e.sh <category>`); a new screen or flow gets a journey in `e2e/<category>/`.
 
+A change to how the server, worker, Redis or database connections behave also runs `scripts/test/resilience.sh <category>` (Redis restart, worker down while an order is placed, database connections dropped); a change that can slow the Store API runs `scripts/test/load.sh <category>` (k6, 10 users for 60 s: under 1% failed, p95 under 1 s). The nightly run covers both for every category.
+
 **Screen check** for any change a user sees (storefront, portal, POS app, admin widget): open the changed screen in a browser on the local stack, do the task's main flow once, and check a phone-width view for client screens. Write what you checked (page, action, result) in the PR. For client bundles, confirm no server-only code reached the browser chunks.
 
 ### Gate 5: Guardrails (repo root)
@@ -240,6 +242,7 @@ After every finished task or phase, **before the PR is merged and pushed to `mai
    - `upgrade (<category>)`: for PRs that can change a category's database (its backend's migrations, links, `package.json`, lockfile, Dockerfile or entrypoint; `packages/medusa-core/**`; `pnpm-workspace.yaml`): `scripts/test/upgrade.sh <category> origin/<base>` (see Gate 2).
    - `ci-ok`: passes only when all of the above passed; a job counts as passed when it was skipped because no app was affected. It is the one check the `protect main` ruleset requires.
    A new app needs a line in `scripts/test/ci-apps.txt` (backends with their part count); `guard` fails otherwise. To see what a branch will test: `scripts/test/affected.sh origin/main`.
+   Other workflows (not required checks): **`nightly.yml`** (20:00 UTC and manual) runs every layer for every category: all browser tests and a Grype scan of their images, `upgrade.sh` from `main` as of 7 days ago, `resilience.sh`, `load.sh` and `pnpm audit --prod`; Grype and audit fail on critical only; a failure opens or comments one issue labeled `nightly`, and the next green night closes it. **`deploy-check.yml`** (every 30 min and manual) runs `scripts/test/deploy-check.sh` (GET only) against each line of the `STAGING_TARGETS` repository variable (`<category> <api-url> <shop-url> [publishable-key]`), with a Telegram alert when its secrets are set. **`release-check.yml`** is the same check against production, started only by the owner after moving `release/*`.
 3. If CI fails, go back to the fix cycle (§6), treating the CI log as the captured error.
 4. A PR that edits `BUILD_PLAN.md` passes `guard` only with the owner's **`plan-revision`** label.
 5. Before merging: the PR is up to date with `main` (resolve conflicts on the branch, never on `main`), and no other open PR is based on this branch. Then turn on **squash auto-merge**: GitHub merges once `ci-ok` is green and holds it when anything fails. Never force-push `main`. Squash merges delete the branch (repo setting).
