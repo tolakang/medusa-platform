@@ -279,6 +279,25 @@ medusaIntegrationTestRunner({
         expect(await orderCount()).toBe(1)
       })
 
+      it("refuses a Cambodian cart without the delivery phone, as /complete does (F-122)", async () => {
+        await vendorWith("dara", ["t-shirt"])
+        const cartId = await readyCart([{ handle: "t-shirt", quantity: 1 }])
+        const address = {
+          first_name: "Test",
+          last_name: "Customer",
+          address_1: "#111, St 310",
+          city: "Khan Chamkar Mon",
+          country_code: "kh",
+          phone: "",
+        }
+        await api.post(`/store/carts/${cartId}`, { shipping_address: address }, store)
+        const before = await orderCount()
+        const refused = await api.post(`/store/carts/${cartId}/complete-vendor`, {}, store).catch((e) => e.response)
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toMatch(/phone number to the delivery address/)
+        expect(await orderCount()).toEqual(before)
+      })
+
       it("a retried call makes no duplicate child orders (P6-12)", async () => {
         await vendorWith("dara", ["t-shirt"])
         await vendorWith("sok", ["sweatshirt"])

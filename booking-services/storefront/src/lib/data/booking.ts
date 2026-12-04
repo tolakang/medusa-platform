@@ -7,6 +7,7 @@ import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { getAuthHeaders, getCacheTag, getCartId } from "./cookies"
 import { getOrSetCart, retrieveCart } from "./cart"
+import { orderAccessHeaders } from "./order-access"
 
 // Booking calls of the storefront (TASKS P3-13), against the backend's
 // /store/booking/* routes (P3-10) and /store/customers/me/bookings.
@@ -272,12 +273,18 @@ export async function addRentalToCart(input: {
   return {}
 }
 
-// An order's event tickets with their codes (TASKS P3-24).
+// An order's event tickets with their codes (TASKS P3-24). Like the order
+// itself, the backend answers only the signed-in owner or the browser that
+// placed the order (the signed proof of order-access.ts), else 404 (an empty list here).
 export type EventTicket = { code: string; event_title: string; label: string; status: "valid" | "used" }
 
 export async function listOrderTickets(orderId: string): Promise<EventTicket[]> {
   return sdk.client
-    .fetch<{ tickets: EventTicket[] }>("/store/booking/tickets", { query: { order_id: orderId }, cache: "no-store" })
+    .fetch<{ tickets: EventTicket[] }>("/store/booking/tickets", {
+      query: { order_id: orderId },
+      headers: { ...(await getAuthHeaders()), ...(await orderAccessHeaders(orderId)) },
+      cache: "no-store",
+    })
     .then((r) => r.tickets)
     .catch(() => [])
 }
