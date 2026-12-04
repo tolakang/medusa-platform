@@ -760,6 +760,14 @@ Dokploy can message you when something goes wrong, so you hear about it before a
 3. **Check:** the next deploy posts a message to the group, and so does the next database backup (02:00 Cambodia).
 4. **App down:** Dokploy has no "app is down" notification. A health check that fails during a deploy rolls back (`FailureAction: rollback`), but a container that dies later only restarts. For an alert, an outside uptime check must call `https://<api host>/health` and the shop every 1–5 minutes. That is a new service: the owner decides and it is recorded in `docs/TASKS.md` (pre-deploy audit E-A3).
 
+5. **Uptime monitor (the "app down" alarm):** use a hosted monitor outside the Dokploy server, for example UptimeRobot (free plan: 5-minute checks, Telegram alerts).
+   1. Sign up, then **Integrations → Telegram** → follow its link to add its bot to the staff group.
+   2. **Add New Monitor** → type **HTTP(s)** → URL `https://<api host>/health` → interval 5 minutes → alert contact: the Telegram integration → **Create**.
+   3. The same for `https://<shop host>/` (and the admin URL if you want).
+   4. **Check:** pause the backend in Dokploy (**Stop**) for 6 minutes: the group gets a "down" message, then "up" after **Start**. Do this on staging only.
+   The GitHub `deploy-check` workflow is not this alarm: GitHub runs its 30-minute schedule only now and then (once in 24 hours on 2026-12-03/04).
+6. **Scheduled jobs** (P1-28): a job that fails sends "Scheduled job failed: <name>" to the staff group (once an hour per job) from the worker. Nothing to set up beyond `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` on the worker.
+
 **Reply with** "alerts on" and which events you turned on.
 
 #### Telegram bot and chat ID, step by step
