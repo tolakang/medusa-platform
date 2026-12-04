@@ -7,12 +7,13 @@ import {
   payoutPeriod,
 } from "../lib/vendor-commission"
 import { createVendorPayoutsWorkflow } from "../workflows/marketplace/create-payouts"
+import { alertOnFailure } from "@medusa-platform/medusa-core/lib/job-alert"
 
 // Daily at 02:00 UTC (09:00 Cambodia), on the worker (TASKS P6-06). Only on
 // MARKETPLACE_PAYOUT_DAY does it make last month's vendor payouts; the admin
 // pays each one outside Medusa and records it (POST
 // /admin/vendor-payouts/:id/pay). Running twice on the day changes nothing.
-export default async function vendorPayouts(container: MedusaContainer) {
+async function vendorPayouts(container: MedusaContainer) {
   const now = new Date()
   if (!isPayoutDay(now)) {
     return
@@ -29,6 +30,9 @@ export default async function vendorPayouts(container: MedusaContainer) {
           : "")
     )
 }
+
+// Staff Telegram alert if it fails (TASKS P1-28).
+export default alertOnFailure("vendor-payouts", vendorPayouts)
 
 export const config = {
   name: "vendor-payouts",

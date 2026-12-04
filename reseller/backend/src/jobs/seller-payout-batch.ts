@@ -2,12 +2,13 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { isPayoutDay, payoutCutoff, payoutDay } from "../modules/seller/payout"
 import { sellerPayoutBatchWorkflow } from "../workflows/seller/payout"
+import { alertOnFailure } from "@medusa-platform/medusa-core/lib/job-alert"
 
 // Daily at 02:00 UTC (09:00 Cambodia), on the worker (TASKS P5-05). Only on
 // RESELLER_PAYOUT_DAY does it approve last month's commissions and log what
 // each seller is owed; the admin pays and records it (POST
 // /admin/sellers/:id/payouts). Running twice on the day changes nothing.
-export default async function sellerPayoutBatch(container: MedusaContainer) {
+async function sellerPayoutBatch(container: MedusaContainer) {
   const now = new Date()
   if (!isPayoutDay(now)) {
     return
@@ -23,6 +24,9 @@ export default async function sellerPayoutBatch(container: MedusaContainer) {
         : "")
   )
 }
+
+// Staff Telegram alert if it fails (TASKS P1-28).
+export default alertOnFailure("seller-payout-batch", sellerPayoutBatch)
 
 export const config = {
   name: "seller-payout-batch",
