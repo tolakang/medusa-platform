@@ -36,7 +36,13 @@ OLD_IMAGE="${UPGRADE_BASE_IMAGE:-$CAT-backend:upgrade-base}"
 # kept in a temporary folder for step 1.
 TMP=$(mktemp -d)
 step "base version: $BASE ($(git rev-parse --short "$BASE"))"
-git archive "$BASE" scripts/test/smoke | tar -x -C "$TMP"
+# A base older than the smoke checks (added 2026-12-02) uses today's.
+if git cat-file -e "$BASE:scripts/test/smoke/$CAT.mjs" 2>/dev/null; then
+  git archive "$BASE" scripts/test/smoke | tar -x -C "$TMP"
+else
+  step "base version has no smoke checks for $CAT: using today's"
+  mkdir -p "$TMP/scripts/test" && cp -R scripts/test/smoke "$TMP/scripts/test/"
+fi
 if [ -z "${UPGRADE_BASE_IMAGE:-}" ]; then
   WT="$TMP/worktree"
   git worktree add -q --detach "$WT" "$BASE"

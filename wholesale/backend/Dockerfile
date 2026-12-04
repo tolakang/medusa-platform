@@ -57,6 +57,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
 
 # ---------- runtime ----------
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS runtime
+# The base image's npm, npx and corepack aren't used at runtime; removing
+# them drops their bundled packages (cross-spawn 7.0.6, a critical
+# advisory in the nightly image scan, issue #178).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production \
     PORT=9000
 WORKDIR /app
