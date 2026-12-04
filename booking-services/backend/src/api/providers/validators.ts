@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { isWebUrl, WEB_URL_MESSAGE } from "@medusa-platform/medusa-core/lib/web-url"
 import { walkInContact } from "../walk-in-contact"
 
 // Provider routes (TASKS P3-31).
@@ -34,7 +35,7 @@ export const PostProviderMe = z
     name: text(120),
     phone,
     bio: optionalText(2000),
-    photo: z.string().url().max(2000).nullish(),
+    photo: z.string().url().max(2000).refine(isWebUrl, WEB_URL_MESSAGE).nullish(),
     area: optionalText(200),
   })
   .partial()
