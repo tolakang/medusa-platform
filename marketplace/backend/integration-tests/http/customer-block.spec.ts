@@ -85,6 +85,10 @@ medusaIntegrationTestRunner({
           .createCarts([{ currency_code: "usd", email: "BLOCKED@example.com" }])
         const checkout = await call("post", `/store/carts/${guestCart.id}/complete`, pk)
         expect(checkout.status).toEqual(403)
+        // The marketplace storefront places orders on /complete-vendor: the same refusal (F-122).
+        const vendorCheckout = await call("post", `/store/carts/${guestCart.id}/complete-vendor`, pk)
+        expect(vendorCheckout.status).toEqual(403)
+        expect(vendorCheckout.data.message).toMatch(/blocked/)
 
         // Other customers are not affected.
         const other = await call("post", "/auth/customer/emailpass", {}, { email: "nobody@example.com", password: PASSWORD })

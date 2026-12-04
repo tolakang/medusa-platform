@@ -129,6 +129,7 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
    JWT_SECRET=<generated>
    AUTH_MFA_ENCRYPTION_KEY=<generated, 64 hex characters>   # admin 2FA (P1-22); set on backend AND worker; never change once used
    COOKIE_SECRET=<generated>
+   SHOP_NAME=                        # optional; the store's name when seeded, empty = "Online Shop"
    STORE_CORS=https://<shop host>
    ADMIN_CORS=https://<api host>
    AUTH_CORS=https://<api host>,https://<shop host>
