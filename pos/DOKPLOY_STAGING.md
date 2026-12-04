@@ -17,7 +17,7 @@ When you're done you have one Dokploy project, `pos-staging`, with **6 services*
 
 
 ## Fast path (new staging from zero)
-1. Step 0: repo access, three hostnames, six secrets.
+1. Step 0: repo access, three hostnames, seven secrets.
 2. Step 1: project, Postgres, Redis.
 3. Step 2: backend, deploy, `/health`.
 4. Step 3: admin user, `seed.js` then `seed-initial-data.js`, store currency check, copy the `pk_` key.
@@ -43,7 +43,7 @@ When you're done you have one Dokploy project, `pos-staging`, with **6 services*
 6. **Project name:** one no other Dokploy project uses (e.g. `pos-stg`).
 
 ### B. Secrets
-On your own computer, run this **six times**:
+On your own computer, run this **seven times**:
 ```bash
 openssl rand -hex 32
 ```
@@ -56,6 +56,7 @@ Save each result in your password manager under these names:
 | C | `AUTH_MFA_ENCRYPTION_KEY` (never change it later) | backend, worker |
 | D | `REVALIDATE_SECRET` | backend, worker, storefront |
 | E | `SHOPPER_IP_SECRET` | backend, worker, storefront, till app |
+| G | `ORDER_ACCESS_SECRET` (guest order page) | backend, worker, storefront |
 | F | `COOKIE_SECRET` of the till app (not the same as B) | till app |
 
 ### C. Optional extras (recommended: later)
@@ -132,6 +133,7 @@ Save each result in your password manager under these names:
    STOREFRONT_URL=https://<shop host>
    REVALIDATE_SECRET=<D>
    SHOPPER_IP_SECRET=<E>
+   ORDER_ACCESS_SECRET=<G>          # same on the storefront: a guest opens their own order page
    CLIENT_IP_HEADER=
    ```
 2. **Check two lines before saving:**
@@ -350,6 +352,7 @@ PORT=8000
 MEDUSA_BACKEND_URL=https://<api host>
 REVALIDATE_SECRET=<D>
 SHOPPER_IP_SECRET=<E>
+ORDER_ACCESS_SECRET=<G>
 CLIENT_IP_HEADER=
 STOREFRONT_LOCALES=
 ```

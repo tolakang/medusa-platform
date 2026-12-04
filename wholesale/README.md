@@ -4,6 +4,8 @@
 >
 > `backend/` has app code: the official `b2b-starter` backend (companies, employees, quotes, approvals) on Medusa 2.23.1, see [backend/README.md](backend/README.md) (TASKS P4-01). `storefront/` is the `b2b-starter` storefront, a buyer shop behind sign-in with quick order by SKU / CSV, reorder, invoices, quotes and company users, see [storefront/README.md](storefront/README.md) (TASKS P4-08).
 
+**Staging:** step-by-step setup from zero on `medusa-platform`, with a *Fast path* at the top: [`DOKPLOY_STAGING.md`](./DOKPLOY_STAGING.md) (TASKS P4-11). The staging runbook names the project `wholesale-staging` and the services `wholesale-*`; the table below uses the production names.
+
 This folder is **one complete category**. Copy the whole folder's setup into one Dokploy project and every piece deploys on its own.
 
 ```
@@ -86,7 +88,7 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
 
 - **Sign-in limits:** per IP (sign-in 20, sign-up 10, forgot password 10 a minute) and per account (10 wrong passwords lock that email for 15 minutes, from any IP). Set the same `SHOPPER_IP_SECRET` on the backend and every client that signs people in, or all shoppers share one limit.
 - **Block a customer:** admin → Customers → a customer → **Access** card → Block (staff-only reason, optional end date) or Unblock. A blocked customer can't sign in, use a session they already have, open a new account or check out, also as a guest with the same email. **Blocked customers** above the customer list shows who is blocked.
-- **Customer sign-in tools** (P1-26): the customer page's **Sign-in** card shows how they sign in (email and password, Google, or guest) and whether the email is verified; **Send password reset** emails them a reset link, **Mark email verified** confirms it by hand. A customer with orders can't be deleted (block them instead); one without orders can.
+- **Customer sign-in tools** (P1-26): the customer page's **Sign-in** card shows how they sign in (email and password, Google, or guest) and whether the email is verified; **Send password reset** would email them a reset link, but this backend has no email provider yet, so nothing is sent (TASKS F-120), **Mark email verified** confirms it by hand. A customer with orders can't be deleted (block them instead); one without orders can.
 - **Attack alerts:** none: this backend has no Telegram provider.
 - **No CAPTCHA** here (the storefront has no widget); the per-IP limits, the lockout and the 8-character password minimum apply.
 

@@ -5,7 +5,7 @@ A click-by-click setup of the Booking services category on a Dokploy **staging**
 ## Fast path
 
 Already did the Ecommerce or POS staging? The short version, each line a step below:
-1. Two hostnames (A records) and five secrets A–E (Step 0); your shop's name.
+1. Two hostnames (A records) and six secrets A–F (Step 0); your shop's name.
 2. Project `booking-staging`, `booking-postgres` (database `booking_services`), `booking-redis` (Step 1).
 3. `booking-backend`: Docker File `booking-services/backend/Dockerfile`, Context Path `.`, Watch Paths `booking-services/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`; env block; port 9000; health check (Step 2).
 4. Admin user, `seed.js`, `seed-booking-demo.js`, store currency USD, copy the `pk_…` (Step 3).
@@ -41,7 +41,7 @@ When you're done you have one Dokploy project, `booking-staging`, with **5 servi
 4. **No DNS?** Use Dokploy's **Generated** domains instead. They are HTTP only, so write `http://` instead of `https://` everywhere below.
 
 ### B. Secrets
-On your own computer, run this **five times**:
+On your own computer, run this **six times**:
 ```bash
 openssl rand -hex 32
 ```
@@ -54,6 +54,7 @@ Save each result in your password manager under these names:
 | C | `AUTH_MFA_ENCRYPTION_KEY` (never change it later) | backend, worker |
 | D | `REVALIDATE_SECRET` | backend, worker, storefront |
 | E | `SHOPPER_IP_SECRET` | backend, worker, storefront |
+| F | `ORDER_ACCESS_SECRET` (guest order page) | backend, worker, storefront |
 
 ### C. Optional extras (recommended: later)
 - S3 images, Resend email, Telegram alerts and ABA PayWay can all be added after the core passes.
@@ -132,6 +133,7 @@ The name shown in the shop's header, footer and page titles (e.g. "Siem Reap Spa
    STOREFRONT_URL=https://<shop host>
    REVALIDATE_SECRET=<D>
    SHOPPER_IP_SECRET=<E>
+   ORDER_ACCESS_SECRET=<F>          # same on the storefront: a guest opens their own order page
    CLIENT_IP_HEADER=
    BOOKING_HOLD_MINUTES=15
    BOOKING_DEFAULT_TIMEZONE=Asia/Phnom_Penh
@@ -365,6 +367,7 @@ PORT=8000
 MEDUSA_BACKEND_URL=https://<api host>
 REVALIDATE_SECRET=<D>
 SHOPPER_IP_SECRET=<E>
+ORDER_ACCESS_SECRET=<F>
 CLIENT_IP_HEADER=
 ```
 → **Save**.
