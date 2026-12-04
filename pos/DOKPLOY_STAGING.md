@@ -121,6 +121,8 @@ Save each result in your password manager under these names:
    MEDUSA_FF_CACHING=true
    JWT_SECRET=<A>
    COOKIE_SECRET=<B>
+   INVITE_CODE_SECRET=               # optional; empty = COOKIE_SECRET signs invite codes
+   SHOP_NAME=                        # optional; the store's name when seeded, empty = "Online Shop"
    AUTH_MFA_ENCRYPTION_KEY=<C>
    STORE_CORS=https://<shop host>
    ADMIN_CORS=https://<api host>
