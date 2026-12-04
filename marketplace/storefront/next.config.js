@@ -31,6 +31,21 @@ const nextConfig = {
   reactStrictMode: true,
   // No X-Powered-By header (pre-deploy audit E-A2).
   poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No framing by other sites (clickjacking), no MIME sniffing, and
+          // only the origin in the Referer sent to other sites (TASKS P1-30).
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ]
+  },
   logging: {
     fetches: {
       fullUrl: true,
