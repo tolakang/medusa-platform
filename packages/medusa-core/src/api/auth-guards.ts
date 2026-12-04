@@ -4,12 +4,13 @@ import { captchaConfig, verifyCaptcha, type CaptchaAction } from "../lib/captcha
 import { FixedWindowLimiter } from "../lib/rate-limit"
 import { safeEqual } from "../lib/safe-equal"
 import { TELEGRAM_TEXT_TEMPLATE } from "../lib/telegram/templates"
-import { MIN_PASSWORD_LENGTH } from "./store/customers/me/password/validators"
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./store/customers/me/password/validators"
 
 // Checks in front of Medusa's own auth routes (owner, 2026-10-06; registered
 // in middlewares.ts, which runs project middlewares after the core ones).
 
 export const PASSWORD_TOO_SHORT_MESSAGE = `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`
+export const PASSWORD_TOO_LONG_MESSAGE = `Use at most ${MAX_PASSWORD_LENGTH} characters for your password.`
 
 // Customer sign-up and password reset (`/auth/customer/emailpass/register`,
 // `/auth/customer/emailpass/update`): Medusa sets no minimum length.
@@ -21,6 +22,9 @@ export function requireStrongPassword(
   const password = (req.body as { password?: unknown } | undefined)?.password
   if (typeof password === "string" && password.length < MIN_PASSWORD_LENGTH) {
     return next(new MedusaError(MedusaError.Types.INVALID_DATA, PASSWORD_TOO_SHORT_MESSAGE))
+  }
+  if (typeof password === "string" && password.length > MAX_PASSWORD_LENGTH) {
+    return next(new MedusaError(MedusaError.Types.INVALID_DATA, PASSWORD_TOO_LONG_MESSAGE))
   }
   next()
 }

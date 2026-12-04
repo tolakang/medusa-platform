@@ -1,7 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { PASSWORD_RESET_TEMPLATE, VERIFY_EMAIL_TEMPLATE } from "@medusa-platform/medusa-core/lib/auth-email"
-import { PASSWORD_TOO_SHORT_MESSAGE, RESEND_TOO_SOON_MESSAGE } from "@medusa-platform/medusa-core/api/auth-guards"
+import { PASSWORD_TOO_SHORT_MESSAGE,
+  PASSWORD_TOO_LONG_MESSAGE, RESEND_TOO_SOON_MESSAGE } from "@medusa-platform/medusa-core/api/auth-guards"
 
 // Account emails (TASKS P1-18): customers verify their email before they can
 // sign in, and reset a forgotten password through an emailed link. Real
@@ -127,6 +128,11 @@ medusaIntegrationTestRunner({
           .catch((e) => e.response)
         expect(short.status).toEqual(400)
         expect(short.data.message).toEqual(PASSWORD_TOO_SHORT_MESSAGE)
+        // And longer than 128 (P1-27): refused before Medusa hashes it.
+        const long = await api
+          .post("/auth/customer/emailpass/register", { email: "long@example.com", password: "a".repeat(129) })
+          .catch((e) => e.response)
+        expect([long.status, long.data.message]).toEqual([400, PASSWORD_TOO_LONG_MESSAGE])
 
         const email = "reset-short@example.com"
         await verifiedCustomer(email)
