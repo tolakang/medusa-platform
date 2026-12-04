@@ -65,6 +65,21 @@ export const Booking = model
       name: "IDX_booking_cart_id",
       on: ["cart_id"],
     },
+    // Looked up by customer (their bookings, cancel, quotes), by series
+    // (cancel the rest of a weekly series) and by package (cancel or move an
+    // event package): each filtered the whole table (audit A6, F-125).
+    {
+      name: "IDX_booking_customer_id",
+      on: ["customer_id"],
+    },
+    {
+      name: "IDX_booking_series_id",
+      on: ["series_id"],
+    },
+    {
+      name: "IDX_booking_package_id",
+      on: ["package_id"],
+    },
   ])
   .checks([
     {

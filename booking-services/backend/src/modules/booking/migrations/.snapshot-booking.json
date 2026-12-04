@@ -2687,6 +2687,33 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_cart_id\" ON \"booking\" (\"cart_id\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_booking_customer_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_customer_id\" ON \"booking\" (\"customer_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_booking_series_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_series_id\" ON \"booking\" (\"series_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_booking_package_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_package_id\" ON \"booking\" (\"package_id\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "booking_pkey",
           "columnNames": [
             "id"
