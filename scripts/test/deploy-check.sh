@@ -13,7 +13,7 @@
 #   - with a publishable key: a region, products with a price in it, and the
 #     product list with x-medusa-locale: km-KH 200
 # Security headers (HSTS, nosniff, frame options) are reported, not failed:
-# the apps don't set them yet (TASKS Findings log).
+# the storefronts set nosniff and frame options since P1-30; none sets HSTS (F-119).
 set -uo pipefail
 
 API="${1:-}"; SHOP="${2:-}"; PK="${3:-}"

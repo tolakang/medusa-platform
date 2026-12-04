@@ -8,8 +8,9 @@
 #   http=[{"backend":"ecommerce/backend","shard":"1/2"},…]
 #   smoke=["ecommerce",…]   categories whose backend is affected and that
 #                           have a stack smoke (<category>/docker-compose.test.yml)
-#   e2e=["ecommerce",…]     categories whose backend or storefront is affected
-#                           and that have browser tests (e2e/<category>/)
+#   e2e=["ecommerce",…]     categories where any app (backend, storefront,
+#                           portal, POS app) is affected and that have browser
+#                           tests (e2e/<category>/)
 #   upgrade=["ecommerce",…] categories whose database can change: the PR
 #                           touches the backend's migrations, links or
 #                           dependencies, the shared core / version catalog, or upgrade.sh
@@ -30,7 +31,7 @@ for A in $AFFECTED; do
       [ -f "$C/docker-compose.test.yml" ] && [ -f "scripts/test/smoke/$C.mjs" ] && S="$S,\"$C\"" ;;
   esac
   case "$A" in
-    */backend|*/storefront) C=${A%/*}
+    */*) C=${A%/*} # backend, storefront and the portal / POS app: their browser tests
       if [ -d "e2e/$C" ] && ! echo "$E" | grep -q "\"$C\""; then E="$E,\"$C\""; fi ;;
   esac
   case "$N" in

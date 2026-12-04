@@ -205,9 +205,13 @@ export default defineMiddlewares({
       middlewares: [refuseSuspendedVendorItems],
     },
     {
+      // The storefront places orders here, not on /complete (a matcher on
+      // /complete does not cover /complete-vendor), so it needs the same
+      // checkout guards: a blocked guest's cart (P1-24) and the required
+      // contact (F-122).
       method: ['POST'],
       matcher: '/store/carts/:id/complete-vendor',
-      middlewares: [refuseSuspendedVendorItems],
+      middlewares: [refuseBlockedCheckout, requireContact, refuseSuspendedVendorItems],
     },
     {
       // The same check before a payment starts (PayWay can complete the
