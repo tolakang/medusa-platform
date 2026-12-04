@@ -120,6 +120,36 @@ const fileModules = S3_BUCKET
 // merchant ID and API key are set; the built-in manual provider
 // (pp_system_default) is always there too (@medusajs/payment providers loader).
 // Webhook: https://<api host>/hooks/payment/payway_payway.
+// Notification Module (TASKS F-120): password reset emails through the shared
+// core's Resend provider; without RESEND_API_KEY the email channel falls back to
+// notification-local, which only logs (same setup as Ecommerce, P1-04, P1-18).
+// "feed" keeps Medusa's default provider (docs: learn/configurations/medusa-config).
+const RESEND_API_KEY = process.env.RESEND_API_KEY
+const localProvider = (id: string, channel: string) => ({
+  resolve: "@medusajs/medusa/notification-local",
+  id,
+  options: { name: `Local ${channel}`, channels: [channel] },
+})
+const notificationModule = {
+  resolve: "@medusajs/medusa/notification",
+  options: {
+    providers: [
+      localProvider("local", "feed"),
+      RESEND_API_KEY
+        ? {
+            resolve: "./src/modules/resend",
+            id: "resend",
+            options: {
+              channels: ["email"],
+              api_key: RESEND_API_KEY,
+              from: process.env.RESEND_FROM,
+            },
+          }
+        : localProvider("local-email", "email"),
+    ],
+  },
+}
+
 const PAYWAY_MERCHANT_ID = process.env.PAYWAY_MERCHANT_ID
 const PAYWAY_API_KEY = process.env.PAYWAY_API_KEY
 const paymentModules =
@@ -179,6 +209,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/invoice" },
     // Blocked customers (TASKS P1-24).
     { resolve: "@medusa-platform/medusa-core/.medusa/server/src/modules/customer-block" },
+    notificationModule,
     ...paymentModules,
   ],
 })

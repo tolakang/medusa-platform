@@ -3,8 +3,7 @@
 A click-by-click setup of the Wholesale category on a Dokploy **staging** project, written like the POS and Booking runbooks (`../pos/DOKPLOY_STAGING.md`, `../booking-services/DOKPLOY_STAGING.md`). You don't need any other runbook. Do the steps **in order**. Each step ends with **Check** (what you should see) and **Reply with** (what to send so I can verify from here). Field names are Dokploy's own, verified on the Ecommerce, POS and Booking staging (findings F-011, F-012, F-016, F-017, F-019, F-020, F-021).
 
 Companies buy your products in bulk (B2B) behind a sign-in: quick order by SKU or CSV, quotes, approvals, invoices and company users (plan §9.4). The backend and shop come from Medusa's `b2b-starter`, so the setup differs from the other shops:
-- **No email, CAPTCHA, Telegram or Google** in this backend: only ABA PayWay and S3 are optional extras. Sign-in is protected by the per-IP limits and the lockout.
-- **Known gap (TASKS F-120):** with no email provider, **Forgot password** in the shop and **Send password reset** in the admin send nothing. Until it's fixed, a buyer who forgets their password can't reset it: test with passwords you keep.
+- **Email is for password resets only** (TASKS F-120): no order emails. **No CAPTCHA, Telegram or Google** in this backend. Optional extras: Resend, ABA PayWay and S3. Sign-in is protected by the per-IP limits and the lockout.
 
 ## Fast path
 
@@ -57,8 +56,8 @@ Save each result in your password manager under these names:
 | F | `ORDER_ACCESS_SECRET` | backend, worker, storefront |
 
 ### C. Optional extras (recommended: later)
-- S3 images and ABA PayWay (D9: for prepaid companies; net-terms companies use the manual payment) can be added after the core passes. Without S3, images stay on the container's disk (lost on redeploy).
-- This backend has **no** Resend, CAPTCHA, Telegram or Google settings: don't add them, they do nothing here.
+- S3 images, Resend (password reset emails) and ABA PayWay (D9: for prepaid companies; net-terms companies use the manual payment) can be added after the core passes. Without S3, images stay on the container's disk (lost on redeploy); without Resend, the reset link is only in the worker's log.
+- This backend has **no** CAPTCHA, Telegram or Google settings: don't add them, they do nothing here.
 
 ### D. Shop name
 The name shown in the shop's header, footer and page titles. It goes into `NEXT_PUBLIC_SHOP_NAME` in Step 5.
@@ -129,10 +128,15 @@ The name shown in the shop's header, footer and page titles. It goes into `NEXT_
    INVOICE_SELLER_EMAIL=<email>
    INVOICE_SELLER_PHONE=<phone>
    INVOICE_PAYMENT_NOTE=<e.g. bank details for net-terms invoices>
+   # Password reset emails (F-120); empty RESEND_API_KEY = the link only goes to the worker's log
+   RESEND_API_KEY=
+   RESEND_FROM=My Shop <orders@<verified domain>>
+   RESEND_FROM_ACCOUNT=My Shop <verify@<verified domain>>   # empty = RESEND_FROM
    ```
    - `WHOLESALE_REQUIRE_APPROVAL=true`: a company that signs up waits until you approve it (P4-07).
    - `WHOLESALE_REQUIRE_LOGIN=true`: only a signed-in buyer reads products and prices (F-068); keep it equal to the shop's `NEXT_PUBLIC_REQUIRE_LOGIN`.
    - The `INVOICE_*` lines are printed on every invoice, in English and Khmer (D10).
+   - `RESEND_*`: a sender on a domain verified in Resend, a separate key from the other shops; `STOREFRONT_URL` is where the reset link points.
 2. **Check two lines before saving:** `DATABASE_URL` starts with `postgres`; `REDIS_URL` starts with `redis`. Swapping them was the main mistake on the Ecommerce staging (F-012).
 3. Generated domains: use `http://` in every URL.
 4. Leave **Build Time Arguments** empty → **Save**.
@@ -292,11 +296,17 @@ CLIENT_IP_HEADER=                 # only behind another proxy (Cloudflare: cf-co
 - Account → **Orders** → the order → **Invoice**: a PDF with your `INVOICE_*` details, in English and Khmer.
 - **Reorder** puts the same items back in the cart.
 
+### B2. Forgot password
+1. Sign out → **Forgot password?** → the buyer's email → **Send link**.
+2. **With Resend:** open the link in the email; **without:** `wholesale-worker` → **Logs** → search `auth-password-reset` → copy the `url` value and open it.
+3. Choose a new password → **Save new password** → sign in with it. The same link a second time says it is invalid.
+4. Admin → **Customers** → the buyer → **Sign-in** card → **Send password reset**: a second email (or log line) arrives.
+
 ### C. Quote and approval (optional)
 1. Shop: **Request a quote** from the cart → admin **Quotes**: send a price → shop: accept → pay.
 2. Company settings: add a second user with a spending limit; an order above it waits in admin **Approvals**.
 
-**Reply with:** the order number, and "sign-up, approval, order, invoice OK" or what went wrong at which step.
+**Reply with:** the order number, and "sign-up, approval, order, invoice, reset OK" or what went wrong at which step.
 
 ---
 
@@ -353,4 +363,4 @@ After this the results go into `docs/TASKS.md` → P4-11.
 | Shop lists no products after sign-in | products not in the **Wholesale** channel, or the index is old (F-102) | re-run `seed-b2b.js` |
 | Company can't order | not approved yet (`WHOLESALE_REQUIRE_APPROVAL`) | admin **Companies** |
 | Shop shows products to guests, or refuses everyone | `WHOLESALE_REQUIRE_LOGIN` and `NEXT_PUBLIC_REQUIRE_LOGIN` differ | make them equal, Rebuild the shop |
-| Forgot password sends nothing | known gap F-120: no email provider here | wait for the F-120 fix |
+| Forgot password: no email arrives | no `RESEND_API_KEY` on the worker: the link is in the **worker's** log (search `auth-password-reset`) | add Resend on backend and worker, or copy the `url` from the log |
