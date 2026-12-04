@@ -156,6 +156,14 @@ S3_ACL=false
 # Order emails
 RESEND_API_KEY=<Resend key>
 RESEND_FROM=My Shop <orders@<verified domain>>
+RESEND_FROM_ACCOUNT=My Shop <verify@<verified domain>>   # account emails (P1-18); empty = RESEND_FROM
+# CAPTCHA (P1-21), server only; must match the storefront's NEXT_PUBLIC_CAPTCHA_PROVIDER.
+# Set on the backend AND the worker. Provider setup: ecommerce/DOKPLOY_STAGING.md (CAPTCHA step).
+CAPTCHA_PROVIDER=                 # recaptcha | turnstile | empty = off
+CAPTCHA_SECRET_KEY=               # turnstile: secret key
+RECAPTCHA_PROJECT_ID=             # recaptcha only
+RECAPTCHA_API_KEY=                # recaptcha only
+RECAPTCHA_SITE_KEY=               # recaptcha only: the key ID
 # Staff Telegram alerts
 # Bot token and chat ID: see "Telegram bot and chat ID, step by step" (alerts section)
 TELEGRAM_BOT_TOKEN=<staff bot token>
