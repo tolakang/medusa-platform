@@ -490,3 +490,76 @@ After this the results go into `docs/TASKS.md` → P6-13.
 | Vendor confirm link opens the shop, not the portal | `VENDOR_PORTAL_URL` not set on the worker | step 5b.D, both apps |
 | Portal sign-in "Failed to fetch" / CORS error | portal origin missing from `VENDOR_CORS` or `AUTH_CORS` | step 5b.D |
 | Vendor product never shows in the shop | not approved in **Vendor products**, or the vendor isn't active | step 6.B–C |
+
+---
+
+## Backups and restore (TASKS P1-09)
+
+Backups hold customer names, phones, addresses and orders: treat the bucket and its key like a password. The full background (why each setting, the RustFS and Dokploy issues found on the Ecommerce staging) is in `../ecommerce/DOKPLOY_STAGING.md` §7; the steps below are complete for this project.
+
+### A. Storage: a private bucket and its own key
+1. **Bucket:** in your S3 storage (RustFS), a bucket for this shop's backups only, e.g. `marketplace-backups`. **Private**: no public-read policy. Never the shop's image bucket.
+2. **Key** that reaches only that bucket: `s3:ListBucket` on `arn:aws:s3:::<bucket>`; `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on `arn:aws:s3:::<bucket>/*`.
+3. Dokploy → **Settings → S3 Destinations → Create** (e.g. `marketplace-backups-s3`): Provider **Any other S3 compatible provider**, the key, **Bucket** `<bucket>`, **Region** `us-east-1`, **Endpoint** the storage's S3 API address, **Additional Flags** `--streaming-upload-cutoff=200M` (needed for RustFS before 1.0.0). **Test connection** must succeed; it only lists the bucket, so do the manual run in B.
+
+### B. The backup
+1. **marketplace-postgres** → **Backups** → **Create Backup**: the destination from A; **Database** `marketplace` (the Database Name, not the service name); Schedule `0 19 * * *` (02:00 Cambodia); Prefix Destination `marketplace-staging` (no leading `/`); Keep the latest `14`; Enabled on.
+2. Files land in `<bucket>/<postgres service name>/<prefix>/<UTC time>.sql.gz`: a gzipped `pg_dump -Fc`, restored with `pg_restore`.
+3. **Manual run** (▶ on the backup row), then on the server:
+   ```bash
+   f=$(ls -t /etc/dokploy/logs/backup-*/*.log | head -1); grep -v -i "secret\|access-key" "$f" | tail -8
+   ```
+   **Check:** it ends with `✅ Backup uploaded to S3 successfully`, and the file is in the bucket. Never paste an unfiltered backup log: Dokploy before v0.29.9 prints the S3 keys in its own log.
+
+### C. Restore test (before real orders)
+Restores into a **throwaway** database; the live one is not touched.
+1. **Create Service → Database → PostgreSQL**: name `marketplace-restore-test`, Database Name `marketplace`, the same Postgres image as `marketplace-postgres` → **Create** → **Deploy**. `docker service ls | grep -i restore` must show `1/1`.
+2. Open **`marketplace-restore-test`** (check the name at the top: never the live service) → **Backups → Restore Backup**: the destination, the newest file (type `<postgres service name>/` in the search box), Database Name `marketplace` → **Restore**. **Check:** `Restore completed successfully!`.
+3. On the server:
+   ```bash
+   c=$(docker ps --format '{{.Names}}' | grep restoretest | head -1); docker exec "$c" sh -c 'psql -U "$POSTGRES_USER" -d marketplace -c "select count(*) as orders, max(display_id) as last_order from \"order\";"'
+   ```
+   **Check:** `last_order` equals the newest order in the admin at the backup time.
+4. **Delete** `marketplace-restore-test` (it holds customer data).
+
+**Reply with:** "backup and restore OK" and the `last_order` number.
+
+### D. Real disaster recovery
+Only when the live data is lost or broken: **marketplace-postgres → Backups → Restore Backup** replaces the live database with the chosen file.
+1. **Stop** `marketplace-backend` and `marketplace-worker`. 2. Note what is lost (everything after the backup time). 3. Restore. 4. **Deploy** the backend, then the worker. 5. Check `/health` and the latest order in the admin.
+
+Practice it on staging first, never first on production.
+
+---
+
+## Production
+
+Production is a **separate Dokploy project `marketplace`**, built with the steps of this runbook using production values, from Branch **`release/marketplace`** (only you move it; `README.md` → *Shared core and release branches*). This section adds only what staging doesn't need; the Ecommerce runbook §11 is the worked example.
+
+### 1. Before you start
+- [ ] Dokploy v0.29.9 or newer (**Settings → Web Server → Update**), then rotate the backup key once.
+- [ ] Server hardened (plan §8.1): SSH-key login only, no root password login, no public Postgres port, OS updates applied.
+- [ ] The commit to release is green in CI and passed this runbook's checks on staging.
+- [ ] Release order (plan §8.2, D15): Ecommerce, then POS, then the other four, each after 24 hours of a clean run of the one before.
+
+### 2. Values to collect (fresh; never copy a staging value)
+- [ ] **Domains** for the backend, `marketplace-storefront`, `marketplace-vendor-portal`, with DNS at the Dokploy server.
+- [ ] **Secrets**, each `openssl rand -hex 32`: `JWT_SECRET`, `COOKIE_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `REVALIDATE_SECRET`, `SHOPPER_IP_SECRET`, `ORDER_ACCESS_SECRET`, the vendor portal's own `COOKIE_SECRET`. Shared values (`SHOPPER_IP_SECRET`, `REVALIDATE_SECRET`, `ORDER_ACCESS_SECRET`) match on every app that uses them.
+- [ ] **Live ABA PayWay** (if used): `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY`, the live `PAYWAY_RSA_PUBLIC_KEY`, `PAYWAY_API_URL=https://checkout.payway.com.kh`, `PAYWAY_RETURN_URL` on the production API host; ABA has whitelisted the production hosts and the server IP.
+- [ ] **Storage:** a production image bucket and key, and a separate private backup bucket and key (Backups A).
+- [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host, a production Google client if Google sign-in is on. Each with its own production key or bot.
+
+### 3. Deploy
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/marketplace` on every app.
+2. Set up the backup (Backups A–B, Prefix `marketplace`) and do the restore test (C) **before** taking real orders.
+3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
+4. Record the date, commit and ✅ in `docs/TASKS.md`.
+
+### 4. Every later release (plan §8.2)
+1. Staging first, with its checks. 2. **Back up production** (▶ on the backup row). 3. Move `release/marketplace` (from your own terminal):
+   ```bash
+   git fetch origin && git push origin origin/main:refs/heads/release/marketplace
+   ```
+4. Check `/health` and the shop.
+
+**Rollback:** move `release/marketplace` back to the previous release (`README.md` → *Rollback*), plus `medusa db:rollback` of the migrated modules or a restore of the backup taken in step 2.
