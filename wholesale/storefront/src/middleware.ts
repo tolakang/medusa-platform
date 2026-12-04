@@ -103,7 +103,15 @@ async function setCacheId(request: NextRequest, response: NextResponse) {
 // sign-in / sign-up page and the legal pages open; everything else goes to
 // sign-in. This hides the shop's pages, not the Store API itself.
 const REQUIRE_LOGIN = process.env.NEXT_PUBLIC_REQUIRE_LOGIN !== "false"
-const PUBLIC_PAGES = ["account", "terms", "privacy", "contact"]
+const PUBLIC_PAGES = [
+  "account",
+  "terms",
+  "privacy",
+  "contact",
+  // Password reset (TASKS F-120): reached signed out, from the email link.
+  "forgot-password",
+  "reset-password",
+]
 
 // The starter's machine-readable catalog and checkout for AI agents (UCP,
 // /buy links, llms.txt, product Markdown, sitemap). They show products and

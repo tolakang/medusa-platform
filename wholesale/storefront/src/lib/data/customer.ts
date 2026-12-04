@@ -315,3 +315,68 @@ export const updateCustomerAddress = async (
       return { success: false, error: err.toString() }
     })
 }
+
+// Password reset (TASKS F-120), docs "Reset Customer Password in Storefront".
+// The backend answers the same whether or not the email has an account, so the
+// page never reveals which emails are registered; the backend's
+// auth.password_reset subscriber sends the email.
+export type PasswordFormState =
+  | { state: "error"; error: string }
+  | { state: "success" }
+  | null
+
+const MIN_PASSWORD_LENGTH = 8
+
+export async function requestPasswordReset(
+  _currentState: unknown,
+  formData: FormData
+): Promise<PasswordFormState> {
+  const email = String(formData.get("email") ?? "").trim()
+  if (!email) {
+    return { state: "error", error: "Enter your email address." }
+  }
+  try {
+    await sdk.client.fetch("/auth/customer/emailpass/reset-password", {
+      method: "POST",
+      // 201 Created with a plain-text body, as the JS SDK's resetPassword sends.
+      headers: { accept: "text/plain" },
+      body: { identifier: email },
+    })
+    return { state: "success" }
+  } catch (error: any) {
+    return {
+      state: "error",
+      error:
+        error?.status === 429
+          ? "Too many attempts. Please wait a minute and try again."
+          : "We couldn't send the link right now. Please try again.",
+    }
+  }
+}
+
+// The reset link's token goes in the Authorization header (the JS SDK's
+// updateProvider does this). It works once and expires after 15 minutes.
+export async function resetPassword(
+  _currentState: unknown,
+  formData: FormData
+): Promise<PasswordFormState> {
+  const token = String(formData.get("token") ?? "")
+  const email = String(formData.get("email") ?? "")
+  const password = String(formData.get("password") ?? "")
+  const confirm = String(formData.get("confirm_password") ?? "")
+  if (!token || !email) {
+    return { state: "error", error: "This link is incomplete. Request a new one." }
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { state: "error", error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` }
+  }
+  if (password !== confirm) {
+    return { state: "error", error: "The two passwords don't match." }
+  }
+  try {
+    await sdk.auth.updateProvider("customer", "emailpass", { email, password }, token)
+    return { state: "success" }
+  } catch {
+    return { state: "error", error: "This link is invalid or has expired. Request a new one." }
+  }
+}

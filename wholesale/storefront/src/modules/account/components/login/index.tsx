@@ -4,6 +4,7 @@ import ErrorMessage from "@/modules/checkout/components/error-message"
 import { SubmitButton } from "@/modules/checkout/components/submit-button"
 import Button from "@/modules/common/components/button"
 import Input from "@/modules/common/components/input"
+import LocalizedClientLink from "@/modules/common/components/localized-client-link"
 import { Checkbox, Text } from "@medusajs/ui"
 import { useActionState } from "react"
 
@@ -51,6 +52,13 @@ const Login = ({ setCurrentView }: Props) => {
             </Text>
           </div>
         </div>
+        <LocalizedClientLink
+          href="/forgot-password"
+          className="underline text-small-regular"
+          data-testid="forgot-password-link"
+        >
+          Forgot password?
+        </LocalizedClientLink>
         <ErrorMessage error={message} data-testid="login-error-message" />
         <div className="flex flex-col gap-2">
           <SubmitButton data-testid="sign-in-button" className="w-full mt-6">
