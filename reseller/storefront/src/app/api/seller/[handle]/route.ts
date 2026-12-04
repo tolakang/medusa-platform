@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getBaseURL } from "@lib/util/env"
 import { SELLER_COOKIE } from "@lib/util/seller-cookie"
 
 // SELLER_RESOLVE_MODE=path (TASKS P5-07): a seller's link /api/seller/<handle>
@@ -6,11 +7,13 @@ import { SELLER_COOKIE } from "@lib/util/seller-cookie"
 // country middleware would redirect first. The backend still checks the
 // handle (an unknown or inactive one gives your own channel).
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ handle: string }> }
 ) {
   const { handle } = await params
-  const response = NextResponse.redirect(new URL("/", request.url), 307)
+  // The public storefront URL, not request.url: behind Dokploy's proxy that
+  // is the container's own address (https://0.0.0.0:8000), as in payment-return.
+  const response = NextResponse.redirect(new URL("/", getBaseURL()), 307)
   if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(handle)) {
     response.cookies.set(SELLER_COOKIE, handle, {
       httpOnly: true,
