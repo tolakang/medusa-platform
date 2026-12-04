@@ -1,6 +1,10 @@
 import type { VendorShipment } from "@lib/data/orders"
 import { Heading, Text } from "@modules/common/components/ui"
 
+// A vendor types the tracking link, so only a web link is shown as a link
+// (not javascript: or data:); anything else shows the number as plain text.
+const webLink = (url: string | null) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null)
+
 // Each vendor's shipments with tracking, for the order's owner. Vendors ship
 // separately, so one order can have several parcels.
 export default function VendorShipments({
@@ -31,9 +35,9 @@ export default function VendorShipments({
                   {f.labels.map((l) => (
                     <span key={l.tracking_number}>
                       {" · Tracking "}
-                      {l.tracking_url ? (
+                      {webLink(l.tracking_url) ? (
                         <a
-                          href={l.tracking_url}
+                          href={webLink(l.tracking_url) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer nofollow"
                           className="underline text-ui-fg-base"
