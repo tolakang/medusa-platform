@@ -165,6 +165,16 @@ export function alertStaff(
   } catch {
     return
   }
+  const log = (level: "info" | "warn", message: string) => {
+    try {
+      const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER) as unknown as Record<string, unknown>
+      if (typeof logger?.[level] === "function") (logger[level] as (m: string) => void)(message)
+    } catch {
+      // No logger: nothing to do.
+    }
+  }
+  // The outcome is logged (owner, 2026-12-04: no alert on staging and nothing
+  // in the logs), so a missing provider or a Telegram error is visible.
   notification
     .createNotifications({
       to: "staff",
@@ -172,8 +182,13 @@ export function alertStaff(
       template: TELEGRAM_TEXT_TEMPLATE,
       data: { text: attackAlertText(kind, detail) },
     })
-    .catch(() => {
+    .then((created) => {
+      const status = (created as { status?: string; provider_id?: string } | undefined) ?? {}
+      log("info", `Attack alert (${kind}) sent to the staff Telegram: provider ${status.provider_id ?? "?"}, status ${status.status ?? "?"}`)
+    })
+    .catch((error: unknown) => {
       // No Telegram provider, or Telegram is down: the refusal still stands.
+      log("warn", `Attack alert (${kind}) not sent to Telegram: ${error instanceof Error ? error.message : String(error)}`)
     })
 }
 
