@@ -59,6 +59,7 @@ import {
   googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
+import { readOptionalCustomer, requireTicketOrderAccess } from './ticket-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
@@ -98,6 +99,12 @@ export default defineMiddlewares({
       method: ['GET'],
       matcher: '/store/orders/:id/telegram-link',
       middlewares: [requireOrderAccess],
+    },
+    {
+      // Ticket codes of an order: the same rule as the order itself.
+      method: ['GET'],
+      matcher: '/store/booking/tickets',
+      middlewares: [readOptionalCustomer, requireTicketOrderAccess],
     },
     {
       method: ['POST'],
