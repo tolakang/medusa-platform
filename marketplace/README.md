@@ -4,6 +4,8 @@
 >
 > `backend/` and `storefront/` are a **full copy of Ecommerce** (owner 2026-11-12, TASKS F-072); the vendor features are added task by task (P6-01 onwards). `vendor-portal/` is a Next.js app copied from Reseller's seller portal (P6-09). Local stack: `docker-compose.local.yml` (backend, worker, storefront, vendor portal).
 
+**Staging:** step-by-step setup from zero on `medusa-platform`, with a *Fast path* at the top: [`DOKPLOY_STAGING.md`](./DOKPLOY_STAGING.md) (TASKS P6-13). The staging runbook names the project `marketplace-staging` and the services `marketplace-*`; the table below uses the production names.
+
 This folder is **one complete category**. Copy the whole folder's setup into one Dokploy project and every piece deploys on its own.
 
 ```

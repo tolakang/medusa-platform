@@ -196,6 +196,9 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
    # links in verification / password reset emails (P1-18)
    STOREFRONT_URL=https://<shop host>
    REVALIDATE_SECRET=<openssl rand -hex 32, same on worker and storefront>
+   # Guest order page (P1-23): the storefront signs a proof for the browser that placed the order;
+   # empty = only the signed-in owner can open it
+   ORDER_ACCESS_SECRET=<openssl rand -hex 32, same on worker and storefront>
    ```
 
 3. **PayWay notes** (P1-03, checked on staging 2026-10-03):
@@ -398,6 +401,7 @@ PORT=8000
 MEDUSA_BACKEND_URL=https://<api host>
 REVALIDATE_SECRET=<same value as on the backend and worker>
 SHOPPER_IP_SECRET=<same value as on the backend>
+ORDER_ACCESS_SECRET=<same value as on the backend>
 CLIENT_IP_HEADER=                 # only behind another proxy (Cloudflare: cf-connecting-ip)
 STOREFRONT_LOCALES=               # "true" shows the English / Khmer language picker (F-051, F-111; §8.1)
 ```

@@ -4,6 +4,8 @@
 >
 > `backend/` and `storefront/` are a **full copy of Ecommerce** (PayWay, Resend, Telegram, Cambodia rules; TASKS F-061), on Medusa 2.23.1; see [backend/README.md](backend/README.md) and [storefront/README.md](storefront/README.md). Seller features: P5-01 to P5-07 (backend README). `seller-portal/` is the seller portal (P5-08; [seller-portal/README.md](seller-portal/README.md)): sign-in for invited sellers, product choice, sales and commissions. Local stack: `docker-compose.local.yml`.
 
+**Staging:** step-by-step setup from zero on `medusa-platform`, with a *Fast path* at the top: [`DOKPLOY_STAGING.md`](./DOKPLOY_STAGING.md) (TASKS P5-11). The staging runbook names the project `reseller-staging` and the services `reseller-*`; the table below uses the production names.
+
 This folder is **one complete category**. Copy the whole folder's setup into one Dokploy project and every piece deploys on its own.
 
 ```
