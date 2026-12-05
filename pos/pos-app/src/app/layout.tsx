@@ -14,9 +14,8 @@ export const viewport: Viewport = {
   themeColor: "#18181b",
   width: "device-width",
   initialScale: 1,
-  // A till screen: no accidental pinch zoom.
-  maximumScale: 1,
-  userScalable: false,
+  // Pinch zoom stays on (WCAG 1.4.4, F-164); double-tap zoom is turned off
+  // on the controls in globals.css.
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

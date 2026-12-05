@@ -15,6 +15,8 @@ Plain Next.js **16.4.5** + `@medusajs/js-sdk` **2.23.1** (TASKS V-04, V-06, F-11
 - **No double sales (review 2, S7).** Each sale sends a `client_ref` (a new id whenever the cart, customer or promo changes). If the answer is lost and the cashier presses *Complete sale* again, the backend answers with the sale already recorded instead of recording it twice.
 - **Card and QR** are taken on the shop's own terminal or KHQR stand; the sale records the method (TASKS F-038).
 - **PWA.** `src/app/manifest.ts`, icons in `public/icons/`, and `public/sw.js`, which caches only static files. Sales and shifts always need the network: a sale can't be taken offline.
+- **Health (F-163).** `GET /api/health` answers 200 only when `COOKIE_SECRET` and `MEDUSA_BACKEND_URL` are valid (503 names the missing one, never a value); it doesn't call the backend. Dokploy's health check uses it.
+- **Zoom (F-164).** Pinch zoom stays on (WCAG 1.4.4); controls use `touch-action: manipulation`.
 - **Receipt.** *Print receipt* uses the browser's print dialog, laid out for 80 mm paper (`globals.css` `@media print`).
 
 ## Run locally
