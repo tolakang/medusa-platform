@@ -289,7 +289,7 @@ export function Sell({
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[1fr_380px]">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
       <section className="flex flex-col gap-3">
         <Scanner onCode={lookup} busy={looking} paused={paying} />
         {message && (
@@ -329,9 +329,9 @@ export function Sell({
           {cart.map((l) => (
             <div
               key={l.variant_id}
-              className={`flex items-center gap-3 p-3 transition-colors ${flash === l.variant_id ? "bg-ui-tag-green-bg" : ""}`}
+              className={`flex flex-wrap items-center gap-3 p-3 transition-colors ${flash === l.variant_id ? "bg-ui-tag-green-bg" : ""}`}
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[10rem] flex-1">
                 <div className="truncate font-medium">{l.title}</div>
                 <div className="truncate text-sm text-ui-fg-subtle">
                   {[l.variant_title, l.sku].filter(Boolean).join(" · ")} · {formatMoney(l.unit_price, currency)}
