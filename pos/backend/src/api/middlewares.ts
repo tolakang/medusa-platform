@@ -36,7 +36,7 @@ import {
   lockAfterFailedSignIns,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { posCors, requireCashier } from './pos-auth'
-import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
+import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
@@ -71,6 +71,8 @@ export default defineMiddlewares({
       matcher: '/store/orders/:id',
       middlewares: [requireOrderAccess],
     },
+    // Medusa's order transfer routes answer any signed-in customer with the whole order (F-134).
+    ...orderTransferRoutes(),
     {
       method: ['GET'],
       matcher: '/store/orders/:id/telegram-link',

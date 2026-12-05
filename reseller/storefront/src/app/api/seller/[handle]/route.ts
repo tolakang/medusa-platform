@@ -12,7 +12,7 @@ export async function GET(
 ) {
   const { handle } = await params
   // The public storefront URL, not request.url: behind Dokploy's proxy that
-  // is the container's own address (https://0.0.0.0:8000), as in payment-return.
+  // is the container's own address (https://0.0.0.0:8000).
   const response = NextResponse.redirect(new URL("/", getBaseURL()), 307)
   if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(handle)) {
     response.cookies.set(SELLER_COOKIE, handle, {

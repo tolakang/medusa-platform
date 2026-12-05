@@ -1,5 +1,5 @@
 import { MiddlewareRoute } from "@medusajs/medusa";
-import { requireOrderAccessWith } from "@medusa-platform/medusa-core/api/order-access";
+import { orderTransferRoutes, requireOrderAccessWith } from "@medusa-platform/medusa-core/api/order-access";
 import { loadBuyer } from "../../../utils/load-b2b-buyer";
 
 // GET /store/orders/:id: Medusa answers anyone with the id (name, address,
@@ -21,4 +21,7 @@ export const storeOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/store/orders/:id",
     middlewares: [requireOrderAccess],
   },
+  // Medusa's order transfer routes answer any signed-in customer with the
+  // whole order (F-134); no app transfers orders.
+  ...(orderTransferRoutes() as MiddlewareRoute[]),
 ];
