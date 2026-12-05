@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { calendarDate } from "../../../lib/calendar-date"
 
 // Store booking routes (TASKS P3-10). Times are ISO 8601 instants; a date is
 // a local calendar date of the resource.
@@ -12,7 +13,7 @@ export const GetBookingAvailability = z.object({
 
 export const GetBookingSlots = z.object({
   variant_id: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD"),
+  date: calendarDate,
   resource_id: z.string().min(1).optional(),
   // Default: the variant's metadata.duration_minutes, else 60 (P3-12).
   duration_minutes: z.coerce.number().int().min(5).max(720).optional(),
@@ -30,6 +31,8 @@ export const PostBookingCart = z.object({
   // Times for every kind but a rental, which sends its dates (P3-22).
   starts_at: instant.optional(),
   ends_at: instant.optional(),
+  // Shape only: the rental check (`rentalUnits`, strict) answers with its own
+  // message, "Choose the start and end dates".
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   // Seats on a scheduled departure (kind D, P3-23).
@@ -75,7 +78,7 @@ export type PostBookingMoveType = z.infer<typeof PostBookingMove>
 // Waitlist (TASKS P3-29).
 export const PostWaitlist = z.object({
   variant_id: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD"),
+  date: calendarDate,
 })
 export type PostWaitlistType = z.infer<typeof PostWaitlist>
 
@@ -106,7 +109,7 @@ export type PostRecurringType = z.infer<typeof PostRecurring>
 export const PostPackage = z.object({
   cart_id: z.string().min(1),
   variant_id: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD"),
+  date: calendarDate,
   address: z.string().max(300).nullish(),
   notes: z.string().max(1000).nullish(),
   // A trip piece's drop-off (P3-30 follow-up); defaults to the address.
