@@ -14,6 +14,7 @@ import {
   stockAt,
   trackedInventoryItems,
 } from "../../../lib/vendor-stock"
+import type { PostVendorProductCreateType } from "./validators"
 import { vendorIdOf } from "../me/vendor-orders"
 import { assertSellableCurrencies, sellableCurrencies } from "../../../lib/sellable-currencies"
 
@@ -114,14 +115,10 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 // start with `additional_data.stock_quantity` at the vendor's location
 // (F-080).
 export const POST = async (
-  req: AuthenticatedMedusaRequest<CreateProductWorkflowInputDTO>,
+  req: AuthenticatedMedusaRequest<PostVendorProductCreateType>,
   res: MedusaResponse
 ) => {
-  const {
-    sales_channels: _ignored,
-    additional_data,
-    ...product
-  } = req.validatedBody as CreateProductWorkflowInputDTO & {
+  const { additional_data, ...product } = req.validatedBody as unknown as CreateProductWorkflowInputDTO & {
     additional_data?: { stock_quantity?: unknown }
   }
   const status = vendorProductStatus(product.status, productApprovalRequired())
