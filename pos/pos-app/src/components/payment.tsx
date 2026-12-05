@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { CheckoutPreview, PaymentMethod } from "@/lib/api"
 import { changeDue, formatMoney, quickTender } from "@/lib/cart"
+import { enterCompletesSale } from "@/lib/payment-keys"
 
 // Payment (TASKS P2-10). Cash: enter what the customer gave, see the change.
 // Card and QR: the money is taken on the shop's terminal or KHQR stand first;
@@ -51,7 +52,8 @@ export function Payment({
       if (busy) return
       if (e.key === "Enter" && !e.isComposing) {
         const t = e.target as HTMLElement | null
-        if (t?.tagName === "INPUT" && formRef.current?.contains(t)) return
+        // The scan field and Back keep their own Enter (F-160).
+        if (!enterCompletesSale(t, (el) => !!formRef.current?.contains(el as Node))) return
         e.preventDefault()
         confirmRef.current()
         return
@@ -166,7 +168,7 @@ export function Payment({
         </p>
       )}
       <div className="flex gap-2">
-        <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy} aria-keyshortcuts="Escape">
+        <button type="button" data-no-enter className="btn-secondary" onClick={onCancel} disabled={busy} aria-keyshortcuts="Escape">
           Back <kbd className="ml-1 hidden text-xs opacity-60 lg:inline">Esc</kbd>
         </button>
         <button type="submit" className="btn-primary flex-1" disabled={!ready || busy} aria-keyshortcuts="Enter">

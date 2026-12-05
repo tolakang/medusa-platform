@@ -60,3 +60,47 @@ describe("lockAfterFailedSignIns", () => {
     expect(signIn(vendor, "e@example.com", 200).passed).toBe(true)
   })
 })
+
+// F-137: a password typed while signed in (change password) counts in the same
+// lockout as sign-in.
+import { startPasswordAttempt } from "../../api/auth-guards"
+
+describe("startPasswordAttempt (change password)", () => {
+  const options = { failures: 3, windowSeconds: 900 }
+  const wrong = (email: string, scope?: never) => {
+    const attempt = startPasswordAttempt("customer", email, options)
+    attempt.settle("wrong", scope)
+    return attempt
+  }
+
+  it("locks after too many wrong current passwords, before the password is checked", () => {
+    for (let i = 0; i < 3; i++) expect(wrong("p1@example.com").lockedSeconds).toBe(0)
+    expect(startPasswordAttempt("customer", "P1@Example.com ", options).lockedSeconds).toBeGreaterThan(0)
+  })
+
+  it("shares the count with sign-in for the same actor and email", () => {
+    const guard = lockAfterFailedSignIns("customer", options)
+    signIn(guard, "p2@example.com", 401)
+    signIn(guard, "p2@example.com", 401)
+    wrong("p2@example.com")
+    expect(signIn(guard, "p2@example.com", 200)).toMatchObject({ passed: false, status: 429 })
+    // Another actor type is counted apart.
+    expect(startPasswordAttempt("seller", "p2@example.com", options).lockedSeconds).toBe(0)
+  })
+
+  it("counts attempts that arrive together, clears on success and takes back errors", () => {
+    const burst = [1, 2, 3].map(() => startPasswordAttempt("customer", "p3@example.com", options))
+    expect(burst.every((a) => a.lockedSeconds === 0)).toBe(true)
+    expect(startPasswordAttempt("customer", "p3@example.com", options).lockedSeconds).toBeGreaterThan(0)
+    burst.forEach((a) => a.settle("wrong"))
+
+    const ok = startPasswordAttempt("customer", "p4@example.com", options)
+    wrong("p4@example.com")
+    wrong("p4@example.com")
+    ok.settle("success")
+    expect(startPasswordAttempt("customer", "p4@example.com", options).lockedSeconds).toBe(0)
+
+    for (let i = 0; i < 5; i++) startPasswordAttempt("customer", "p5@example.com", options).settle("error")
+    expect(startPasswordAttempt("customer", "p5@example.com", options).lockedSeconds).toBe(0)
+  })
+})

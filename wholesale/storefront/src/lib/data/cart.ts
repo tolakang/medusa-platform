@@ -520,6 +520,12 @@ export async function setContactDetails(
   }
 }
 
+// True while this browser still has its cart cookie. The PayWay return page
+// asks first: without the cookie, placing the order can never succeed (F-145).
+export async function hasCartCookie(): Promise<boolean> {
+  return !!(await getCartId())
+}
+
 export async function placeOrder(
   cartId?: string
 ): Promise<HttpTypes.StoreCompleteCartResponse> {

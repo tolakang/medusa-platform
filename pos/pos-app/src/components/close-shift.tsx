@@ -4,6 +4,7 @@ import { useState } from "react"
 import { clearSale } from "@/lib/sale-store"
 import { api, type Shift } from "@/lib/api"
 import { formatMoney } from "@/lib/cart"
+import { loadSale } from "@/lib/sale-store"
 
 // Close the shift (TASKS P2-10 over close-pos-shift, P2-04): count the drawer,
 // the backend computes the expected cash from the shift's cash sales and
@@ -20,6 +21,9 @@ export function CloseShift({ shift, onCancel, onDone }: { shift: Shift; onCancel
   // Enter (or the button) asks once, then a second Enter closes the shift.
   const [confirming, setConfirming] = useState(false)
   const currency = shift.currency_code
+  // A sale whose answer was lost may be recorded: say so before closing (it
+  // is a warning, not a block; an admin may need to close a stuck shift).
+  const [unsure] = useState(() => !!loadSale(shift.id)?.uncertain)
 
   const close = async () => {
     setBusy(true)
@@ -98,6 +102,12 @@ export function CloseShift({ shift, onCancel, onDone }: { shift: Shift; onCancel
         <span className="text-sm font-medium">Notes (optional)</span>
         <textarea className="field" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      {unsure && (
+        <p role="alert" className="rounded-lg bg-ui-tag-orange-bg p-3 text-sm text-ui-tag-orange-text">
+          A sale on this shift got no answer, so it may be recorded. Go back and press “Check and start new” first;
+          the drawer count must include its cash.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-ui-fg-error">
           {error}

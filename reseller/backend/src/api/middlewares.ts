@@ -24,10 +24,11 @@ import { requireSeller, sellerCors } from './seller-auth'
 import { PostSellerAccept, PostSellerProducts } from './sellers/validators'
 import { PostSellerMe } from './sellers/me/route'
 import { PostAdminSeller, PostAdminSellerPayout, PostAdminSellerUpdate } from './admin/sellers/validators'
-import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
+import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
+  refuseBlockedPayment,
   refuseBlockedCustomer,
   refuseBlockedSignIn,
   refuseDeletingCustomerWithOrders,
@@ -58,6 +59,8 @@ export default defineMiddlewares({
       matcher: '/store/orders/:id',
       middlewares: [requireOrderAccess],
     },
+    // Medusa's order transfer routes answer any signed-in customer with the whole order (F-134).
+    ...orderTransferRoutes(),
     {
       method: ['GET'],
       matcher: '/store/orders/:id/telegram-link',
@@ -93,6 +96,13 @@ export default defineMiddlewares({
       middlewares: [validatePhoneFields],
     },
     {
+      // The same rules when the cart is created: POST /store/carts takes the
+      // addresses, phone and metadata too (F-136).
+      method: ['POST'],
+      matcher: '/store/carts',
+      middlewares: [validatePhoneFields],
+    },
+    {
       // Required contact before the order is placed: the delivery phone in
       // Cambodia, the email elsewhere.
       method: ['POST'],
@@ -104,7 +114,7 @@ export default defineMiddlewares({
       // cart from its callback).
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [requireContactBeforePayment],
+      middlewares: [refuseBlockedPayment, requireContactBeforePayment],
     },
     {
       // "Email me a reset link" while signed in: without a limit one session
