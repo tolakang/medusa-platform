@@ -251,17 +251,30 @@ export function lockAfterFailedSignIns(
       res.setHeader("Retry-After", String(seconds))
       return res.status(429).json({ type: "too_many_requests", message: ACCOUNT_LOCKED_MESSAGE(seconds) })
     }
-    res.on("finish", () => {
+    // The attempt is counted on arrival, not when the answer is written: a
+    // burst of parallel guesses all arrive before the first 401 does, so
+    // counting at the finish would let the whole burst past the lockout
+    // (audit A3, F-123). A right password clears the count, a 401 keeps it, and
+    // any other answer (400, 5xx) takes the attempt back.
+    failedSignIns.hit(key, options.failures, options.windowSeconds * 1000, now)
+    let settled = false
+    const settle = () => {
+      if (settled) return
+      settled = true
       if (res.statusCode === 401) {
-        const { allowed } = failedSignIns.hit(key, options.failures, options.windowSeconds * 1000)
         const after = failedSignIns.peek(key)
-        if (allowed && after && after.count === options.failures) {
+        if (after && after.count === options.failures) {
           alertStaff(req, "account", { key, route: req.path ?? actor, limit: options.failures })
         }
       } else if (res.statusCode >= 200 && res.statusCode < 300) {
         failedSignIns.clear(key)
+      } else {
+        failedSignIns.release(key)
       }
-    })
+    }
+    // A caller that hangs up before the answer keeps its attempt counted: the
+    // server still checks that password, so hanging up must not be free.
+    res.on("finish", settle)
     next()
   }
 }
