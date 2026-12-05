@@ -146,14 +146,34 @@ export function clientIp(req: MedusaRequest, env: NodeJS.ProcessEnv = process.en
 export const ALERT_EVERY_SECONDS = 30 * 60
 const alertThrottle = new FixedWindowLimiter()
 
+// The account key is "<actor>:<email as typed>", and the typed email is chosen
+// by whoever fails to sign in ten times, so it must not be able to write its
+// own lines into the staff chat (audit ecommerce-A EA5, F-137): an account
+// shows only when it looks like an email (no spaces, one @), cut to 80
+// characters; anything else is named "not an email address". The IP key is
+// checked by IP_PATTERN already; the route is ours.
+const SAFE_EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}$/
+const MAX_SHOWN = 80
+
+export function safeAlertKey(kind: "ip" | "account", key: string): string {
+  if (kind === "ip") return key.slice(0, MAX_SHOWN)
+  const split = key.indexOf(":")
+  const actor = key.slice(0, split).replace(/[^\w-]/g, "").slice(0, 20)
+  const email = key.slice(split + 1)
+  const shown = SAFE_EMAIL.test(email) ? email.slice(0, MAX_SHOWN) : "(not an email address)"
+  return `${actor}:${shown}`
+}
+
 export function attackAlertText(kind: "ip" | "account", detail: { key: string; route: string; limit: number }) {
+  const key = safeAlertKey(kind, detail.key)
+  const route = detail.route.replace(/\s+/g, " ").slice(0, MAX_SHOWN)
   return kind === "ip"
-    ? `⚠️ Too many sign-in attempts from one IP\nIP: ${detail.key}\nRoute: ${detail.route}\nLimit: ${detail.limit} a minute; this IP waits now.\nIf it goes on, block the IP at the proxy.`
-    : `🔒 Account locked after ${detail.limit} wrong passwords\nAccount: ${detail.key}\nRoute: ${detail.route}\nLocked for 15 minutes. If it isn't the owner, they may need a password reset.`
+    ? `⚠️ Too many sign-in attempts from one IP\nIP: ${key}\nRoute: ${route}\nLimit: ${detail.limit} a minute; this IP waits now.\nIf it goes on, block the IP at the proxy.`
+    : `🔒 Account locked after ${detail.limit} wrong passwords\nAccount: ${key}\nRoute: ${route}\nLocked for 15 minutes. If it isn't the owner, they may need a password reset.`
 }
 
 export function alertStaff(
-  req: MedusaRequest,
+  req: Pick<MedusaRequest, "scope" | "path">,
   kind: "ip" | "account",
   detail: { key: string; route: string; limit: number }
 ) {
@@ -276,6 +296,49 @@ export function lockAfterFailedSignIns(
     // server still checks that password, so hanging up must not be free.
     res.on("finish", settle)
     next()
+  }
+}
+
+// The same lockout for a password typed while signed in (audit ecommerce-A
+// EA6a, F-137): changing the password checks the current one by calling the
+// Auth Module directly, so it never passed `lockAfterFailedSignIns`, and a
+// stolen session could guess the password from many IPs with no lockout and no
+// alert. The attempt counts in the same window as sign-in (same key: actor and
+// login email), is counted on arrival like there, and a locked account is
+// refused before the password is checked. `settle("wrong")` keeps the count (and
+// alerts staff at the limit), "success" clears it, "error" takes the attempt back.
+export function startPasswordAttempt(
+  actor: string,
+  email: string,
+  options: { failures: number; windowSeconds: number } = SIGN_IN_LOCKOUT
+): {
+  lockedSeconds: number
+  settle: (outcome: "wrong" | "success" | "error", scope?: Pick<MedusaRequest, "scope" | "path">) => void
+} {
+  const key = `${actor}:${email.trim().toLowerCase()}`
+  const now = Date.now()
+  const state = failedSignIns.peek(key, now)
+  if (state && state.count >= options.failures) {
+    return { lockedSeconds: Math.max(1, Math.ceil((state.resetAt - now) / 1000)), settle: () => {} }
+  }
+  failedSignIns.hit(key, options.failures, options.windowSeconds * 1000, now)
+  let settled = false
+  return {
+    lockedSeconds: 0,
+    settle(outcome, scope) {
+      if (settled) return
+      settled = true
+      if (outcome === "success") {
+        failedSignIns.clear(key)
+      } else if (outcome === "error") {
+        failedSignIns.release(key)
+      } else {
+        const after = failedSignIns.peek(key)
+        if (scope && after && after.count === options.failures) {
+          alertStaff(scope, "account", { key, route: scope.path ?? actor, limit: options.failures })
+        }
+      }
+    },
   }
 }
 
