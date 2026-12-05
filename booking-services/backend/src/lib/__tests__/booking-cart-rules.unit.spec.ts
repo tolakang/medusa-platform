@@ -3,6 +3,7 @@ import {
   bookingItemMismatch,
   BOOKING_QUANTITY_MESSAGE,
   bookingItemUpdateProblem,
+  bookingVariantMismatch,
   holdState,
   type BookingRow,
 } from "../booking-cart-rules"
@@ -111,5 +112,36 @@ describe("bookingItemUpdateProblem", () => {
       bookingItemUpdateProblem(meta, { metadata: { ...meta, booking_starts_at: ENDS } })
     ).toMatch(/can't be changed/)
     expect(bookingItemUpdateProblem(meta, { metadata: {} })).toMatch(/can't be changed/)
+  })
+})
+
+describe("line identity and variant (F-167)", () => {
+  it("a hold belongs to the line the server made for it", () => {
+    expect(bookingItemMismatch(meta, row({ line_item_id: "li_1" }), "cart_1", "li_1")).toBeNull()
+    expect(bookingItemMismatch(meta, row({ line_item_id: "li_1" }), "cart_1", "li_2")).toMatch(/another line/)
+    expect(bookingItemMismatch(meta, row({ line_item_id: "li_1" }), "cart_1")).toMatch(/another line/)
+    expect(bookingItemMismatch(meta, row(), "cart_1", "li_2")).toBeNull()
+  })
+
+  const hour = row()
+  const v = (over = {}) => ({ metadata: { duration_minutes: 60 }, resource_ids: ["bres_1"], ...over })
+  it("refuses a variant the calendar doesn't offer", () => {
+    expect(bookingVariantMismatch(meta, v({ resource_ids: ["bres_2"] }), hour)).toMatch(/isn't for this service/)
+    expect(bookingVariantMismatch(meta, undefined, hour)).toMatch(/isn't for this service/)
+  })
+  it("refuses a hold longer or shorter than the variant's length", () => {
+    expect(bookingVariantMismatch(meta, v(), hour)).toBeNull()
+    expect(bookingVariantMismatch(meta, v({ metadata: { duration_minutes: 30 } }), hour)).toMatch(/length/)
+    expect(bookingVariantMismatch(meta, v({ metadata: {} }), hour)).toBeNull()
+    expect(bookingVariantMismatch(meta, v({ metadata: { duration_minutes: 30 }, owns_length: true }), hour)).toBeNull()
+    // forged line metadata doesn't lift the check
+    expect(
+      bookingVariantMismatch({ ...meta, booking_trip: "x" }, v({ metadata: { duration_minutes: 30 } }), hour)
+    ).toMatch(/length/)
+  })
+  it("a metadata update must keep every key, pass key included (F-175)", () => {
+    const cur = { ...meta, booking_pass_id: "pass_1" }
+    expect(bookingItemUpdateProblem(cur, { metadata: { ...meta } })).toMatch(/can't be changed/)
+    expect(bookingItemUpdateProblem(cur, { metadata: { ...cur } })).toBeNull()
   })
 })

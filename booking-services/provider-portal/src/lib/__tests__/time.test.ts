@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { addDays, dayLabel, dayWindow, isDate, timeRange, todayIn, toLocalTime, walkInTimes, zonedTimeToUtc, zoneLabel } from "../time.ts"
+import { addDays, bookingWhen, dayLabel, dayWindow, isDate, timeRange, todayIn, toLocalTime, walkInTimes, zonedTimeToUtc, zoneLabel } from "../time.ts"
 
 const PP = "Asia/Phnom_Penh" // UTC+7, no daylight saving
 
@@ -38,4 +38,12 @@ test("dates", () => {
 test("zone in plain words, as the admin", () => {
   assert.equal(zoneLabel("Asia/Phnom_Penh"), "Phnom Penh time")
   assert.equal(zoneLabel("UTC"), "UTC time")
+})
+
+test("a whole-day rental reads as dates, a timed booking as a clock range (F-180)", () => {
+  // 12 Nov 00:00 to 14 Nov 00:00 in Phnom Penh.
+  const rental = { starts_at: "2026-11-11T17:00:00.000Z", ends_at: "2026-11-13T17:00:00.000Z" }
+  assert.equal(bookingWhen(rental, PP), "Thu 12 Nov until Sat 14 Nov (2 days)")
+  const timed = { starts_at: "2026-11-19T02:00:00.000Z", ends_at: "2026-11-19T03:00:00.000Z" }
+  assert.equal(bookingWhen(timed, PP), "09:00–10:00")
 })
