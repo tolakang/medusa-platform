@@ -63,6 +63,7 @@ import { readOptionalCustomer, requireTicketOrderAccess } from './ticket-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
+  refuseBlockedPayment,
   refuseBlockedCustomer,
   refuseBlockedSignIn,
   refuseDeletingCustomerWithOrders,
@@ -152,7 +153,7 @@ export default defineMiddlewares({
       matcher: '/store/payment-collections/:id/payment-sessions',
       // Then renew the cart's booking holds for the payment (TASKS P3-06).
       // Then set the deposit as the amount due now (TASKS P3-26).
-      middlewares: [requireContactBeforePayment, extendBookingHoldsBeforePayment, setDepositBeforePayment],
+      middlewares: [refuseBlockedPayment, requireContactBeforePayment, extendBookingHoldsBeforePayment, setDepositBeforePayment],
     },
     {
       // Admin booking setup and calendar (TASKS P3-11); /admin is admin-only.

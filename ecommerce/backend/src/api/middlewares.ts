@@ -25,6 +25,7 @@ import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
+  refuseBlockedPayment,
   refuseBlockedCustomer,
   refuseBlockedSignIn,
   refuseDeletingCustomerWithOrders,
@@ -104,7 +105,7 @@ export default defineMiddlewares({
       // cart from its callback).
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [requireContactBeforePayment],
+      middlewares: [refuseBlockedPayment, requireContactBeforePayment],
     },
     {
       // "Email me a reset link" while signed in: without a limit one session
