@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { logout } from "@/app/login/actions"
 import { api, type Register, type Shift } from "@/lib/api"
+import { forgetRegister, registerToResume, rememberRegister } from "@/lib/resume"
 import { CloseShift } from "./close-shift"
 import { RegisterPicker } from "./register-picker"
 import { Sell } from "./sell"
@@ -12,8 +13,6 @@ import { Sell } from "./sell"
 
 type Cashier = { id: string; name: string; email: string }
 type Screen = { name: "registers" } | { name: "sell"; register: Register; shift: Shift } | { name: "close"; register: Register; shift: Shift }
-
-const REGISTER_KEY = "pos.register"
 
 export function Till({ cashier }: { cashier: Cashier }) {
   const [registers, setRegisters] = useState<Register[] | null>(null)
@@ -36,25 +35,27 @@ export function Till({ cashier }: { cashier: Cashier }) {
     }
   }, [])
 
-  // Back to the same register's open shift after a reload or a crash.
+  // Back to the same register's open shift after a reload or a crash, but
+  // only the cashier's own shift: on a shared tablet the next cashier lands on
+  // the picker, whose handover step applies (F-161).
   useEffect(() => {
     load().then((list) => {
       let saved: string | null = null
       try {
-        saved = window.localStorage.getItem(REGISTER_KEY)
+        saved = registerToResume(cashier.id, window.localStorage)
       } catch {
         // Private mode: no memory of the register, the picker is shown.
       }
-      const register = list?.find((r) => r.id === saved && r.open_shift)
+      const register = list?.find((r) => r.id === saved && r.open_shift?.opened_by === cashier.id)
       if (register?.open_shift) {
         setScreen({ name: "sell", register, shift: register.open_shift })
       }
     })
-  }, [load])
+  }, [load, cashier.id])
 
   const startSelling = (register: Register, shift: Shift) => {
     try {
-      window.localStorage.setItem(REGISTER_KEY, register.id)
+      rememberRegister(register.id, cashier.id, window.localStorage)
     } catch {
       // ignore
     }
@@ -102,6 +103,14 @@ export function Till({ cashier }: { cashier: Cashier }) {
                 !window.confirm("Shift still open. Sign out anyway? The shift stays open until someone closes it.")
               ) {
                 e.preventDefault()
+                return
+              }
+              // The next cashier starts at the picker. The sale of an open
+              // shift stays saved: it may be an unsure one (F-161).
+              try {
+                forgetRegister(window.localStorage)
+              } catch {
+                // ignore
               }
             }}
           >

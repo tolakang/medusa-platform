@@ -65,6 +65,50 @@ medusaIntegrationTestRunner({
         expect(good.data.cart.shipping_address.phone).toEqual("+855 12 345 678")
       })
 
+      it("refuses a bad phone or Telegram contact when the cart is created (F-136)", async () => {
+        const container = getContainer()
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        await createShippingProfilesWorkflow(container).run({
+          input: { data: [{ name: "Default Shipping Profile", type: "default" }] },
+        })
+        await createDefaultsWorkflow(container).run()
+        await seed({ container })
+
+        const {
+          data: [key],
+        } = await query.graph({ entity: "api_key", fields: ["token"], filters: { type: "publishable" } })
+        const headers = { "x-publishable-api-key": key.token }
+        const {
+          data: [region],
+        } = await query.graph({ entity: "region", fields: ["id"] })
+        const address = {
+          first_name: "Test",
+          last_name: "Customer",
+          address_1: "Sihanouk Blvd",
+          city: "Phnom Penh",
+          country_code: "us",
+        }
+        const create = (body: object) =>
+          api.post("/store/carts", { region_id: region.id, ...body }, { headers }).catch((e) => e.response)
+
+        const badShipping = await create({ shipping_address: { ...address, phone: "abc<script>" } })
+        expect(badShipping.status).toEqual(400)
+        expect(badShipping.data.message).toMatch(/^Shipping address phone: /)
+        const badBilling = await create({ billing_address: { ...address, phone: "44x,fnsdk.jrnk." } })
+        expect(badBilling.status).toEqual(400)
+        expect(badBilling.data.message).toMatch(/^Billing address phone: /)
+        const badTelegram = await create({ metadata: { telegram_contact: "not valid !!" } })
+        expect(badTelegram.status).toEqual(400)
+        expect(badTelegram.data.message).toMatch(/^Telegram: /)
+
+        const good = await create({
+          shipping_address: { ...address, phone: "+855 12 345 678" },
+          metadata: { telegram_contact: "@good_name" },
+        })
+        expect(good.status).toEqual(200)
+        expect(good.data.cart.shipping_address.phone).toEqual("+855 12 345 678")
+      })
+
       it("refuses to place an order without a delivery phone", async () => {
         const container = getContainer()
         const query = container.resolve(ContainerRegistrationKeys.QUERY)

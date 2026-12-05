@@ -415,9 +415,9 @@ STOREFRONT_LOCALES=
 1. **Domains** → **Add Domain**: `<till host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
 2. **Swarm Settings** → **Health Check**, two boxes:
    - box 1: `CMD-SHELL`
-   - box 2: `node -e "fetch('http://localhost:3000/manifest.webmanifest').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
+   - box 2: `node -e "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
-   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. The manifest needs no sign-in and no backend, so it's a safe health check.
+   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. `/api/health` needs no sign-in and doesn't call the backend, but answers 503 when `COOKIE_SECRET` or `MEDUSA_BACKEND_URL` is missing or invalid, so a bad deploy rolls back instead of staying "healthy" (F-163).
 3. **Update Config:** same as the backend (Start First, Rollback).
 
 ### D. Deploy and check
@@ -519,6 +519,7 @@ With your three hosts, the `pk_…` key and the order number, I check:
 | Shop checkout delivery options | "Phnom Penh Delivery" shown, "In store (POS)" **not** shown |
 | `https://<till host>/login` | 200 |
 | `https://<till host>/` with no session | redirects to `/login` |
+| `https://<till host>/api/health` | 200 `{"status":"ok"}` (503 names the missing setting) |
 | `https://<till host>/manifest.webmanifest` | 200 |
 | CORS | API accepts the shop and till origins, refuses a foreign one |
 
