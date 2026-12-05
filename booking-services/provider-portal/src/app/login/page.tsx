@@ -65,6 +65,17 @@ export default function LoginPage() {
   const same = confirm.length > 0 && confirm === password
   const ready = !newPassword || (longEnough && same)
   const wrongPassword = mode === "login" && state.error === "Wrong email or password."
+  // Tabs pattern (F-180): arrows, Home and End move between the three ways in.
+  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"]
+    if (!keys.includes(e.key)) return
+    e.preventDefault()
+    const at = TABS.findIndex((t) => t.mode === mode)
+    const next =
+      e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (at + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length
+    go(TABS[next].mode)
+    document.getElementById(`tab-${TABS[next].mode}`)?.focus()
+  }
   const go = (next: Mode) => {
     setMode(next)
     setPassword("")
@@ -79,12 +90,15 @@ export default function LoginPage() {
         <p className="mt-1 text-ui-fg-subtle">{INTRO[mode]}</p>
 
         {mode !== "forgot" && (
-          <div role="tablist" aria-label="How do you want to get in?" className="mt-6 grid grid-cols-3 rounded-lg border border-ui-border-base bg-ui-bg-base p-1 text-sm">
+          <div role="tablist" aria-label="How do you want to get in?" onKeyDown={onTabKey} className="mt-6 grid grid-cols-3 rounded-lg border border-ui-border-base bg-ui-bg-base p-1 text-sm">
             {TABS.map((t) => (
               <button
                 key={t.mode}
                 type="button"
                 role="tab"
+                id={`tab-${t.mode}`}
+                aria-controls="login-panel"
+                tabIndex={mode === t.mode ? 0 : -1}
                 aria-selected={mode === t.mode}
                 onClick={() => go(t.mode)}
                 className={
@@ -99,7 +113,13 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form action={action} className="card mt-4 flex flex-col gap-4 p-5" key={mode}>
+        <form
+          action={action}
+          className="card mt-4 flex flex-col gap-4 p-5"
+          key={mode}
+          id="login-panel"
+          {...(mode !== "forgot" ? { role: "tabpanel", "aria-labelledby": `tab-${mode}` } : {})}
+        >
           {mode === "signup" && (
             <>
               <label className="flex flex-col gap-1">
