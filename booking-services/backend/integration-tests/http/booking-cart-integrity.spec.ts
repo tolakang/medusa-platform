@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { createDefaultsWorkflow, createShippingProfilesWorkflow } from "@medusajs/medusa/core-flows"
+import { capturePaymentWorkflow, createDefaultsWorkflow, createShippingProfilesWorkflow } from "@medusajs/medusa/core-flows"
 import jwt from "jsonwebtoken"
 import { BOOKING_LENGTH_MESSAGE } from "../../src/lib/booking-cart-rules"
 import { BOOKING_MODULE } from "../../src/modules/booking"
@@ -115,6 +115,11 @@ medusaIntegrationTestRunner({
         await api.post(`/store/payment-collections/${payment_collection.id}/payment-sessions`, { provider_id: "pp_system_default" }, who)
         const done = await api.post(`/store/carts/${cart}/complete`, {}, who)
         expect([done.data.type, done.data.order.total]).toEqual(["order", 32])
+        // A pass pays for bookings once its order is paid (F-171).
+        const {
+          data: [o],
+        } = await query().graph({ entity: "order", fields: ["payment_collections.payments.id"], filters: { id: done.data.order.id } })
+        await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: o.payment_collections![0]!.payments![0]!.id } })
         let passes: any[] = []
         for (let i = 0; i < 40 && !passes.length; i++) {
           passes = (await api.get("/store/booking/passes", who)).data.passes
