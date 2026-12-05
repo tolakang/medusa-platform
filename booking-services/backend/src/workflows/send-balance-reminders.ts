@@ -13,11 +13,32 @@ type Due = { collection_id: string; email: string; data: Record<string, unknown>
 const dueRemindersStep = createStep("due-reminders", async (input: { now?: string }, { container }) => {
   const now = input.now ? new Date(input.now) : new Date()
   const until = new Date(now.getTime() + reminderDays() * 86_400_000)
-  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  // First only the id and metadata of the open collections (every abandoned
+  // cart has one): no order join for them. Then the order's details for the
+  // few that carry a balance, not yet reminded and due in the window (F-174).
+  const { data: open } = await query.graph({
     entity: "payment_collection",
-    fields: ["id", "amount", "currency_code", "status", "metadata", "order.id", "order.email", "order.display_id", "order.customer.first_name", "order.customer.last_name", "order.bookings.status"],
+    fields: ["id", "metadata"],
     filters: { status: ["not_paid", "awaiting"] },
   })
+  const wanted = open
+    .filter((c) => {
+      const meta = (c.metadata ?? {}) as Record<string, unknown>
+      if (!meta[BALANCE_METADATA_KEY] || meta.reminded_at || typeof meta.due_at !== "string") {
+        return false
+      }
+      const at = new Date(meta.due_at)
+      return at > now && at <= until
+    })
+    .map((c) => c.id)
+  const { data } = wanted.length
+    ? await query.graph({
+        entity: "payment_collection",
+        fields: ["id", "amount", "currency_code", "status", "metadata", "order.id", "order.email", "order.display_id", "order.customer.first_name", "order.customer.last_name", "order.bookings.status"],
+        filters: { id: wanted },
+      })
+    : { data: [] }
   const due: Due[] = []
   for (const c of data) {
     const meta = (c.metadata ?? {}) as Record<string, unknown>

@@ -1,8 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { createDefaultsWorkflow, createShippingProfilesWorkflow } from "@medusajs/medusa/core-flows"
+import { capturePaymentWorkflow, createDefaultsWorkflow, createShippingProfilesWorkflow } from "@medusajs/medusa/core-flows"
 import jwt from "jsonwebtoken"
-import { PASS_EMPTY_MESSAGE, PASS_SERVICE_MESSAGE } from "../../src/lib/passes"
+import { PASS_EMPTY_MESSAGE, PASS_SERVICE_MESSAGE, PASS_UNPAID_MESSAGE } from "../../src/lib/passes"
 import { cancelBookingWorkflow } from "../../src/workflows/cancel-booking"
 import { BOOKING_MODULE } from "../../src/modules/booking"
 import type BookingModuleService from "../../src/modules/booking/service"
@@ -102,7 +102,7 @@ medusaIntegrationTestRunner({
       })
 
       // Buy the 5-pack and wait for the pass.
-      const buyPass = async (who: any) => {
+      const buyPass = async (who: any, capture = true) => {
         const {
           data: [p],
         } = await query().graph({ entity: "product", fields: ["variants.id"], filters: { handle: "haircut-5-pack" } })
@@ -114,6 +114,13 @@ medusaIntegrationTestRunner({
         await api.post(`/store/payment-collections/${payment_collection.id}/payment-sessions`, { provider_id: "pp_system_default" }, who)
         const done = await api.post(`/store/carts/${cart}/complete`, {}, who)
         expect([done.data.type, done.data.order.total]).toEqual(["order", 32])
+        // The pass pays for bookings once its order is paid (F-171).
+        if (capture) {
+          const {
+            data: [o],
+          } = await query().graph({ entity: "order", fields: ["payment_collections.payments.id"], filters: { id: done.data.order.id } })
+          await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: o.payment_collections![0]!.payments![0]!.id } })
+        }
         let passes: any[] = []
         for (let i = 0; i < 40 && !passes.length; i++) {
           passes = (await api.get("/store/booking/passes", who)).data.passes
@@ -147,6 +154,32 @@ medusaIntegrationTestRunner({
         }
         return left
       }
+
+      it("a pass of an unpaid order can't pay for a booking until it is paid (F-171)", async () => {
+        const sok = await customer("sok@example.com")
+        const pass = await buyPass(sok, false)
+        expect(pass.paid).toBe(false)
+        const [slot] = await slots()
+        const { cart, added } = await bookWithPass(sok, pass.id, slot)
+        expect(added.status).toBe(400)
+        expect(JSON.stringify(added.data)).toContain(PASS_UNPAID_MESSAGE)
+        expect((await api.get(`/store/carts/${cart}`, sok)).data.cart.items).toEqual([])
+        const {
+          data: [o],
+        } = await query().graph({ entity: "order", fields: ["payment_collections.payments.id"], filters: { id: (await service().listBookingPasses({ id: pass.id }))[0].order_id } })
+        await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: o.payment_collections![0]!.payments![0]!.id } })
+        expect((await bookWithPass(sok, pass.id, slot)).added.status).toBe(200)
+      })
+
+      it("gives a booking's credits back once, even from two cancels at the same time (F-172)", async () => {
+        const sok = await customer("sok@example.com")
+        const bought = await buyPass(sok)
+        await service().updateBookingPasses({ id: bought.id, credits_left: 3 })
+        await service().createBookingPassUses({ pass_id: bought.id, booking_id: "book_race", credits: 1 })
+        const results = await Promise.all([1, 2, 3].map(() => service().returnPassCredits({ booking_id: "book_race" })))
+        expect(results.filter(Boolean)).toHaveLength(1)
+        expect((await service().listBookingPasses({ id: bought.id }))[0].credits_left).toBe(4)
+      })
 
       it("buys a pass, books at $0 with a credit, and gets it back on an early cancel", async () => {
         const sok = await customer("sok@example.com")
@@ -196,9 +229,12 @@ medusaIntegrationTestRunner({
         const {
           data: [cust],
         } = await query().graph({ entity: "customer", fields: ["id"], filters: { email: "sok@example.com" } })
+        // A pass needs a paid order behind it (F-171): borrow a bought pass's.
+        const bought = await buyPass(sok)
+        const paidOrderId = (await service().listBookingPasses({ id: bought.id }))[0].order_id
         const pass = await service().createBookingPasses({
           customer_id: cust.id,
-          order_id: "order_test",
+          order_id: paidOrderId,
           line_item_id: "li_test_bus",
           product_id: bus.id,
           title: "Bus 5-ride pass",

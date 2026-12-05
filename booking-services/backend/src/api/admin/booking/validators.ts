@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { calendarDate } from "../../../lib/calendar-date"
 import { walkInContact } from "../../walk-in-contact"
 
 // Admin booking routes (TASKS P3-11). Weekly hours as in booking_schedule
@@ -124,14 +125,14 @@ export const PostAdminReview = z
 export type PostAdminReviewType = z.infer<typeof PostAdminReview>
 
 // Move a whole event package (TASKS P3-30 follow-up).
-export const PostAdminEventMove = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD") })
+export const PostAdminEventMove = z.object({ date: calendarDate })
 export type PostAdminEventMoveType = z.infer<typeof PostAdminEventMove>
 
 // Change a paid rental's dates or a trip's hours (owner, 2026-11-23).
 export const PostAdminBookingChange = z
   .object({
-    start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    start_date: calendarDate.optional(),
+    end_date: calendarDate.optional(),
     hours: z.number().int().min(1).max(24).optional(),
   })
   .refine((v) => (v.start_date && v.end_date) || v.hours, { message: "Give the new dates, or the hours." })
