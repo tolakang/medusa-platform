@@ -60,6 +60,9 @@ export type PosCheckoutInput = {
   promo_codes?: string[]
   // The POS app's id for this sale (review 2, S7).
   client_ref?: string
+  // The total the till showed the customer (F-156): the sale is refused when
+  // the real total differs.
+  expected_total?: number
 }
 
 export const POS_CLIENT_REF_KEY = "pos_client_ref"
@@ -189,11 +192,14 @@ type ShopStockInput = {
   items: { variant_id: string; quantity: number }[]
   stock_location_id: string
   stock_location_name: string
+  sales_channel_id: string
 }
 
-// The shop must hold the items (P2-11): stocked minus reserved at the
-// register's location, for every inventory item of a managed variant.
-// Variants that allow backorder or don't manage inventory always pass.
+// Only published products of the register's sales channel are sold (F-155), as
+// GET /pos/products/lookup already filters: checkout and preview took any
+// variant id. Then the shop must hold the items (P2-11): stocked minus
+// reserved at the register's location, for every inventory item of a managed
+// variant. Variants that allow backorder or don't manage inventory always pass.
 export const checkPosShopStockStep = createStep("check-pos-shop-stock", async (input: ShopStockInput, { container }) => {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: variants } = await query.graph({
@@ -204,6 +210,8 @@ export const checkPosShopStockStep = createStep("check-pos-shop-stock", async (i
       "manage_inventory",
       "allow_backorder",
       "product.title",
+      "product.status",
+      "product.sales_channels.id",
       "inventory_items.inventory_item_id",
       "inventory_items.required_quantity",
       "inventory_items.inventory.location_levels.location_id",
@@ -212,6 +220,15 @@ export const checkPosShopStockStep = createStep("check-pos-shop-stock", async (i
     ],
     filters: { id: [...new Set(input.items.map((i) => i.variant_id))] },
   })
+  for (const variantId of new Set(input.items.map((i) => i.variant_id))) {
+    const v = variants.find((x) => x.id === variantId)
+    const sold =
+      v?.product?.status === "published" &&
+      (v.product.sales_channels ?? []).some((sc) => sc?.id === input.sales_channel_id)
+    if (!sold) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Product ${variantId} is not sold at this register.`)
+    }
+  }
   // Total needed per inventory item across the sale's lines.
   const needed = new Map<string, { qty: number; label: string; available: number }>()
   for (const item of input.items) {
@@ -335,6 +352,57 @@ function posDraftOrderInput(input: Omit<PosCheckoutInput, "payment_method">, con
   return data
 }
 
+type PosUsageInput = {
+  customer_id: string | null
+  email: string | null
+  adjustments: { code: string; amount: unknown }[]
+}
+
+type PosUsageUndo = {
+  computedActions: { code: string; amount: number }[]
+  registrationContext: { customer_id: string | null; customer_email: string | null }
+}
+
+// Medusa registers a promotion's usage (campaign budget: uses or spend, and
+// the per-customer limit) only when a cart completes (core-flows
+// complete-cart); convertDraftOrderWorkflow does not, so a till sale never
+// used up a "usage limit 1" code (F-154). Same call and data as complete-cart
+// builds: one entry per line adjustment, the customer's id and email.
+// registerUsageStep is not exported by core-flows, so this is the module
+// service's registerUsage / revertUsage (IPromotionModuleService) in a step.
+const registerPosPromotionUsageStep = createStep(
+  "register-pos-promotion-usage",
+  async (input: PosUsageInput, { container }) => {
+    const computedActions = input.adjustments.map((a) => ({ code: a.code, amount: a.amount as number }))
+    const registrationContext = { customer_id: input.customer_id, customer_email: input.email }
+    if (!computedActions.length) {
+      return new StepResponse(null, { computedActions: [], registrationContext })
+    }
+    await container.resolve(Modules.PROMOTION).registerUsage(computedActions, registrationContext)
+    return new StepResponse(null, { computedActions, registrationContext })
+  },
+  async (undo: PosUsageUndo | undefined, { container }) => {
+    if (!undo?.computedActions.length) {
+      return
+    }
+    await container.resolve(Modules.PROMOTION).revertUsage(undo.computedActions, undo.registrationContext)
+  }
+)
+
+// The till shows the total from the preview; the sale charges the real one.
+// A mismatch (cart edited, price or promotion changed in between) is refused
+// before anything is paid, so card and QR amounts can't differ from the
+// order (F-156). Money has at most two decimals here; half a cent of slack.
+const checkPosExpectedTotalStep = createStep(
+  "check-pos-expected-total",
+  async (input: { total: number; expected_total?: number }) => {
+    if (input.expected_total !== undefined && Math.abs(input.total - input.expected_total) >= 0.005) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `The price changed from ${input.expected_total} to ${input.total}. Go back and press Pay again.`)
+    }
+    return new StepResponse(null)
+  }
+)
+
 export const posCheckoutWorkflow = createWorkflow("pos-checkout", function (input: PosCheckoutInput) {
   // Same key as close-pos-shift: a sale and the shift close never interleave.
   const lockKey = transform({ input }, ({ input }) => `pos-shift:${input.shift_id}`)
@@ -351,6 +419,7 @@ export const posCheckoutWorkflow = createWorkflow("pos-checkout", function (inpu
     items: input.items,
     stock_location_id: context.stock_location_id,
     stock_location_name: context.stock_location_name,
+    sales_channel_id: context.sales_channel_id,
   }))
   checkPosShopStockStep(stockInput)
   const inStore = ensurePosInStoreOptionWorkflow.runAsStep({
@@ -370,10 +439,30 @@ export const posCheckoutWorkflow = createWorkflow("pos-checkout", function (inpu
 
   const { data: orders } = useQueryGraphStep({
     entity: "order",
-    fields: ["id", "total", "currency_code", "items.id", "items.quantity"],
+    fields: [
+      "id",
+      "total",
+      "currency_code",
+      "customer_id",
+      "email",
+      "items.id",
+      "items.quantity",
+      "items.adjustments.code",
+      "items.adjustments.amount",
+    ],
     filters: { id: orderId },
   }).config({ name: "get-pos-order-total" })
   const total = transform({ orders }, ({ orders }) => MathBN.convert(orders[0].total as number).toNumber())
+  checkPosExpectedTotalStep(transform({ total, input }, ({ total, input }) => ({ total, expected_total: input.expected_total })))
+  registerPosPromotionUsageStep(
+    transform({ orders }, ({ orders }) => ({
+      customer_id: (orders[0].customer_id as string | null) ?? null,
+      email: (orders[0].email as string | null) ?? null,
+      adjustments: (orders[0].items ?? []).flatMap((i) =>
+        (i?.adjustments ?? []).filter((a) => !!a?.code).map((a) => ({ code: a!.code as string, amount: a!.amount }))
+      ),
+    }))
+  )
 
   // A sale fully covered by promotions has nothing to pay.
   when("pos-checkout-has-payment", { total }, ({ total }) => total > 0).then(() => {
@@ -422,7 +511,7 @@ export const posCheckoutWorkflow = createWorkflow("pos-checkout", function (inpu
   return new WorkflowResponse(result)
 })
 
-export type PosCheckoutPreviewInput = Omit<PosCheckoutInput, "payment_method" | "client_ref">
+export type PosCheckoutPreviewInput = Omit<PosCheckoutInput, "payment_method" | "client_ref" | "expected_total">
 
 const toNumber = (v: unknown) => MathBN.convert((v ?? 0) as number).toNumber()
 
@@ -451,6 +540,7 @@ export const posCheckoutPreviewWorkflow = createWorkflow(
         items: input.items,
         stock_location_id: context.stock_location_id,
         stock_location_name: context.stock_location_name,
+        sales_channel_id: context.sales_channel_id,
       }))
     )
     // No email: createCartWorkflow would create a guest customer for it.
