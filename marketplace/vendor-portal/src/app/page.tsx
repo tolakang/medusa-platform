@@ -14,18 +14,18 @@ export default async function OverviewPage() {
     // Shell shows the review / paused screen (no data to load).
     return <Shell vendor={vendor} active="/">{null}</Shell>
   }
-  const [{ orders }, payouts] = await Promise.all([
-    vendorGet<{ orders: VendorOrder[] }>(token, "/vendors/me/orders"),
+  const [{ orders, open_count }, payouts] = await Promise.all([
+    // The latest five and the number still to fulfil (F-190: the list is paged).
+    vendorGet<{ orders: VendorOrder[]; open_count: number }>(token, "/vendors/me/orders?limit=5"),
     vendorGet<Payouts>(token, "/vendors/me/payouts"),
   ])
-  const open = orders.filter((o) => o.status !== "canceled" && !o.fully_fulfilled)
 
   return (
     <Shell vendor={vendor} active="/">
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="card p-4">
           <p className="text-sm text-ui-fg-subtle">Orders to fulfil</p>
-          <p className="text-3xl font-semibold">{open.length}</p>
+          <p className="text-3xl font-semibold">{open_count}</p>
           <Link className="text-sm text-ui-fg-interactive" href="/orders">
             Open orders
           </Link>

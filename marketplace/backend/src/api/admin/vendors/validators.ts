@@ -15,7 +15,9 @@ export type GetAdminVendorsType = z.infer<typeof GetAdminVendors>
 // the vendor's commission rate (null = MARKETPLACE_DEFAULT_COMMISSION_RATE).
 export const PostAdminVendor = z
   .object({
-    status: z.enum(["pending", "active", "suspended"]).optional(),
+    // Not "pending" (F-190): a vendor that was approved doesn't go back to
+    // waiting, and that move put a pending vendor's products back on sale.
+    status: z.enum(["active", "suspended"]).optional(),
     commission_rate: z.number().min(0).max(100).nullable().optional(),
   })
   .strict()

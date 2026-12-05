@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell } from "@/components/shell";
+import { Pager, Shell } from "@/components/shell";
 import { day, money, toFulfil } from "@/lib/format";
 import { requireVendor, vendorGet } from "@/lib/server/vendor";
 import { FulfilButton } from "./fulfil-button";
@@ -48,14 +48,18 @@ export type VendorOrder = {
   } | null;
 };
 
+const PAGE = 50;
+
 // TASKS P6-09: the vendor's orders (its child orders of each checkout, P6-05)
 // with the delivery address and "Mark fulfilled" (P6-10).
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ show?: string }>;
+  searchParams: Promise<{ show?: string; page?: string }>;
 }) {
-  const open = (await searchParams).show === "open";
+  const { show, page: pageParam } = await searchParams;
+  const open = show === "open";
+  const page = Math.max(1, Number(pageParam) || 1);
   const { token, vendor } = await requireVendor();
   if (vendor.status !== "active") {
     // Shell shows the review / paused screen (no data to load).
@@ -65,14 +69,16 @@ export default async function OrdersPage({
       </Shell>
     );
   }
-  const { orders: all } = await vendorGet<{ orders: VendorOrder[] }>(
+  // One page at a time (F-190); the backend filters "to fulfil" itself.
+  const { orders, count, total, open_count: openCount } = await vendorGet<{
+    orders: VendorOrder[];
+    count: number;
+    total: number;
+    open_count: number;
+  }>(
     token,
-    "/vendors/me/orders",
+    `/vendors/me/orders?limit=${PAGE}&offset=${(page - 1) * PAGE}${open ? "&open=true" : ""}`,
   );
-  const isOpen = (o: VendorOrder) =>
-    o.status !== "canceled" && toFulfil(o.remaining) > 0;
-  const openCount = all.filter(isOpen).length;
-  const orders = open ? all.filter(isOpen) : all;
   return (
     <Shell vendor={vendor} active="/orders">
       <nav className="flex gap-2" aria-label="Show orders">
@@ -88,7 +94,7 @@ export default async function OrdersPage({
           aria-current={open ? undefined : "page"}
           className={open ? "btn-secondary" : "btn-primary"}
         >
-          All ({all.length})
+          All ({total})
         </Link>
       </nav>
       {orders.length ? (
@@ -171,6 +177,15 @@ export default async function OrdersPage({
             </>
           )}
         </p>
+      )}
+      {count > PAGE && (
+        <Pager
+          path="/orders"
+          page={page}
+          count={count}
+          limit={PAGE}
+          extra={open ? "&show=open" : ""}
+        />
       )}
     </Shell>
   );
