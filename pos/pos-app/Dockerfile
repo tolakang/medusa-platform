@@ -31,9 +31,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Public backend URL the browser calls, e.g. https://api.example.com
 ARG NEXT_PUBLIC_MEDUSA_BACKEND_URL=""
 ENV NEXT_PUBLIC_MEDUSA_BACKEND_URL=${NEXT_PUBLIC_MEDUSA_BACKEND_URL}
-# This app's public URL
-ARG NEXT_PUBLIC_BASE_URL=""
-ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
+# (NEXT_PUBLIC_BASE_URL is a RUNTIME variable, not a build argument; the till does not read it
+# today, F-182.)
 
 # Workspace manifests first (root pnpm workspace, Medusa catalog; BUILD_PLAN.md
 # §4.3). Exact pnpm version from the root package.json "packageManager".

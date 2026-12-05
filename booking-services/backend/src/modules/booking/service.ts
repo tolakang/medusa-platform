@@ -35,6 +35,13 @@ export type BookingModuleOptions = {
 export const DEFAULT_HOLD_MINUTES = 15
 export const DEFAULT_CANCEL_HOURS = 24
 
+// A hold can be renewed (when a payment starts) only for so long after it was
+// made (F-169). Without it, creating payment sessions again and again kept a
+// slot for ever. A cart with a payment session open (a customer who is paying
+// now) gets the longer limit. Code constants, not settings.
+export const HOLD_MAX_MINUTES = 60
+export const HOLD_MAX_MINUTES_PAYING = 240
+
 // Statuses that always take a place. `pending` takes one only while its hold
 // hasn't expired; `cancelled` and `expired` never do.
 const BLOCKING_STATUSES = ["pending", "confirmed", "completed", "no_show"]
@@ -425,7 +432,7 @@ class BookingModuleService extends MedusaService({
   // P3-05). Resource rows are locked in id order, as in createHold.
   @InjectManager()
   async extendCartHolds(
-    input: { cart_id: string; now?: Date },
+    input: { cart_id: string; now?: Date; payment_open?: boolean },
     @MedusaContext() sharedContext: Context<EntityManager> = {}
   ): Promise<ExtendedHold[]> {
     return await this.extendCartHolds_(input, sharedContext)
@@ -433,11 +440,12 @@ class BookingModuleService extends MedusaService({
 
   @InjectTransactionManager()
   protected async extendCartHolds_(
-    input: { cart_id: string; now?: Date },
+    input: { cart_id: string; now?: Date; payment_open?: boolean },
     @MedusaContext() sharedContext: Context<EntityManager> = {}
   ): Promise<ExtendedHold[]> {
     const now = input.now ?? new Date()
-    const until = new Date(now.getTime() + this.options_.holdMinutes * 60_000)
+    const wanted = new Date(now.getTime() + this.options_.holdMinutes * 60_000)
+    const capMinutes = input.payment_open ? HOLD_MAX_MINUTES_PAYING : HOLD_MAX_MINUTES
     const holds = await this.listBookings(
       { cart_id: input.cart_id, status: "pending" },
       { order: { resource_id: "ASC", starts_at: "ASC" } },
@@ -450,6 +458,10 @@ class BookingModuleService extends MedusaService({
         [hold.resource_id]
       )
       const previous = hold.hold_expires_at ? new Date(hold.hold_expires_at) : null
+      // Never past the cap counted from when the hold was made (F-169).
+      const until = new Date(
+        Math.min(wanted.getTime(), new Date(hold.created_at).getTime() + capMinutes * 60_000)
+      )
       if (previous && previous.getTime() >= until.getTime()) {
         continue
       }

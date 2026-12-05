@@ -94,6 +94,13 @@ export default function PaywayReturn() {
               ABA PayWay confirms the payment, and we will send the
               confirmation by email or Telegram, or contact you. If you did not
               finish paying, go back to checkout and try again.
+              <br />
+              <span data-testid="payway-return-hold-lost">
+                If you took longer than the time we held for you, that time may
+                have been given to someone else. Then no booking is made and
+                your payment is returned to you automatically. Check your cart:
+                if the time is gone, choose another one.
+              </span>
             </Text>
           )}
           <div className="flex gap-x-3">

@@ -11,6 +11,7 @@ import {
   bookingSeatsOf,
   bookingItemMismatch,
   bookingItemUpdateProblem,
+  bookingVariantMismatch,
   holdState,
   type BookingItemMetadata,
   type BookingRow,
@@ -25,6 +26,9 @@ import { paidOrderIds } from "../../lib/order-paid"
 import { PASS_EMPTY_MESSAGE, PASS_EXPIRED_MESSAGE, PASS_UNPAID_MESSAGE, PASS_ITEM_KEY, passCreditsOf } from "../../lib/passes"
 import { TICKET_GROUP_KEY } from "../../lib/booking-extras"
 import { PACKAGE_ALONE_MESSAGE, PACKAGE_INCOMPLETE_MESSAGE, PACKAGE_ITEM_KEY, PACKAGE_PIECES_KEY, packageComplete, packagePieces } from "../../lib/packages"
+import { tripPricing } from "../../lib/trip-pricing"
+import { rentalUnit } from "../../lib/rental-pricing"
+import { isQuoteOnly } from "../../lib/quotes"
 import { BOOKING_MODULE } from "../../modules/booking"
 import type BookingModuleService from "../../modules/booking/service"
 
@@ -56,22 +60,39 @@ async function cartItems(container: MedusaContainer, cartId: string): Promise<Ca
   return (cart?.items ?? []).filter(Boolean) as CartItemInput[]
 }
 
+type ServiceVariant = { metadata: Record<string, unknown> | null; resource_ids: string[]; owns_length: boolean }
+
 // Variants that a booking resource offers (link P3-02) are services: they
-// can only be in a cart with a booked time.
-async function serviceVariantIds(
+// can only be in a cart with a booked time. Also what each offers: the
+// calendars and the service's own length (F-167).
+async function serviceVariants(
   container: MedusaContainer,
   variantIds: string[]
-): Promise<Set<string>> {
+): Promise<Map<string, ServiceVariant>> {
+  const services = new Map<string, ServiceVariant>()
   if (!variantIds.length) {
-    return new Set()
+    return services
   }
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "product_variant",
-    fields: ["id", "booking_resources.id"],
+    fields: ["id", "metadata", "product.metadata", "booking_resources.id"],
     filters: { id: variantIds },
   })
-  return new Set(data.filter((v) => (v.booking_resources ?? []).length > 0).map((v) => v.id))
+  for (const v of data) {
+    const resource_ids = (v.booking_resources ?? []).filter(Boolean).map((r) => r!.id)
+    if (resource_ids.length > 0) {
+      const product = v.product as { metadata?: Record<string, unknown> | null } | null
+      services.set(v.id, {
+        metadata: (v.metadata as Record<string, unknown> | null) ?? null,
+        resource_ids,
+        // Trips, rentals and quotes set their own length (from the product,
+        // not from the line's metadata, which a request could forge).
+        owns_length: !!(tripPricing(product) || rentalUnit(product) || isQuoteOnly(product)),
+      })
+    }
+  }
+  return services
 }
 
 // Extras (P3-25): every line of an extra product must belong to a booking
@@ -115,7 +136,7 @@ async function assertBookingItems(
   items: CartItemInput[],
   { checkout }: { checkout: boolean }
 ) {
-  const services = await serviceVariantIds(
+  const services = await serviceVariants(
     container,
     [...new Set(items.map((i) => i.variant_id).filter((v): v is string => !!v))]
   )
@@ -147,9 +168,15 @@ async function assertBookingItems(
       continue
     }
     const row = byId.get(id)
-    const mismatch = bookingItemMismatch(item.metadata, row, cartId)
+    const mismatch = bookingItemMismatch(item.metadata, row, cartId, item.id)
     if (mismatch) {
       refuse(mismatch)
+    }
+    // The line must be the service the hold was made for (F-167): a line of
+    // another variant, or of a shorter length, may not carry a longer hold.
+    const variantProblem = bookingVariantMismatch(item.metadata, item.variant_id ? services.get(item.variant_id) : undefined, row!)
+    if (variantProblem) {
+      refuse(variantProblem)
     }
     const state = holdState(row!, now)
     if (state === "released") {
