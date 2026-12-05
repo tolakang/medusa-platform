@@ -12,12 +12,12 @@ import { expectNoHorizontalScroll } from "./layout"
 export async function chooseFreeTime(picker: Locator) {
   const slots = picker.getByTestId("booking-slot")
   const next = picker.getByTestId("booking-next-day")
-  for (let day = 0; day < 7; day++) {
-    // Not while the times are loading.
-    await expect(picker.locator('[aria-busy="true"]')).toHaveCount(0)
+  for (let day = 0; day < 10; day++) {
     await expect(slots.first().or(next)).toBeVisible()
-    if (!(await next.isVisible())) break
-    await next.click()
+    if (await slots.first().isVisible()) break
+    // The list re-renders as the day changes: a missed click is tried again.
+    await next.click({ timeout: 5000 }).catch(() => undefined)
+    await picker.page().waitForTimeout(300)
   }
   await expect(slots.first()).toBeVisible()
   const count = await slots.count()
@@ -50,13 +50,18 @@ export async function bookHaircut(page: Page, email: string) {
   await expectNoHorizontalScroll(page, "cart with a booking")
   await page.getByTestId("checkout-button").click()
 
+  // A signed-in customer already has an email: checkout opens at payment.
   const contact = page.getByTestId("service-contact-form")
-  await contact.locator('input[name="first_name"]').fill("E2E")
-  await contact.locator('input[name="last_name"]').fill("Customer")
-  await contact.locator('input[name="email"]').fill(email)
-  await contact.locator('input[name="phone"]').fill("012 345 678")
-  await expectNoHorizontalScroll(page, "checkout contact")
-  await page.getByTestId("submit-contact-button").click()
+  const payLater = page.getByText("Pay later (cash or bank transfer)")
+  await expect(contact.or(payLater)).toBeVisible()
+  if (await contact.isVisible()) {
+    await contact.locator('input[name="first_name"]').fill("E2E")
+    await contact.locator('input[name="last_name"]').fill("Customer")
+    await contact.locator('input[name="email"]').fill(email)
+    await contact.locator('input[name="phone"]').fill("012 345 678")
+    await expectNoHorizontalScroll(page, "checkout contact")
+    await page.getByTestId("submit-contact-button").click()
+  }
   await page.getByText("Pay later (cash or bank transfer)").click()
   await page.getByTestId("submit-payment-button").click()
   await page.getByTestId("submit-order-button").click()
