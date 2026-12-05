@@ -93,6 +93,13 @@ export default defineMiddlewares({
       middlewares: [validatePhoneFields],
     },
     {
+      // The same rules when the cart is created: POST /store/carts takes the
+      // addresses, phone and metadata too (F-136).
+      method: ['POST'],
+      matcher: '/store/carts',
+      middlewares: [validatePhoneFields],
+    },
+    {
       // Required contact before the order is placed: the delivery phone in
       // Cambodia, the email elsewhere.
       method: ['POST'],
