@@ -13,6 +13,7 @@ import {
   requireContactBeforePayment,
   validatePhoneFields,
 } from './contact-validation'
+import { HOLD_LIMIT_PER_MINUTE } from './booking-payment'
 import { extendBookingHoldsBeforePayment, setDepositBeforePayment } from './booking-payment'
 import { GetBookingCancelPreview, PostBookingCancel, PostBookingCart, PostBookingMove, PostQuoteAccept, PostPackage, PostQuoteRequest, PostRecurring, PostReview, PostWaitlist } from './store/booking/validators'
 import {
@@ -358,7 +359,7 @@ export default defineMiddlewares({
       // Move a booking (TASKS P3-28): the customer reschedules, staff assign.
       method: ['POST'],
       matcher: '/store/booking/move',
-      middlewares: [authenticate('customer', ['session', 'bearer']), validateAndTransformBody(PostBookingMove)],
+      middlewares: [limitPerIp('booking_hold', HOLD_LIMIT_PER_MINUTE, 60), authenticate('customer', ['session', 'bearer']), validateAndTransformBody(PostBookingMove)],
     },
     {
       // Move a whole event package (TASKS P3-30 follow-up).
@@ -414,19 +415,19 @@ export default defineMiddlewares({
       // An event package on its date into the cart (TASKS P3-30).
       method: ['POST'],
       matcher: '/store/booking/package',
-      middlewares: [validateAndTransformBody(PostPackage)],
+      middlewares: [limitPerIp('booking_hold', HOLD_LIMIT_PER_MINUTE, 60), validateAndTransformBody(PostPackage)],
     },
     {
       // The same time every week into the cart (TASKS P3-29).
       method: ['POST'],
       matcher: '/store/booking/recurring',
-      middlewares: [validateAndTransformBody(PostRecurring)],
+      middlewares: [limitPerIp('booking_hold', HOLD_LIMIT_PER_MINUTE, 60), validateAndTransformBody(PostRecurring)],
     },
     {
       // Hold a time and add it to the cart (TASKS P3-10, F-047).
       method: ['POST'],
       matcher: '/store/booking/cart',
-      middlewares: [validateAndTransformBody(PostBookingCart)],
+      middlewares: [limitPerIp('booking_hold', HOLD_LIMIT_PER_MINUTE, 60), validateAndTransformBody(PostBookingCart)],
     },
     {
       // "Email me a reset link" while signed in: without a limit one session

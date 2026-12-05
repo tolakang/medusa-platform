@@ -10,9 +10,9 @@ import type BookingModuleService from "../modules/booking/service"
 
 const extendCartHoldsStep = createStep(
   "extend-cart-holds",
-  async (input: { cart_id: string }, { container }) => {
+  async (input: { cart_id: string; payment_open?: boolean }, { container }) => {
     const booking = container.resolve<BookingModuleService>(BOOKING_MODULE)
-    const extended = await booking.extendCartHolds({ cart_id: input.cart_id })
+    const extended = await booking.extendCartHolds({ cart_id: input.cart_id, payment_open: input.payment_open })
     return new StepResponse(
       extended,
       extended.map((h) => ({
@@ -38,7 +38,7 @@ const extendCartHoldsStep = createStep(
 
 export const extendBookingHoldsWorkflow = createWorkflow(
   "extend-booking-holds",
-  function (input: { cart_id: string }) {
+  function (input: { cart_id: string; payment_open?: boolean }) {
     const extended = extendCartHoldsStep(input)
     return new WorkflowResponse(extended)
   }
