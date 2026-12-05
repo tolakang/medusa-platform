@@ -4,6 +4,7 @@ import type {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
+import { isWebUrl, WEB_URL_MESSAGE } from "@medusa-platform/medusa-core/lib/web-url"
 import { MARKETPLACE_MODULE } from "../../../modules/marketplace"
 import type MarketplaceModuleService from "../../../modules/marketplace/service"
 import { vendorResponse } from "../../vendor-auth"
@@ -20,7 +21,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 export const PostVendorMe = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
-    logo: z.string().trim().url().max(500).nullable().optional(),
+    logo: z.string().trim().url().max(500).refine(isWebUrl, WEB_URL_MESSAGE).nullable().optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     phone: z.string().trim().regex(/^[0-9+\-() ]{6,30}$/, "Enter a phone number.").nullable().optional(),
     telegram: z.string().trim().max(64).nullable().optional(),

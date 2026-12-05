@@ -325,6 +325,10 @@ medusaIntegrationTestRunner({
       it("the shop shows an approved partner's public page with their published services only", async () => {
         const dara = await partner("dara@clinic.test", "Dr. Dara")
         await api.post("/providers/me", { bio: "General practice.", area: "Siem Reap", phone: "+855 12 345 678" }, dara.auth)
+        // A photo must be a web link (F-124): javascript: and data: URLs parse as URLs too.
+        expect((await call(api.post("/providers/me", { photo: "javascript:alert(1)" }, dara.auth))).status).toBe(400)
+        expect((await call(api.post("/providers/me", { photo: "https://cdn.example/dara.jpg" }, dara.auth))).status).toBe(200)
+        await api.post("/providers/me", { photo: null }, dara.auth)
         const shown = (await api.post("/providers/me/services", { title: "Consultation", lengths: [{ minutes: 30, price: 10 }] }, dara.auth)).data.service
         const hidden = (await api.post("/providers/me/services", { title: "Home visit", lengths: [{ minutes: 60, price: 30 }] }, dara.auth)).data.service
         await api.post(`/providers/me/services/${hidden.id}`, { status: "draft" }, dara.auth)

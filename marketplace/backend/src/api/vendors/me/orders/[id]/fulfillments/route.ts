@@ -5,6 +5,7 @@ import type {
 import { MedusaError } from "@medusajs/framework/utils"
 import { createOrderFulfillmentWorkflow } from "@medusajs/medusa/core-flows"
 import { z } from "@medusajs/framework/zod"
+import { isWebUrl, WEB_URL_MESSAGE } from "@medusa-platform/medusa-core/lib/web-url"
 import { ownVendorOrder } from "../../../vendor-orders"
 
 export const NOTHING_TO_FULFIL_MESSAGE = "Everything in this order is already fulfilled."
@@ -19,7 +20,7 @@ export const NOTHING_TO_FULFIL_MESSAGE = "Everything in this order is already fu
 export const PostVendorFulfillment = z
   .object({
     tracking_number: z.string().trim().min(1).max(100).optional(),
-    tracking_url: z.string().trim().url().max(500).optional(),
+    tracking_url: z.string().trim().url().max(500).refine(isWebUrl, WEB_URL_MESSAGE).optional(),
     items: z
       .array(z.object({ id: z.string().min(1), quantity: z.number().int().min(1) }))
       .min(1)

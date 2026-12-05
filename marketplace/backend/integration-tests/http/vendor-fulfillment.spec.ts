@@ -100,6 +100,15 @@ medusaIntegrationTestRunner({
           )
         )
         expect(part.status).toBe(200)
+        // A tracking link must be a web link (F-124).
+        const bad = await call(
+          api.post(
+            `/vendors/me/orders/${childOf(dara.id)}/fulfillments`,
+            { items: [{ id: lineId, quantity: 1 }], tracking_url: "javascript:alert(1)" },
+            dara.auth
+          )
+        )
+        expect(bad.status).toBe(400)
         expect(part.data.order.fully_fulfilled).toBe(false)
         const fulfilled = await call(
           api.post(`/vendors/me/orders/${childOf(dara.id)}/fulfillments`, {}, dara.auth)
@@ -134,6 +143,9 @@ medusaIntegrationTestRunner({
         expect(res.data.vendor).toEqual(expect.objectContaining({ name: "Dara Silk", logo: "https://cdn.example/l.png" }))
         expect((await call(api.post("/vendors/me", { handle: "x" }, dara.auth))).status).toBe(400)
         expect((await call(api.post("/vendors/me", { logo: "not a url" }, dara.auth))).status).toBe(400)
+        // Only web links (F-124): javascript: and data: URLs parse as URLs too.
+        expect((await call(api.post("/vendors/me", { logo: "javascript:alert(1)" }, dara.auth))).status).toBe(400)
+        expect((await call(api.post("/vendors/me", { logo: "data:text/html,x" }, dara.auth))).status).toBe(400)
         // Contact and payout details (vendor settings, 2026-11-25).
         const details = await call(
           api.post(
