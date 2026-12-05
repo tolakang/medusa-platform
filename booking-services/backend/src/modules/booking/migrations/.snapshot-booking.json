@@ -1431,6 +1431,15 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_commission_order_id\" ON \"booking_commission\" (\"order_id\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_booking_commission_pending_created_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_commission_pending_created_at\" ON \"booking_commission\" (\"created_at\") WHERE status = 'pending' AND deleted_at IS NULL"
+        },
+        {
           "keyName": "booking_commission_pkey",
           "columnNames": [
             "id"
@@ -2712,6 +2721,33 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_package_id\" ON \"booking\" (\"package_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_booking_pending_hold_expires_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_pending_hold_expires_at\" ON \"booking\" (\"hold_expires_at\") WHERE status = 'pending' AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_booking_reminder_due",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_reminder_due\" ON \"booking\" (\"starts_at\") WHERE status = 'confirmed' AND reminder_sent_at IS NULL AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_booking_ends_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_booking_ends_at\" ON \"booking\" (\"ends_at\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "booking_pkey",
