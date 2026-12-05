@@ -1,12 +1,22 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createDefaultsWorkflow, createShippingProfilesWorkflow } from "@medusajs/medusa/core-flows"
+import { ORDER_ACCESS_HEADER, signOrderAccess } from "@medusa-platform/medusa-core/api/order-access"
 import { EVENT_TICKETS_TEMPLATE } from "../../src/lib/event-tickets"
 import seed from "../../src/scripts/seed"
 import seedBookingDemo from "../../src/scripts/seed-booking-demo"
 import { TICKET_USED_MESSAGE } from "../../src/workflows/use-event-ticket"
 
 jest.setTimeout(240 * 1000)
+
+// The ticket list follows the order's own rule: only the browser that placed
+// the order (signed proof) or its signed-in owner reads the codes.
+const ORDER_SECRET = "test_order_access_secret"
+process.env.ORDER_ACCESS_SECRET = ORDER_SECRET
+const proofHeaders = (orderId: string, secret = ORDER_SECRET) => {
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  return { [ORDER_ACCESS_HEADER]: `${exp}.${signOrderAccess(secret, orderId, exp)}` }
+}
 
 // TASKS P3-24 (plan §9.3 kind F, by section, owner 2026-11-17): event
 // tickets are variants per date and section whose inventory is the seats; a
@@ -46,7 +56,11 @@ medusaIntegrationTestRunner({
       const ticketsOf = async (orderId: string, count: number) => {
         let tickets: any[] = []
         for (let i = 0; i < 40 && tickets.length < count; i++) {
-          tickets = (await api.get(`/store/booking/tickets?order_id=${orderId}`, store)).data.tickets
+          tickets = (
+            await api.get(`/store/booking/tickets?order_id=${orderId}`, {
+              headers: { ...store.headers, ...proofHeaders(orderId) },
+            })
+          ).data.tickets
           if (tickets.length < count) await new Promise((r) => setTimeout(r, 250))
         }
         return tickets
@@ -153,6 +167,13 @@ medusaIntegrationTestRunner({
         expect((await call(api.get("/admin/booking/tickets/AAAA-AAAA-AA", admin))).status).toBe(404)
         // The store route needs an order id and isn't an admin lookup.
         expect((await call(api.get("/store/booking/tickets", store))).status).toBe(400)
+        // Not a bearer secret: the order id alone, or a wrong or other order's proof, gets 404.
+        const orderId = done!.data.order.id
+        const url = `/store/booking/tickets?order_id=${orderId}`
+        expect((await call(api.get(url, store))).status).toBe(404)
+        expect((await call(api.get(url, { headers: { ...store.headers, ...proofHeaders(orderId, "wrong") } }))).status).toBe(404)
+        expect((await call(api.get(url, { headers: { ...store.headers, ...proofHeaders("order_other") } }))).status).toBe(404)
+        expect((await call(api.get(url, { headers: { ...store.headers, ...proofHeaders(orderId) } }))).status).toBe(200)
       })
 
       it("never sells more tickets than the section has seats", async () => {

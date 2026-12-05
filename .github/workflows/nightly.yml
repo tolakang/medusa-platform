@@ -133,7 +133,7 @@ jobs:
   # One open issue labeled `nightly`: created on the first failure, commented
   # on by later ones, closed by the next green night.
   report:
-    needs: [e2e, stack, audit]
+    needs: [matrix, e2e, stack, audit]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
@@ -142,17 +142,19 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RESULTS: ${{ needs.e2e.result }} ${{ needs.stack.result }} ${{ needs.audit.result }}
+          # `skipped` counts as a failure: when `matrix` fails, the three jobs
+          # below it are skipped and would otherwise look green.
+          RESULTS: ${{ needs.matrix.result }} ${{ needs.e2e.result }} ${{ needs.stack.result }} ${{ needs.audit.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           OPEN=$(gh issue list --label nightly --state open --json number --jq '.[0].number // empty')
-          if echo "$RESULTS" | grep -qE 'failure|cancelled'; then
+          if echo "$RESULTS" | grep -qE 'failure|cancelled|skipped'; then
             if [ -n "$OPEN" ]; then
               gh issue comment "$OPEN" --body "Failed again: $RUN"
             else
               gh label create nightly --color B60205 --description "Nightly test failure" --force
               gh issue create --label nightly --title "Nightly tests failing" \
-                --body "The nightly run failed: $RUN (e2e/scan, stack tests, audit: $RESULTS). Triage it, fix or log it in docs/TASKS.md; the next green night closes this issue."
+                --body "The nightly run failed: $RUN (matrix, e2e/scan, stack tests, audit: $RESULTS). Triage it, fix or log it in docs/TASKS.md; the next green night closes this issue."
             fi
           elif [ -n "$OPEN" ]; then
             gh issue close "$OPEN" --comment "Green again: $RUN"
