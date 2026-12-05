@@ -16,6 +16,7 @@ export const POST = async (
   const portal = sellerPortalLink("forgot-password", {})
   await changePasswordWorkflow(req.scope).run({
     input: {
+      actor: "seller",
       auth_identity_id: req.auth_context.auth_identity_id,
       current_password: req.validatedBody.current_password,
       new_password: req.validatedBody.new_password,
