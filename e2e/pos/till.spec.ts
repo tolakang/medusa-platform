@@ -70,7 +70,7 @@ test("while paying, the sale is locked and Enter on Back goes back instead of se
   await openShift(page, register)
   await scan(page)
   await page.getByRole("button", { name: /^Pay/ }).click()
-  await page.getByRole("button", { name: /^Card/ }).click()
+  await page.getByRole("radio", { name: /^Card/ }).click()
 
   // The scan field and the cart are locked while payment is open.
   await expect(page.getByRole("textbox", { name: "Barcode or SKU" })).toBeDisabled()
