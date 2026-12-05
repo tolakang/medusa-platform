@@ -11,12 +11,17 @@ export const PASSWORD = "e2e-password-1"
 export const uniqueEmail = (who: string) =>
   `e2e-${who}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`
 
+// One sign-in per worker: the backend limits admin sign-ins per IP, and a
+// test makes several admin calls.
+let cachedToken: string | undefined
 async function adminToken(request: APIRequestContext): Promise<string> {
+  if (cachedToken) return cachedToken
   const login = await request.post(`${API}/auth/user/emailpass`, {
     data: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },
   })
   expect(login.ok(), `admin sign-in: ${login.status()}`).toBeTruthy()
-  return (await login.json()).token
+  cachedToken = (await login.json()).token
+  return cachedToken as string
 }
 
 // GET from the backend as the admin; returns the JSON body.
