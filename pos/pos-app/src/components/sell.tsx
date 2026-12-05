@@ -124,6 +124,8 @@ export function Sell({
   }
 
   const lookup = async (code: string) => {
+    // No scan lands while payment is open: the total shown is the total charged.
+    if (paying) return
     if (uncertain) {
       setMessage({ tone: "error", text: "Finish this sale first: retry it, or check it and start a new one." })
       return
@@ -157,6 +159,9 @@ export function Sell({
     }
     if (customer) body.customer_id = customer.id
     if (promo.trim()) body.promo_codes = [promo.trim()]
+    // The total the cashier and the customer were shown; the backend refuses
+    // the sale when it prices differently (F-160).
+    if (preview) body.expected_total = preview.total
     try {
       const { order } = await api<{ order: ReceiptOrder }>("checkout", { method: "POST", body })
       setDone({ order, method, tendered, customer })
@@ -227,6 +232,18 @@ export function Sell({
     setUncertain(null)
   }
 
+  // An unsure sale may be recorded: ringing the goods again would sell them
+  // twice, so ask first and point at the check (F-160, audit B PB4).
+  const abandonSale = () => {
+    if (
+      window.confirm(
+        "This sale may already be recorded, and the customer may have paid. Press Cancel and use “Check and start new” first. Abandon it anyway?"
+      )
+    ) {
+      clearSale()
+    }
+  }
+
   const undoClear = () => {
     if (!cleared) return
     setCart(cleared.cart)
@@ -277,7 +294,7 @@ export function Sell({
   return (
     <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[1fr_380px]">
       <section className="flex flex-col gap-3">
-        <Scanner onCode={lookup} busy={looking} />
+        <Scanner onCode={lookup} busy={looking} paused={paying} />
         {message && (
           <p
             role={message.tone === "error" ? "alert" : "status"}
@@ -302,7 +319,7 @@ export function Sell({
           </div>
         )}
 
-        <fieldset disabled={!!uncertain} className="card divide-y divide-ui-border-base">
+        <fieldset disabled={!!uncertain || paying} className="card divide-y divide-ui-border-base">
           {!cart.length && !cleared && <p className="p-6 text-center text-ui-fg-subtle">Scan an item to start the sale.</p>}
           {!cart.length && cleared && (
             <div role="status" className="flex items-center justify-between gap-3 p-4">
@@ -368,7 +385,7 @@ export function Sell({
       </section>
 
       <aside className="flex flex-col gap-3">
-        <fieldset disabled={!!uncertain} className="flex flex-col gap-3">
+        <fieldset disabled={!!uncertain || paying} className="flex flex-col gap-3">
         <CustomerPicker customer={customer} onChange={setCustomer} />
         <div className="card p-4">
           <label className="flex flex-col gap-1">
@@ -418,7 +435,7 @@ export function Sell({
               <button className="btn-secondary w-full" onClick={checkSale} disabled={checking}>
                 {checking ? "Checking…" : "Check and start new"}
               </button>
-              <button className="self-start py-2 text-sm text-ui-fg-error" onClick={clearSale} disabled={checking}>
+              <button className="self-start py-2 text-sm text-ui-fg-error" onClick={abandonSale} disabled={checking}>
                 Abandon sale
               </button>
             </div>
