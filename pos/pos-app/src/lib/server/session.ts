@@ -9,7 +9,8 @@ import { seal, unseal } from "../session-seal"
 export const SESSION_COOKIE = "pos_session"
 const MAX_AGE_SECONDS = 12 * 60 * 60
 
-function secret(): string {
+// The sealing secret, or an error naming what is wrong (never its value).
+export function secret(): string {
   const value = process.env.COOKIE_SECRET
   if (!value || value === "CHANGE_ME" || value.length < 16) {
     throw new Error("COOKIE_SECRET is not set (16+ characters). See .env.example.")

@@ -415,9 +415,9 @@ STOREFRONT_LOCALES=
 1. **Domains** → **Add Domain**: `<till host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
 2. **Swarm Settings** → **Health Check**, two boxes:
    - box 1: `CMD-SHELL`
-   - box 2: `node -e "fetch('http://localhost:3000/manifest.webmanifest').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
+   - box 2: `node -e "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
-   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. The manifest needs no sign-in and no backend, so it's a safe health check.
+   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. `/api/health` needs no sign-in and doesn't call the backend, but answers 503 when `COOKIE_SECRET` or `MEDUSA_BACKEND_URL` is missing or invalid, so a bad deploy rolls back instead of staying "healthy" (F-163).
 3. **Update Config:** same as the backend (Start First, Rollback).
 
 ### D. Deploy and check
@@ -519,6 +519,7 @@ With your three hosts, the `pk_…` key and the order number, I check:
 | Shop checkout delivery options | "Phnom Penh Delivery" shown, "In store (POS)" **not** shown |
 | `https://<till host>/login` | 200 |
 | `https://<till host>/` with no session | redirects to `/login` |
+| `https://<till host>/api/health` | 200 `{"status":"ok"}` (503 names the missing setting) |
 | `https://<till host>/manifest.webmanifest` | 200 |
 | CORS | API accepts the shop and till origins, refuses a foreign one |
 
@@ -663,7 +664,7 @@ Production is a **separate Dokploy project `pos`**, built with the steps of this
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host. Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/pos` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117; the sale and shift locks are in Redis only when `REDIS_URL` is set, in the process otherwise, F-159), Branch `release/pos` on every app.
 2. Set up the backup (Backups A–B, Prefix `pos`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.

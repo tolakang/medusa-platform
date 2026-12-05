@@ -6,6 +6,7 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { ACCOUNT_LOCKED_MESSAGE, startPasswordAttempt } from "../api/auth-guards"
 import { authEmailKey, PASSWORD_CHANGED_TEMPLATE, storefrontLink } from "../lib/auth-email"
 import { sendAuthEmailWorkflow } from "./send-auth-email"
 
@@ -24,7 +25,10 @@ import { sendAuthEmailWorkflow } from "./send-auth-email"
 // out, it is the storefront's /forgot-password page (customers); an app whose
 // other actors sign in elsewhere passes its own (reseller: sellers -> the
 // seller portal).
+// actor: the sign-in lockout the guess counts in (`customer`, or `seller` for
+// Reseller): the same count as that actor's sign-in route (F-137).
 type Input = {
+  actor?: string
   auth_identity_id: string
   current_password: string
   new_password: string
@@ -49,12 +53,25 @@ const changePasswordStep = createStep(
     }
     const email = login.entity_id
 
-    const check = await auth.authenticate("emailpass", {
-      body: { email, password: input.current_password },
-    })
+    // Wrong guesses count towards the account lockout, as at sign-in (F-137).
+    const attempt = startPasswordAttempt(input.actor ?? "customer", email)
+    if (attempt.lockedSeconds) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, ACCOUNT_LOCKED_MESSAGE(attempt.lockedSeconds))
+    }
+    let check: Awaited<ReturnType<typeof auth.authenticate>>
+    try {
+      check = await auth.authenticate("emailpass", {
+        body: { email, password: input.current_password },
+      })
+    } catch (e) {
+      attempt.settle("error")
+      throw e
+    }
     if (!check.success || check.authIdentity?.id !== identity.id) {
+      attempt.settle("wrong", { scope: container, path: "change-password" })
       throw new MedusaError(MedusaError.Types.INVALID_DATA, WRONG_CURRENT_PASSWORD)
     }
+    attempt.settle("success")
 
     const updated = await auth.updateProvider("emailpass", {
       entity_id: email,

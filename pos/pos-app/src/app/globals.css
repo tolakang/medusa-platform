@@ -14,6 +14,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Controls: no double-tap zoom delay or accidental zoom on a quick second tap;
+   pinch zoom still works (F-164). */
+button,
+input,
+select,
+textarea,
+a {
+  touch-action: manipulation;
+}
+
 /* Big, tablet-friendly controls. */
 .btn {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;

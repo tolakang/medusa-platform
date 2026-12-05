@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { clearSale } from "@/lib/sale-store"
 import { api, type Shift } from "@/lib/api"
 import { formatMoney } from "@/lib/cart"
 import { loadSale } from "@/lib/sale-store"
@@ -31,6 +32,8 @@ export function CloseShift({ shift, onCancel, onDone }: { shift: Shift; onCancel
       const body: Record<string, unknown> = { shift_id: shift.id, counted_cash: Number(counted) }
       if (notes.trim()) body.notes = notes.trim()
       setResult(await api<Closed>("shifts/close", { method: "POST", body }))
+      // The shift is over: its saved sale (cart, customer) goes with it.
+      clearSale(shift.id)
     } catch (e) {
       setError((e as Error).message)
       setConfirming(false)

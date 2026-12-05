@@ -11,7 +11,9 @@ export const POST = async (req: AuthenticatedMedusaRequest<PostAdminPosShiftClos
     input: {
       shift_id: req.params.id,
       counted_cash,
-      notes: notes ?? "Closed by an admin.",
+      // Always names the admin: closed_by holds a user id the shift report
+      // can't resolve to a name, and a note of their own must not hide it (F-157).
+      notes: `Closed by admin ${req.auth_context.actor_id}.${notes ? ` ${notes}` : ""}`,
       cashier_id: req.auth_context.actor_id,
     },
   })

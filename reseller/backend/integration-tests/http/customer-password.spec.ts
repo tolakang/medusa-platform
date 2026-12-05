@@ -84,6 +84,30 @@ medusaIntegrationTestRunner({
         }
         expect(sent?.data?.url).toEqual("https://shop.example.com/forgot-password")
       })
+
+      it("counts wrong current passwords in the account lockout, from any IP (F-137)", async () => {
+        process.env.SHOPPER_IP_SECRET = "test-shopper-secret"
+        const { member } = await setup()
+        // A stolen session guessing from ten addresses: the per-IP limit never trips.
+        const from = (n: number) => ({
+          headers: {
+            ...member.headers,
+            "x-shopper-ip-secret": "test-shopper-secret",
+            "x-shopper-ip": `203.0.113.${n}`,
+          },
+        })
+        for (let i = 1; i <= 10; i++) {
+          const wrong = await change({ current_password: `not-my-password-${i}`, new_password: NEW }, from(i))
+          expect(wrong.data.message).toEqual(WRONG_CURRENT_PASSWORD)
+        }
+        // Locked now: refused before the password is looked at, even the right one.
+        const locked = await change({ current_password: OLD, new_password: NEW }, from(11))
+        expect(locked.status).toEqual(400)
+        expect(locked.data.message).toMatch(/^Too many wrong passwords/)
+        expect(await works(OLD)).toBe(true)
+        expect(await works(NEW)).toBe(false)
+        delete process.env.SHOPPER_IP_SECRET
+      })
     })
   },
 })
