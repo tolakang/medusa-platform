@@ -13,7 +13,8 @@ import { hoursPrice, tripPricing, validHours, zonePriceBetween } from "../lib/tr
 import { rentalLabel, rentalPrice, rentalSpan, rentalUnit, rentalUnits } from "../lib/rental-pricing"
 import { isDepartureService, validSeats } from "../lib/departure"
 import { isQuoteOnly, QUOTE_NOT_YOURS_MESSAGE, QUOTE_ONLY_MESSAGE, quoteBookable } from "../lib/quotes"
-import { PASS_CREDITS_KEY, passCreditsOf, PASS_ITEM_KEY, PASS_NOT_FOUND_MESSAGE, PASS_SERVICE_MESSAGE, passProblem } from "../lib/passes"
+import { paidOrderIds } from "../lib/order-paid"
+import { PASS_UNPAID_MESSAGE, PASS_CREDITS_KEY, passCreditsOf, PASS_ITEM_KEY, PASS_NOT_FOUND_MESSAGE, PASS_SERVICE_MESSAGE, passProblem } from "../lib/passes"
 import { PACKAGE_ITEM_KEY } from "../lib/packages"
 import { bookingLineDetail, LINE_DETAIL_KEY } from "../lib/line-detail"
 import { seriesDiscount } from "../lib/recurring"
@@ -370,6 +371,9 @@ const prepareBookingStep = createStep(
       const problem = passProblem(pass, variant?.product?.id ?? "", starts_at, inCart, passCredits)
       if (problem) {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, problem)
+      }
+      if (!(await paidOrderIds(container, [pass.order_id])).has(pass.order_id)) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, PASS_UNPAID_MESSAGE)
       }
       unit_price = 0
       passId = pass.id
