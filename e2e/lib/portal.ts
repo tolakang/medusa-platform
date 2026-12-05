@@ -11,13 +11,24 @@ export const PASSWORD = "e2e-password-1"
 export const uniqueEmail = (who: string) =>
   `e2e-${who}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`
 
-// POST to the backend as the admin; returns the JSON body.
-export async function adminPost(request: APIRequestContext, path: string, data: object) {
+async function adminToken(request: APIRequestContext): Promise<string> {
   const login = await request.post(`${API}/auth/user/emailpass`, {
     data: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },
   })
   expect(login.ok(), `admin sign-in: ${login.status()}`).toBeTruthy()
-  const { token } = await login.json()
+  return (await login.json()).token
+}
+
+// GET from the backend as the admin; returns the JSON body.
+export async function adminGet(request: APIRequestContext, path: string) {
+  const res = await request.get(API + path, { headers: { authorization: `Bearer ${await adminToken(request)}` } })
+  expect(res.ok(), `${path}: ${res.status()} ${await res.text()}`).toBeTruthy()
+  return res.json()
+}
+
+// POST to the backend as the admin; returns the JSON body.
+export async function adminPost(request: APIRequestContext, path: string, data: object) {
+  const token = await adminToken(request)
   const res = await request.post(API + path, {
     data,
     headers: { authorization: `Bearer ${token}` },
