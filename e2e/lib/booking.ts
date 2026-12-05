@@ -13,8 +13,10 @@ export async function chooseFreeTime(picker: Locator) {
   const slots = picker.getByTestId("booking-slot")
   const next = picker.getByTestId("booking-next-day")
   for (let day = 0; day < 7; day++) {
+    // Not while the times are loading.
+    await expect(picker.locator('[aria-busy="true"]')).toHaveCount(0)
     await expect(slots.first().or(next)).toBeVisible()
-    if (await slots.first().isVisible()) break
+    if (!(await next.isVisible())) break
     await next.click()
   }
   await expect(slots.first()).toBeVisible()
@@ -28,7 +30,8 @@ export async function signInCustomer(page: Page, email: string) {
   await page.getByTestId("email-input").fill(email)
   await page.getByTestId("password-input").fill(PASSWORD)
   await page.getByTestId("sign-in-button").click()
-  await expect(page.getByTestId("account-page")).toBeVisible()
+  // The account page also wraps the sign-in form, so wait for the overview.
+  await expect(page.getByTestId("customer-email")).toHaveText(email)
 }
 
 // Books the first free 30-minute Haircut time, pays later, and waits for the
