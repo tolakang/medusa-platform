@@ -116,6 +116,8 @@ Cashier: the **POS app** (`pos-app/`, P2-10) does all of this on screen: sign in
    - `GET /pos/checkout?shift_id&client_ref` returns the recorded sale, or 404 when it was not recorded. After a checkout with no answer the till locks the cart and offers *Retry sale* (same `client_ref`) or *Check and start new* (this lookup).
 5. `POST /pos/shifts/close` `{ shift_id, counted_cash }` returns the expected cash and the variance.
 
+Refunds are made in the admin (there is no cashier refund route yet). **Cash handed back for an admin refund does not come out of a till drawer:** the shift's expected cash is counted once, at close, so a later refund would show up as a shortage on whatever shift is open (F-158).
+
 Card and QR payments are taken on the shop's own terminal or KHQR stand, and the sale only records them (TASKS F-038).
 
 **Stock (TASKS P2-11).** A register sells only from its own stock location. Give each shop location inventory in the admin (Inventory → item → locations), otherwise the till answers "Not enough stock at <shop>". The sale is fulfilled at once from that location, so the shop's stock goes down at the counter and other locations (the warehouse, the online shop's stock) are untouched. To do that, every register location gets a hidden shipping option, **"In store (POS)"**. It is created when the register is set up and never appears in the online checkout. Don't delete it; if it's deleted, the next sale creates it again.
