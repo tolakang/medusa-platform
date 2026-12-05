@@ -135,6 +135,13 @@ medusaIntegrationTestRunner({
             status: 400,
             message: expect.stringContaining("date"),
           })
+          // A date that doesn't exist (F-174): the shape alone let 2026-13-45 and 2026-02-30 through.
+          for (const bad of ["2026-13-45", "2026-02-30", "2026-00-10"]) {
+            expect(await failure(api.get(`/store/booking/slots?variant_id=${serviceId}&date=${bad}`, store))).toMatchObject({
+              status: 400,
+              message: expect.stringContaining("real date"),
+            })
+          }
           expect(await failure(api.get(`/store/booking/slots?variant_id=variant_missing&date=${DATE}`, store))).toMatchObject({
             status: 404,
           })
