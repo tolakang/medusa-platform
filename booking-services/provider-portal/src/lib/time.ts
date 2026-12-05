@@ -61,6 +61,32 @@ export function timeRange(b: { starts_at: string; ends_at: string }, timeZone: s
   return `${toLocalTime(new Date(b.starts_at), timeZone).time}–${toLocalTime(new Date(b.ends_at), timeZone).time}`
 }
 
+// A rental by whole days or nights (kind E) runs from local midnight to local
+// midnight, so a clock range ("00:00–00:00") says nothing. Returns the local
+// dates and the count, or null for an ordinary timed booking (F-180).
+export function wholeDaySpan(
+  b: { starts_at: string; ends_at: string },
+  timeZone: string
+): { from: string; to: string; days: number } | null {
+  const start = toLocalTime(new Date(b.starts_at), timeZone)
+  const end = toLocalTime(new Date(b.ends_at), timeZone)
+  if (start.time !== "00:00" || end.time !== "00:00") {
+    return null
+  }
+  const days = Math.round((Date.parse(`${end.date}T00:00:00Z`) - Date.parse(`${start.date}T00:00:00Z`)) / 86_400_000)
+  return days >= 1 ? { from: start.date, to: end.date, days } : null
+}
+
+/** "Thu 12 Nov until Sat 14 Nov (2 days)" for a whole-day booking, else "09:00–10:00". */
+export function bookingWhen(b: { starts_at: string; ends_at: string }, timeZone: string): string {
+  const span = wholeDaySpan(b, timeZone)
+  if (!span) {
+    return timeRange(b, timeZone)
+  }
+  const short = (d: string) => dayLabel(d).replace(/ \d{4}$/, "")
+  return `${short(span.from)} until ${short(span.to)} (${span.days} ${span.days === 1 ? "day" : "days"})`
+}
+
 // The walk-in form: a local date, "HH:MM" and a length, as the instants the
 // API takes.
 export function walkInTimes(date: string, time: string, minutes: number, timeZone: string) {

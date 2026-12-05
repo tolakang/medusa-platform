@@ -125,7 +125,6 @@ services:
       dockerfile: reseller/seller-portal/Dockerfile
       args:
         NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://backend:9000
-        NEXT_PUBLIC_BASE_URL: http://localhost:3000
     network_mode: service:storefront
     depends_on:
       storefront: { condition: service_healthy }
@@ -135,6 +134,8 @@ services:
       HOSTNAME: 0.0.0.0
       MEDUSA_BACKEND_URL: http://backend:9000
       COOKIE_SECRET: e2e-portal-cookie-secret
+      # Runtime, read when the server builds redirects (F-182).
+      NEXT_PUBLIC_BASE_URL: http://localhost:3000
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 3s
