@@ -159,6 +159,9 @@ export function Sell({
     }
     if (customer) body.customer_id = customer.id
     if (promo.trim()) body.promo_codes = [promo.trim()]
+    // The total the customer was shown: the backend refuses the sale if the
+    // price changed since the preview (F-156, F-160).
+    if (preview) body.expected_total = preview.total
     try {
       const { order } = await api<{ order: ReceiptOrder }>("checkout", { method: "POST", body })
       setDone({ order, method, tendered, customer })
