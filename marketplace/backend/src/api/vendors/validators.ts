@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { isWebUrl, WEB_URL_MESSAGE } from "@medusa-platform/medusa-core/lib/web-url"
 
 const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -15,7 +16,7 @@ export const PostVendorCreate = z
       .optional(),
     // The shop's contact email, if not the sign-in email.
     email: z.string().email().optional(),
-    logo: z.string().url().max(2048).nullable().optional(),
+    logo: z.string().url().max(2048).refine(isWebUrl, WEB_URL_MESSAGE).nullable().optional(),
     admin: z
       .object({
         first_name: z.string().trim().max(80).nullable().optional(),
