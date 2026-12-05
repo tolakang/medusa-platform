@@ -132,3 +132,24 @@ export const requireOrderAccessWith = (extra?: ExtraOrderAccess) =>
 }
 
 export const requireOrderAccess = requireOrderAccessWith()
+
+// Order transfer (audit ecommerce-A EA1, F-134). Medusa's POST
+// /store/orders/:id/transfer/{request,cancel,accept,decline} routes never
+// check that the caller may see the order: `request` answered any signed-in
+// customer who knew an order id with the whole order (email, address, phone),
+// the leak GET /store/orders/:id was closed for (F-107). No app transfers
+// orders between customers, so all four answer 404, as for an order that does
+// not exist. Spread into an app's middlewares routes: `...orderTransferRoutes()`.
+export function refuseOrderTransfer(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  next(new MedusaError(MedusaError.Types.NOT_FOUND, `Order with id: ${req.params.id} was not found`))
+}
+
+export const ORDER_TRANSFER_ACTIONS = ["request", "cancel", "accept", "decline"] as const
+
+export function orderTransferRoutes() {
+  return ORDER_TRANSFER_ACTIONS.map((action) => ({
+    method: ["POST"] as ("POST" | "GET")[],
+    matcher: `/store/orders/:id/transfer/${action}`,
+    middlewares: [refuseOrderTransfer],
+  }))
+}

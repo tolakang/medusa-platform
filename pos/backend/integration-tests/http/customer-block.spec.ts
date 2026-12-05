@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import jwt from "jsonwebtoken"
 
 // Blocked customers (TASKS P1-24): an admin blocks a customer; the customer
@@ -122,6 +122,39 @@ medusaIntegrationTestRunner({
         expect((await call("post", path, shopper, {})).status).toEqual(401)
         expect((await call("post", path, admin, { admin: true })).status).toEqual(400)
         expect((await call("post", "/admin/customers/cus_missing/block", admin, {})).status).toEqual(404)
+      })
+
+      it("refuses starting a payment for a blocked buyer (F-135)", async () => {
+        // A provider callback (PayWay) completes the cart inside Medusa without
+        // /store/carts/:id/complete, so the block must stop the payment itself.
+        const { container, pk, admin, customer, shopper } = await setup()
+        await call("post", `/admin/customers/${customer.id}/block`, admin, {})
+        const carts = container.resolve(Modules.CART)
+        const payments = container.resolve(Modules.PAYMENT)
+        const link = container.resolve(ContainerRegistrationKeys.LINK)
+        const collectionFor = async (email: string) => {
+          const [cart] = await carts.createCarts([{ currency_code: "usd", email }])
+          const collection = await payments.createPaymentCollections({ currency_code: "usd", amount: 10 })
+          await link.create({
+            [Modules.CART]: { cart_id: cart.id },
+            [Modules.PAYMENT]: { payment_collection_id: collection.id },
+          })
+          return collection.id
+        }
+        const start = (id: string, headers: object) =>
+          call("post", `/store/payment-collections/${id}/payment-sessions`, headers, {
+            provider_id: "pp_system_default",
+          })
+
+        const guest = await start(await collectionFor("BLOCKED@example.com"), pk)
+        expect(guest.status).toEqual(403)
+        expect(guest.data.message).toMatch(/blocked/)
+        // The blocked customer's own token, whatever email the cart carries.
+        const other = await collectionFor("nobody@example.com")
+        expect((await start(other, shopper)).status).toEqual(403)
+        // Another buyer is not affected: refused later for other reasons, never as blocked.
+        const free = await start(other, pk)
+        expect(free.data?.message ?? "").not.toMatch(/blocked/)
       })
     })
   },
