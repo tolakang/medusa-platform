@@ -2,8 +2,9 @@ import { sdk } from "@lib/config"
 import { getCacheTag, removePendingAuth, setAuthToken } from "@lib/data/cookies"
 import { transferCart } from "@lib/data/customer"
 import { getBaseURL } from "@lib/util/env"
-import { GOOGLE_RETURN_COOKIE } from "@lib/util/google-auth"
+import { GOOGLE_RETURN_COOKIE, GOOGLE_STATE_COOKIE } from "@lib/util/google-auth"
 import { revalidateTag } from "next/cache"
+import { timingSafeEqual } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 
 type GoogleClaims = {
@@ -37,7 +38,21 @@ export async function GET(req: NextRequest) {
   const done = (query = "") => {
     const response = NextResponse.redirect(`${origin}${prefix}/account${query}`)
     response.cookies.delete(GOOGLE_RETURN_COOKIE)
+    response.cookies.delete(GOOGLE_STATE_COOKIE)
     return response
+  }
+
+  // The state must be the one this browser's own sign-in started (F-142).
+  // Medusa keeps it only on the server, so without this check a link to the
+  // callback of someone else's sign-in would sign this browser in as them.
+  const given = searchParams.get("state") ?? ""
+  const expected = req.cookies.get(GOOGLE_STATE_COOKIE)?.value ?? ""
+  const same =
+    !!given &&
+    given.length === expected.length &&
+    timingSafeEqual(new Uint8Array(Buffer.from(given)), new Uint8Array(Buffer.from(expected)))
+  if (!same) {
+    return done("?google_error=failed")
   }
 
   let token: string

@@ -17,7 +17,16 @@ function detectorCtor(): DetectorCtor | null {
   return typeof ctor === "function" ? ctor : null
 }
 
-export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy: boolean }) {
+export function Scanner({
+  onCode,
+  busy,
+  paused = false,
+}: {
+  onCode: (code: string) => void
+  busy: boolean
+  // True while payment is open: no scan lands, no refocus (F-160).
+  paused?: boolean
+}) {
   const [code, setCode] = useState("")
   const [camera, setCamera] = useState(false)
   const [hasCamera, setHasCamera] = useState(false)
@@ -31,6 +40,9 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
   // (design critique, 2026-11-23): checked right after focus moves, so a scan
   // straight after a tap isn't lost; the timer stays as a fallback.
   useEffect(() => {
+    if (paused) {
+      return
+    }
     const refocus = () => {
       const active = document.activeElement
       if (!active || active === document.body || (active instanceof HTMLButtonElement && !active.closest("[data-keep-focus]"))) {
@@ -46,9 +58,20 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
       document.removeEventListener("click", soon)
       window.clearInterval(t)
     }
-  }, [])
+  }, [paused])
+
+  // Back from payment: the scan field takes focus again.
+  useEffect(() => {
+    if (!paused) {
+      input.current?.focus({ preventScroll: true })
+    }
+  }, [paused])
 
   const submit = (value: string) => {
+    if (paused) {
+      setCode("")
+      return
+    }
     const v = value.trim()
     if (v) {
       onCode(v)
@@ -67,6 +90,8 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
       >
         <input
           ref={input}
+          data-scan
+          disabled={paused}
           className="field"
           placeholder="Scan or type a barcode / SKU"
           value={code}
@@ -76,11 +101,11 @@ export function Scanner({ onCode, busy }: { onCode: (code: string) => void; busy
           aria-label="Barcode or SKU"
           enterKeyHint="search"
         />
-        <button className="btn-primary" type="submit" disabled={busy || !code.trim()}>
+        <button className="btn-primary" type="submit" disabled={paused || busy || !code.trim()}>
           Add
         </button>
         {hasCamera && (
-          <button className="btn-secondary" type="button" onClick={() => setCamera(true)}>
+          <button className="btn-secondary" type="button" onClick={() => setCamera(true)} disabled={paused}>
             Camera
           </button>
         )}
