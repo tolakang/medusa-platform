@@ -1,9 +1,26 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import { PASSWORD } from "./portal"
 import { expectNoHorizontalScroll } from "./layout"
 
 // Booking storefront helpers (F-183): the demo Haircut (kind A, 30 / 60 min,
 // seed-booking-demo) and the account's Bookings page.
+
+// Picks a free time: waits until the day's times (or "try the next day") have
+// loaded, moves on while a day has none, then takes one of the times at random,
+// so tests that run side by side (desktop and phone, the guest and the signed-in
+// journey) don't hold the same time and refuse each other.
+export async function chooseFreeTime(picker: Locator) {
+  const slots = picker.getByTestId("booking-slot")
+  const next = picker.getByTestId("booking-next-day")
+  for (let day = 0; day < 7; day++) {
+    await expect(slots.first().or(next)).toBeVisible()
+    if (await slots.first().isVisible()) break
+    await next.click()
+  }
+  await expect(slots.first()).toBeVisible()
+  const count = await slots.count()
+  await slots.nth(Math.floor(Math.random() * count)).click()
+}
 
 // Signs a verified customer in through the storefront's own form.
 export async function signInCustomer(page: Page, email: string) {
@@ -21,13 +38,7 @@ export async function bookHaircut(page: Page, email: string) {
   const picker = page.getByTestId("booking-picker")
   await expect(picker).toBeVisible()
   await picker.getByTestId("booking-length").filter({ hasText: "30 min" }).click()
-  const slot = picker.getByTestId("booking-slot").first()
-  for (let i = 0; i < 7 && !(await slot.isVisible().catch(() => false)); i++) {
-    const next = picker.getByTestId("booking-next-day")
-    if (await next.isVisible().catch(() => false)) await next.click()
-    else await page.waitForTimeout(1000)
-  }
-  await slot.click()
+  await chooseFreeTime(picker)
   await expectNoHorizontalScroll(page, "service page with a time chosen")
   await picker.getByTestId("booking-submit").click()
 
