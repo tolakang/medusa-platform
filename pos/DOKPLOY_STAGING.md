@@ -664,7 +664,7 @@ Production is a **separate Dokploy project `pos`**, built with the steps of this
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host. Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/pos` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117; the sale and shift locks are in Redis only when `REDIS_URL` is set, in the process otherwise, F-159), Branch `release/pos` on every app.
 2. Set up the backup (Backups A–B, Prefix `pos`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.
