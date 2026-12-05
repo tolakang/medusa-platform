@@ -235,8 +235,10 @@ medusaIntegrationTestRunner({
           input: { register_id: register.id, cashier_id: "pcash_gone", opening_cash: 20 },
         })
         expect((await fail(api.post(`/admin/pos/shifts/${shift.id}/close`, { counted_cash: -1 }, auth))).status).toEqual(400)
-        const { data } = await api.post(`/admin/pos/shifts/${shift.id}/close`, { counted_cash: 20 }, auth)
+        const { data } = await api.post(`/admin/pos/shifts/${shift.id}/close`, { counted_cash: 20, notes: "Cashier left" }, auth)
         expect(data.variance).toEqual(0)
+        // The note names the admin and keeps the admin's own words (F-157).
+        expect(data.shift.notes).toMatch(/^Closed by admin user_\w+\. Cashier left$/)
         expect(await pos.listPosShifts({ register_id: register.id, status: "open" })).toHaveLength(0)
         // Closing it again is refused.
         expect((await fail(api.post(`/admin/pos/shifts/${shift.id}/close`, { counted_cash: 20 }, auth))).status).toEqual(400)
