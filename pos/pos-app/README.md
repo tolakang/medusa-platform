@@ -17,6 +17,8 @@ Plain Next.js **16.4.5** + `@medusajs/js-sdk` **2.23.1** (TASKS V-04, V-06, F-11
 - **Paying locks the sale (F-160).** While payment is open the cart, customer, promo code and scan field are locked, and Enter from the scan field or the Back button never completes the sale (`src/lib/payment-keys.ts`). The till does not yet send the price preview's total with the checkout (`expected_total`): the backend validator rejects unknown fields, so that waits for the backend check (follow-up). *Abandon sale* on an unsure sale asks first, and *Close shift* warns when a sale on the shift got no answer.
 - **Card and QR** are taken on the shop's own terminal or KHQR stand; the sale records the method (TASKS F-038).
 - **PWA.** `src/app/manifest.ts`, icons in `public/icons/`, and `public/sw.js`, which caches only static files. Sales and shifts always need the network: a sale can't be taken offline.
+- **Health (F-163).** `GET /api/health` answers 200 only when `COOKIE_SECRET` and `MEDUSA_BACKEND_URL` are valid (503 names the missing one, never a value); it doesn't call the backend. Dokploy's health check uses it.
+- **Zoom (F-164).** Pinch zoom stays on (WCAG 1.4.4); controls use `touch-action: manipulation`.
 - **Receipt.** *Print receipt* uses the browser's print dialog, laid out for 80 mm paper (`globals.css` `@media print`).
 
 ## Run locally
