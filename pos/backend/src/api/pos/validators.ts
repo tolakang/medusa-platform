@@ -51,12 +51,15 @@ export const PostPosCheckout = z.object({
   // The POS app's id for this sale, so a retry after a network error returns
   // the sale instead of recording it twice (review 2, S7).
   client_ref: z.string().uuid().optional(),
+  // The total the till showed (preview.total); the sale is refused (400)
+  // when the real total differs (F-156).
+  expected_total: z.number().finite().min(0).optional(),
 })
 export type PostPosCheckoutType = z.infer<typeof PostPosCheckout>
 
 // POST /pos/checkout/preview (owner, 2026-11-25): the sale as checkout gets
 // it, without the payment and the sale's id.
-export const PostPosCheckoutPreview = PostPosCheckout.omit({ payment_method: true, client_ref: true })
+export const PostPosCheckoutPreview = PostPosCheckout.omit({ payment_method: true, client_ref: true, expected_total: true })
 export type PostPosCheckoutPreviewType = z.infer<typeof PostPosCheckoutPreview>
 
 // GET /pos/checkout (owner, 2026-11-25): was the sale with this id recorded?
