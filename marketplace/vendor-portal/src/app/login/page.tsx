@@ -11,7 +11,7 @@ export default function LoginPage() {
   // Controlled, so a wrong password doesn't empty the form.
   const [email, setEmail] = useState("")
   // Kept in state so a sign-up error doesn't wipe them (bug 2026-11-25).
-  const [names, setNames] = useState({ name: "", first_name: "", last_name: "" })
+  const [names, setNames] = useState({ name: "", handle: "", first_name: "", last_name: "" })
   const [loginState, loginAction, loggingIn] = useActionState<AuthState, FormData>(login, {})
   const [signUpState, signUpAction, signingUp] = useActionState<AuthState, FormData>(signUp, {})
   const state = mode === "login" ? loginState : signUpState
@@ -30,6 +30,25 @@ export default function LoginPage() {
               <label className="flex flex-col gap-1">
                 <span className="text-sm font-medium">Shop name</span>
                 <input className="field" name="name" required maxLength={120} value={names.name} onChange={(e) => setNames((n) => ({ ...n, name: e.target.value }))} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-sm font-medium">Shop address (optional)</span>
+                <input
+                  className="field"
+                  name="handle"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={60}
+                  placeholder="dara-crafts"
+                  aria-describedby="handle-hint"
+                  value={names.handle}
+                  onChange={(e) => setNames((n) => ({ ...n, handle: e.target.value }))}
+                />
+                <span id="handle-hint" className="text-xs text-ui-fg-subtle">
+                  The last part of your shop&apos;s web link: lowercase letters, digits and hyphens. Leave it empty
+                  and we make one from the name. A name in Khmer needs one here.
+                </span>
               </label>
               <div className="flex gap-2">
                 <label className="flex flex-1 flex-col gap-1">
