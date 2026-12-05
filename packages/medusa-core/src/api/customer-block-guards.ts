@@ -47,6 +47,17 @@ export async function refuseBlockedCustomer(
   next()
 }
 
+// Whether the cart's buyer is blocked: the signed-in customer, else the cart's
+// customer, and the cart's email (a guest cart with a blocked customer's email).
+async function isCartBlocked(
+  req: AuthenticatedMedusaRequest,
+  cart: { email?: string | null; customer_id?: string | null } | undefined
+) {
+  const customerId =
+    req.auth_context?.actor_type === "customer" ? req.auth_context.actor_id : cart?.customer_id
+  return !!(await findActiveBlock(req.scope, { customerId, email: cart?.email }))
+}
+
 // POST /store/carts/:id/complete: also refused for a guest cart whose email
 // belongs to a blocked customer.
 export async function refuseBlockedCheckout(
@@ -61,10 +72,38 @@ export async function refuseBlockedCheckout(
       fields: ["id", "email", "customer_id"],
       filters: { id: req.params.id },
     })
-    const cart = data[0]
-    const customerId =
-      req.auth_context?.actor_type === "customer" ? req.auth_context.actor_id : cart?.customer_id
-    if (await findActiveBlock(req.scope, { customerId, email: cart?.email })) {
+    if (await isCartBlocked(req, data[0])) {
+      return refuse(res)
+    }
+  } catch (e) {
+    return next(e)
+  }
+  next()
+}
+
+// POST /store/payment-collections/:id/payment-sessions: the same check before a
+// payment starts (audit ecommerce-A EA2, F-135). A payment provider's callback
+// (PayWay) completes the cart inside Medusa (`processPaymentWorkflow` →
+// `completeCartAfterPaymentStep`) without passing through
+// /store/carts/:id/complete, so a blocked buyer who could start a payment got
+// an order anyway. The cart comes from the core cart ↔ payment collection link
+// (field alias `cart` on payment_collection), as in requireContactBeforePayment.
+export async function refuseBlockedPayment(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  try {
+    const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+    const {
+      data: [collection],
+    } = await query.graph({
+      entity: "payment_collection",
+      fields: ["id", "cart.id", "cart.email", "cart.customer_id"],
+      filters: { id: req.params.id },
+    })
+    const cart = (collection as { cart?: { email?: string | null; customer_id?: string | null } } | undefined)?.cart
+    if (await isCartBlocked(req, cart)) {
       return refuse(res)
     }
   } catch (e) {

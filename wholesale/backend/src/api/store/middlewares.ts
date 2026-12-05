@@ -1,4 +1,5 @@
 import { MiddlewareRoute } from "@medusajs/medusa";
+import { refuseBlockedPayment } from "@medusa-platform/medusa-core/api/customer-block-guards";
 import { storeApprovalsMiddlewares } from "./approvals/middlewares";
 import { storeCartsMiddlewares } from "./carts/middlewares";
 import { storeCatalogMiddlewares } from "./catalog/middlewares";
@@ -27,6 +28,6 @@ export const storeMiddlewares: MiddlewareRoute[] = [
     // TASKS P4-12: PayWay for prepaid companies, invoice for net terms.
     method: ["POST"],
     matcher: "/store/payment-collections/:id/payment-sessions",
-    middlewares: [requireProviderForTerms],
+    middlewares: [refuseBlockedPayment, requireProviderForTerms],
   },
 ];
