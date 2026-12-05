@@ -2,6 +2,7 @@ import { retrieveOrderTelegramLink } from "@lib/data/orders"
 import { KH_COUNTRY_CODE } from "@medusa-platform/kh-locations"
 import { HttpTypes } from "@medusajs/types"
 import { Text } from "@modules/common/components/ui"
+import { itemBooking } from "@lib/util/booking"
 
 // "Get order updates on Telegram" (TASKS P1-17). Telegram bots cannot message
 // a customer first, so the customer opens the shop's bot and taps Start; the
@@ -20,17 +21,21 @@ export default async function TelegramUpdates({
     return null
   }
 
+  // A booking has nothing to ship: say confirmation and reminders (F-180).
+  const booked = (order.items ?? []).some((item) => itemBooking(item))
+
   return (
     <div
       className="flex flex-col gap-y-2 rounded-rounded border border-ui-border-base p-4"
       data-testid="telegram-updates"
     >
       <Text className="txt-medium-plus text-ui-fg-base">
-        Get order updates on Telegram
+        {booked ? "Get booking updates on Telegram" : "Get order updates on Telegram"}
       </Text>
       <Text className="txt-medium text-ui-fg-subtle">
-        Open our Telegram bot and tap Start. We will send this order
-        confirmation and tell you when your order ships.
+        {booked
+          ? "Open our Telegram bot and tap Start. We will send your booking confirmation here."
+          : "Open our Telegram bot and tap Start. We will send this order confirmation and tell you when your order ships."}
       </Text>
       <a
         href={url}
