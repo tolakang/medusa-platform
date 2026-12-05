@@ -1,6 +1,6 @@
 "use client"
 
-import { placeOrder } from "@/lib/data/cart"
+import { hasCartCookie, placeOrder } from "@/lib/data/cart"
 import Button from "@/modules/common/components/button"
 import LocalizedClientLink from "@/modules/common/components/localized-client-link"
 import { Heading, Text } from "@medusajs/ui"
@@ -18,11 +18,21 @@ const DELAY_MS = 3000
 export default function PaywayReturn() {
   const [waiting, setWaiting] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
+  // No cart cookie in this browser: asking again can never succeed (F-145).
+  const [noCart, setNoCart] = useState(false)
   const started = useRef(false)
 
   const tryPlaceOrder = async () => {
     setWaiting(true)
     setMessage(null)
+    // Paid in another browser or app, or the cookie is gone: PayWay's callback
+    // still creates the order, so say so at once instead of asking for a minute.
+    if (!(await hasCartCookie())) {
+      setNoCart(true)
+      setWaiting(false)
+      return
+    }
+    setNoCart(false)
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       try {
         // Placed: placeOrder redirects. Not paid yet, or refused: it returns
@@ -34,9 +44,8 @@ export default function PaywayReturn() {
       } catch (err) {
         // A redirect is how Next.js navigates after the order is placed.
         if (err instanceof Error && err.message === "NEXT_REDIRECT") throw err
-        if (attempt === ATTEMPTS) {
-          setMessage(err instanceof Error ? err.message : String(err))
-        }
+        // A server action's own error text is hidden in production, so none
+        // is shown: the page below says what to do.
       }
       if (attempt < ATTEMPTS) {
         await new Promise((r) => setTimeout(r, DELAY_MS))
@@ -55,7 +64,11 @@ export default function PaywayReturn() {
   return (
     <div className="content-container py-24 flex flex-col gap-y-4 max-w-xl">
       <Heading level="h1" className="text-2xl">
-        {waiting ? "Confirming your payment…" : "We could not confirm your payment yet"}
+        {waiting
+          ? "Confirming your payment…"
+          : noCart
+            ? "We can't find your cart in this browser"
+            : "We could not confirm your payment yet"}
       </Heading>
       {waiting ? (
         <Text className="text-neutral-700">
@@ -64,11 +77,22 @@ export default function PaywayReturn() {
         </Text>
       ) : (
         <>
-          <Text className="text-neutral-700">
-            If you paid, your order will still be created as soon as ABA PayWay
-            confirms it, and we will contact you. If you did not finish paying,
-            go back to checkout and try again.
-          </Text>
+          {noCart ? (
+            <Text className="text-neutral-700" data-testid="payway-return-no-cart">
+              This can happen if you paid in another browser or app, or this
+              browser cleared its cookies. If you paid, do not pay again: the
+              order is created as soon as ABA PayWay confirms the payment, and we
+              will send the confirmation by email or contact you. To pay, start
+              again from your cart.
+            </Text>
+          ) : (
+            <Text className="text-neutral-700">
+              If you paid, do not pay again: the order is created as soon as ABA
+              PayWay confirms the payment, and we will send the confirmation by
+              email or contact you. If you did not finish paying, go back to
+              checkout and try again.
+            </Text>
+          )}
           {message && (
             <Text className="text-neutral-500 text-sm" data-testid="payway-return-error">
               {message}
@@ -78,8 +102,8 @@ export default function PaywayReturn() {
             <Button onClick={tryPlaceOrder} data-testid="payway-retry-button">
               Check again
             </Button>
-            <LocalizedClientLink href="/checkout?step=review">
-              <Button variant="secondary">Back to checkout</Button>
+            <LocalizedClientLink href={noCart ? "/cart" : "/checkout?step=review"}>
+              <Button variant="secondary">{noCart ? "Back to cart" : "Back to checkout"}</Button>
             </LocalizedClientLink>
           </div>
         </>
