@@ -189,10 +189,11 @@ export default defineMiddlewares({
       middlewares: [validatePhoneFields, refuseVendorOrderMetadata],
     },
     {
-      // The vendor split's own order metadata keys (review 2, M4).
+      // The vendor split's own order metadata keys (review 2, M4), and the
+      // phone and Telegram rules of the update route (F-136).
       method: ['POST'],
       matcher: '/store/carts',
-      middlewares: [refuseVendorOrderMetadata],
+      middlewares: [validatePhoneFields, refuseVendorOrderMetadata],
     },
     {
       // Required contact before the order is placed: the delivery phone in
