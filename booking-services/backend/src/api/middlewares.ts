@@ -58,11 +58,12 @@ import {
   lockAfterFailedSignIns,
   googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
-import { requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
+import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { readOptionalCustomer, requireTicketOrderAccess } from './ticket-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
 import {
   refuseBlockedCheckout,
+  refuseBlockedPayment,
   refuseBlockedCustomer,
   refuseBlockedSignIn,
   refuseDeletingCustomerWithOrders,
@@ -95,6 +96,8 @@ export default defineMiddlewares({
       matcher: '/store/orders/:id',
       middlewares: [requireOrderAccess],
     },
+    // Medusa's order transfer routes answer any signed-in customer with the whole order (F-134).
+    ...orderTransferRoutes(),
     {
       method: ['GET'],
       matcher: '/store/orders/:id/telegram-link',
@@ -157,7 +160,7 @@ export default defineMiddlewares({
       matcher: '/store/payment-collections/:id/payment-sessions',
       // Then renew the cart's booking holds for the payment (TASKS P3-06).
       // Then set the deposit as the amount due now (TASKS P3-26).
-      middlewares: [requireContactBeforePayment, extendBookingHoldsBeforePayment, setDepositBeforePayment],
+      middlewares: [refuseBlockedPayment, requireContactBeforePayment, extendBookingHoldsBeforePayment, setDepositBeforePayment],
     },
     {
       // Admin booking setup and calendar (TASKS P3-11); /admin is admin-only.

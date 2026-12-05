@@ -430,6 +430,12 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   )
 }
 
+// True while this browser still has its cart cookie. The PayWay return page
+// asks first: without the cookie, placing the order can never succeed (F-145).
+export async function hasCartCookie(): Promise<boolean> {
+  return !!(await getCartId())
+}
+
 /**
  * Places an order for a cart. If no cart ID is provided, it will use the cart ID from the cookies.
  * @param cartId - optional - The ID of the cart to place an order for.
