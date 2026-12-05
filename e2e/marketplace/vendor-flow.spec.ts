@@ -19,8 +19,10 @@ import {
 
 async function addToCart(page: Page, handle: string, count: number) {
   await page.goto(`/kh/products/${handle}`)
-  await expect(page.getByTestId("add-product-button")).toHaveText("Add to cart")
-  await page.getByTestId("add-product-button").click()
+  // The phone layout has a second button in the sticky bar; use the first.
+  const add = page.getByTestId("add-product-button").first()
+  await expect(add).toHaveText("Add to cart")
+  await add.click()
   await expect(page.getByTestId("add-to-cart-error")).toHaveCount(0)
   await expect(page.getByText(new RegExp(`Cart \\(${count}\\)`)).first()).toBeAttached()
 }
@@ -72,7 +74,7 @@ test("@smoke a vendor lists a product with stock and fulfils a two-vendor order"
   await page.goto(`${PORTAL}/products`)
   await expectNoSideScroll(page, "vendor products")
   await checkA11y(page, "vendor products")
-  await page.getByRole("textbox", { name: "Quantity in stock" }).fill("7")
+  await page.locator('input[name="quantity"]:visible').first().fill("7")
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Saved: 7")).toBeVisible({ timeout: 30_000 })
 
@@ -98,9 +100,8 @@ test("@smoke a vendor lists a product with stock and fulfils a two-vendor order"
   await page.getByLabel("Tracking link (optional)").fill("https://example.com/track/E2E123")
   await expectNoSideScroll(page, "vendor fulfil form")
   await page.getByRole("button", { name: "Yes, mark fulfilled" }).click()
-  await expect(page.getByText("Marked fulfilled")).toBeVisible({ timeout: 30_000 })
-  await page.reload()
-  await expect(page.getByText("Tracking: E2E123")).toBeVisible()
+  // The page refreshes into the fulfilled state; the form message is gone.
+  await expect(page.getByText("Tracking: E2E123")).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText("Fulfilled", { exact: false }).first()).toBeVisible()
 
   // The earnings and the payouts page, on every width.
