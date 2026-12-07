@@ -16,7 +16,7 @@ import {
   StoreUpdateEmployee,
 } from "@/types"
 import { HttpTypes } from "@medusajs/types"
-import { CurrencyInput, Prompt, Text, clx, toast } from "@medusajs/ui"
+import { CurrencyInput, Prompt, Text, toast } from "@medusajs/ui"
 import { useState } from "react"
 
 const RemoveEmployeePrompt = ({ employee }: { employee: QueryEmployee }) => {
@@ -24,11 +24,15 @@ const RemoveEmployeePrompt = ({ employee }: { employee: QueryEmployee }) => {
 
   const handleRemove = async () => {
     setIsRemoving(true)
-    await deleteEmployee(employee.company_id, employee.id).catch(() => {
-      toast.error("Error deleting employee")
-    })
+    const result = await deleteEmployee(employee.company_id, employee.id).catch(
+      () => ({ error: "Something went wrong. Please try again." })
+    )
     setIsRemoving(false)
 
+    if (result.error) {
+      toast.error(result.error)
+      return
+    }
     toast.success("Employee deleted")
   }
 
@@ -85,19 +89,26 @@ const Employee = ({
   const isCurrentUser = employee.customer.id === customer?.id
 
   const handleSubmit = async () => {
+    // An empty box means no limit, which the backend stores as 0 (it refuses
+    // null, and NaN became null).
+    const limit = parseFloat(employeeData.spending_limit)
     const updateData = {
       ...employeeData,
-      spending_limit: parseFloat(employeeData.spending_limit),
+      spending_limit: Number.isFinite(limit) ? limit : 0,
     }
 
     setIsSaving(true)
-    await updateEmployee(updateData as StoreUpdateEmployee).catch(() => {
-      toast.error("Error updating employee")
-    })
-
+    const result = await updateEmployee(updateData as StoreUpdateEmployee).catch(
+      () => ({ error: "Something went wrong. Please try again." })
+    )
     setIsSaving(false)
-    setIsEditing(false)
 
+    if (result.error) {
+      // Stay in the editor so the buyer can fix the value.
+      toast.error(result.error)
+      return
+    }
+    setIsEditing(false)
     toast.success("Employee updated")
   }
 
@@ -105,16 +116,16 @@ const Employee = ({
   const amountSpent = formatAmount(spent, company.currency_code!)
 
   return (
-    <div className="flex flex-col">
-      <div className="flex justify-between p-4 border-b border-neutral-200">
-        <div className="flex flex-col">
+    <div className="flex flex-col" data-testid="employee">
+      <div className="flex flex-wrap justify-between gap-2 p-4 border-b border-neutral-200">
+        <div className="flex flex-col min-w-0 break-words">
           <Text className=" text-neutral-950 font-medium">
             {employee.customer.first_name} {employee.customer.last_name}{" "}
             {isCurrentUser && "(You)"}{" "}
             {employee.is_admin && (
               <>
                 {" • "}
-                <span className="text-blue-500">Admin</span>
+                <span className="text-blue-700">Admin</span>
               </>
             )}
           </Text>
@@ -136,12 +147,22 @@ const Employee = ({
             </Text>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {isEditing ? (
             <>
               <Button
                 variant="secondary"
-                onClick={() => setIsEditing(false)}
+                onClick={() => {
+                  // Drop what was typed, so the next Edit starts from the
+                  // saved values.
+                  setEmployeeData({
+                    id: employee.id,
+                    company_id: employee.company_id,
+                    spending_limit: employee.spending_limit.toString(),
+                    is_admin: employee.is_admin,
+                  })
+                  setIsEditing(false)
+                }}
                 disabled={isSaving}
               >
                 Cancel
@@ -167,14 +188,11 @@ const Employee = ({
           )}
         </div>
       </div>
+      {/* Only while editing: a closed form kept invisible fields in the tab
+          order, and Enter in them saved (TASKS F-242). */}
+      {isEditing && (
       <form
-        className={clx(
-          "bg-neutral-50 grid grid-cols-2 gap-4 border-b border-neutral-200 transition-all duration-300 ease-in-out",
-          {
-            "max-h-[98px] opacity-100 p-4": isEditing,
-            "max-h-0 h-0 opacity-0 border-b-0": !isEditing,
-          }
-        )}
+        className="bg-neutral-50 grid grid-cols-1 small:grid-cols-2 gap-4 border-b border-neutral-200 p-4"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault()
@@ -189,6 +207,7 @@ const Employee = ({
             code={company.currency_code!}
             className="bg-white rounded-full"
             name="spending_limit"
+            aria-label="Spending limit"
             value={employeeData.spending_limit}
             onChange={(e) => {
               setEmployeeData({
@@ -203,6 +222,7 @@ const Employee = ({
           <NativeSelect
             className="bg-white"
             name="permissions"
+            aria-label="Permissions"
             value={employeeData.is_admin ? "true" : "false"}
             disabled={!customer?.employee?.is_admin}
             onChange={(e) => {
@@ -217,6 +237,7 @@ const Employee = ({
           </NativeSelect>
         </div>
       </form>
+      )}
     </div>
   )
 }
