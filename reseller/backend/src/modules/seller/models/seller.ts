@@ -49,6 +49,9 @@ export const Seller = model
   .indexes([
     { on: ["handle"], unique: true },
     { on: ["domain"], unique: true },
+    // One seller per email (F-215): the invitation is matched by it. Stored
+    // lower case (create-seller step).
+    { on: ["email"], unique: true },
   ])
   .checks([
     {

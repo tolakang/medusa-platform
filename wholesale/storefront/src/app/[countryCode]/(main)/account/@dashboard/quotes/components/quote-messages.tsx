@@ -40,12 +40,21 @@ const QuoteMessages = ({
   })
 
   const [isCreatingMessage, setIsCreatingMessage] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
   const handleCreateMessage = (data: StoreCreateQuoteMessage) => {
     setIsCreatingMessage(true)
-    createQuoteMessage(quote.id, data).finally(() => {
-      reset(defaultValues)
-      setIsCreatingMessage(false)
-    })
+    setSendError(null)
+    createQuoteMessage(quote.id, data)
+      .catch(() => ({ error: "Something went wrong. Please try again." }))
+      .then((res) => {
+        // Keep what was typed when the send failed (TASKS F-241).
+        if (res.error) {
+          setSendError(res.error)
+          return
+        }
+        reset(defaultValues)
+      })
+      .finally(() => setIsCreatingMessage(false))
   }
 
   const originalItemsMap = useMemo(() => {
@@ -158,6 +167,11 @@ const QuoteMessages = ({
 
           <Textarea aria-label="Message" {...register("text")} />
           {errors.text?.message && <p>{errors.text?.message}</p>}
+          {sendError && (
+            <p role="alert" className="txt-small text-ui-fg-error" data-testid="quote-message-error">
+              {sendError}
+            </p>
+          )}
 
           <Button
             size="small"

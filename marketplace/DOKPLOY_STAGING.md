@@ -14,7 +14,7 @@ Already did another staging? The short version, each line a step below:
 5. `marketplace-worker`: the backend's env with the three worker lines (Step 4).
 6. `marketplace-storefront`: build args with the `pk_…`, runtime env, port 8000 (Step 5).
 7. `marketplace-vendor-portal`, port 3000, then the portal lines on the backend and worker (Step 5b).
-8. A vendor signs up, is approved, adds a product; a customer buys from two vendors (Step 6); what I check (Step 7); independence and alerts (Step 8).
+8. A vendor signs up, is approved, adds a product; a customer buys from two vendors, they ship, get paid, a refund is held, the worker is stopped once, a shop is suspended (Step 6); what I check (Step 7); independence and alerts (Step 8).
 
 **Never paste secret values** in chat: keys, passwords, connection URLs, tokens.
 
@@ -62,7 +62,7 @@ Save each result in your password manager under these names:
 
 ### C. Optional extras (recommended: later)
 - S3 images, Resend email, CAPTCHA, Telegram alerts and ABA PayWay and Google sign-in can all be added after the core passes.
-- Without them, images stay on the container's disk (lost on redeploy), emails and Telegram messages only go to the worker's log, sign-in has no CAPTCHA (the per-IP limits and the lockout still apply), and customers pay with the built-in **manual payment**. Every check in Step 6 still works.
+- Without them, images stay on the container's disk (lost on redeploy), emails and Telegram messages only go to the worker's log, sign-in has no CAPTCHA (the per-IP limits and the lockout still apply), and customers pay with the built-in **manual payment**. Every check in Step 6 still works, except 6.H, which needs ABA PayWay.
 - Use a **separate** bucket, Resend sender, Telegram group and Google client from the other shops. The PayWay sandbox values from Ecommerce work here too.
 
 ### D. Shop name
@@ -193,7 +193,7 @@ UNVERIFIED_ACCOUNT_RETENTION_DAYS=
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
    After the next deploy, confirm on the server that the update settings were stored:
    ```bash
@@ -333,7 +333,7 @@ STOREFRONT_LOCALES=               # "true" shows the English / Khmer language pi
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### E. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -371,7 +371,7 @@ NEXT_PUBLIC_BASE_URL=https://<portal host>
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### D. Tell the backend about it
 In **marketplace-backend** and **marketplace-worker** → **Environment** (the worker sends the emails, so it needs them too):
@@ -424,6 +424,49 @@ and add `,https://<portal host>` to the end of `AUTH_CORS`. **Save**, then **Dep
 
 **Reply with:** the order number, and "vendors, approval, split order OK" or what went wrong at which step.
 
+### E. Each vendor ships its part
+1. Vendor One's portal → **Orders** → the order → **Mark fulfilled** → "Yes, mark fulfilled" with a tracking number (e.g. `TEST123`) and a link `https://example.com/track/TEST123`. Do the same for Vendor Two without a tracking number.
+2. Shop → **Account** → **Orders** → the order.
+
+**Check:**
+- Vendor One's order says "Fulfilled" and shows `Tracking: TEST123`; Vendor Two's says "Fulfilled".
+- The customer's order page lists **Delivery**: "From Vendor One" with the tracking number as a link (opens `example.com`), and "From Vendor Two" with no tracking. Each vendor's own part only. (Expected from the code, not yet run: the line reads "Being packed", because the portal creates the fulfilment but no shipment, so "Shipped" and "Delivered" never show. Note what you see.)
+- Only the customer's account shows this: a guest sees the items but no parcels.
+
+### F. Payouts (the job only pays what was recorded **before the 1st of this month**)
+The payout job pays last month's commissions of *fulfilled* orders whose customer payment is *captured*. A test order made this month is due only next month, so make it due now:
+1. Payment captured: with ABA PayWay it is; with the manual payment, Admin → the parent order → **Payment** → capture.
+2. In the Dokploy **marketplace-postgres** terminal (`psql`), move this test's commissions into last month (replace the order ids with the two **Vendor orders** ids from Step D):
+   ```sql
+   update vendor_commission set created_at = created_at - interval '1 month' where order_id in ('<child order id 1>', '<child order id 2>');
+   ```
+3. Set `MARKETPLACE_PAYOUT_DAY` on **marketplace-worker** to **tomorrow's date in UTC** (1–28), **Deploy** it, and wait for 02:00 UTC that day (09:00 in Cambodia). The job runs once a day.
+4. Admin → **Vendor payouts**.
+
+**Check:** one payout per vendor and currency for last month's `YYYY-MM`, amount = the child order's total − its commission (Step D). Enter a reference (e.g. `TEST-BANK-1`) → **Mark paid**. In the vendor's portal → **Payouts**: "Paid <date>" with the reference, and "Earned, not in a payout yet" no longer counts that order. Set `MARKETPLACE_PAYOUT_DAY` back to `1`.
+
+### G. A refund is held for review
+1. Make a third order from Vendor One (Step D) and fulfil it (Step E). Admin → the parent order → refund part of the payment (with the manual payment, capture it first).
+2. Vendor One's portal → **Payouts**: the **On hold** box shows that order's amount with the reason, and "Earned" no longer includes it.
+3. Admin → **Vendor payouts** → **Refunds to review** → the order → **Keep**, or enter a lower amount and **Reduce**, or **Pay nothing**.
+
+**Check:** the held amount appears in the next payout (Keep or Reduce) or never (Pay nothing). The on-hold box disappears from the portal.
+
+### H. The worker is down while an order is paid (PayWay webhook path)
+The vendor orders of a cart that Medusa itself completes (the PayWay webhook, when the customer closes the tab) are made by a background event. This checks that the order is not lost while the worker is down.
+1. Dokploy → **marketplace-worker** → **Stop**.
+2. Make an order with one product of each vendor and pay with **ABA PayWay** (sandbox card in Step D), then **close the tab on PayWay's page** before it returns to the shop.
+3. Admin → **Orders**: the parent order exists (paid). **Vendor orders**: none for it yet. The vendors' portals show nothing.
+4. **Start** `marketplace-worker` and wait 1–2 minutes.
+
+**Check:** one child order per vendor now exists for that parent, each vendor sees only its own, and the commissions are recorded. If they never appear, the order's event was lost: send the worker's log lines containing `order.placed` and `Retrying`. The check also proves the worker's Redis connection (`REDIS_URL` on the worker is the same as on the backend).
+
+### I. A suspended shop leaves the market
+1. Admin → **Vendors** → Vendor Two → **Suspend**.
+2. Shop: Vendor Two's product no longer shows, `https://<shop host>/kh/vendors/vendor-two` is a 404 (it can take up to 10 minutes: the shop's cache), and a cart that still holds it refuses checkout. The vendor's portal says "Your shop is paused". **Reactivate** it afterwards.
+
+**Reply with:** one line each for D to I, e.g. "E: tracking shown, F: payouts match, G: refund held, H: vendor orders appeared after the worker started, I: shop hidden", or what went wrong at which step.
+
 ---
 
 ## Step 7: What I check from here
@@ -436,7 +479,7 @@ With your hosts, the `pk_…` key and the order numbers, I check:
 | `/store/products` with your key | both vendors' approved products, nothing still waiting for approval |
 | `/store/vendors/vendor-one` | the vendor's shop page data |
 | `https://<shop host>/kh` and a product page | render, with "Sold by" |
-| `https://<portal host>/login` | 200; headers as the shop |
+| `https://<portal host>/login` | 200; `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, no `x-powered-by` (the portal sends no `Content-Security-Policy`) |
 | CORS | the API accepts the shop's origin and the portal's, refuses a foreign one |
 | `https://<shop host>/` headers | `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, no `x-powered-by` (P1-30) |
 | `/admin/customers/x/account` without sign-in | 401 (the customer tools are live, P1-26) |
@@ -553,7 +596,7 @@ Production is a **separate Dokploy project `marketplace`**, built with the steps
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host, a production Google client if Google sign-in is on. Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/marketplace` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-203), Branch `release/marketplace` on every app.
 2. Set up the backup (Backups A–B, Prefix `marketplace`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.

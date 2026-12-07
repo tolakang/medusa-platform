@@ -19,4 +19,8 @@ export const Invoice = model
     issued_at: model.dateTime(),
     due_at: model.dateTime(),
   })
-  .indexes([{ on: ["order_id"], unique: true }]);
+  .indexes([
+    { on: ["order_id"], unique: true },
+    // F-232 (audit WA10): a company admin's invoice list.
+    { on: ["company_id"] },
+  ]);

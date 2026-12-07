@@ -7,6 +7,7 @@ import {
   defaultCommissionRate,
   groupPayouts,
   isPayoutDay,
+  payoutPhase,
   payoutCutoff,
   payoutDay,
   payoutPeriod,
@@ -50,6 +51,21 @@ describe("vendor commission rules", () => {
     expect(payoutCutoff(day).toISOString()).toBe("2026-12-01T00:00:00.000Z")
     expect(payoutPeriod(day)).toBe("2026-11")
     expect(payoutPeriod(new Date("2027-01-01T00:00:00Z"))).toBe("2026-12")
+  })
+
+  it("runs on the payout day and two days after, checks on the next (F-190)", () => {
+    const at = (day: number) => new Date(Date.UTC(2026, 11, day, 2))
+    const env = { MARKETPLACE_PAYOUT_DAY: "10" }
+    expect([9, 10, 11, 12, 13, 14].map((d) => payoutPhase(at(d), env))).toEqual([
+      "none",
+      "run",
+      "run",
+      "run",
+      "check",
+      "none",
+    ])
+    expect(payoutPhase(at(1), {})).toBe("run")
+    expect(payoutPhase(at(4), {})).toBe("check")
   })
 
   it("groups commissions into one payout per vendor and currency", () => {

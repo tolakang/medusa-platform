@@ -8,7 +8,7 @@
 #   Environment -> Build-time Arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
 #   Domain -> port 8000
-#   Full steps: marketplace/README.md (Dokploy).
+#   Full steps: marketplace/DOKPLOY_STAGING.md (setup from zero) and marketplace/README.md.
 #
 # NEXT_PUBLIC_* values are baked into the JS bundle at build time, so
 # changing one requires a rebuild (Dokploy: Rebuild).
