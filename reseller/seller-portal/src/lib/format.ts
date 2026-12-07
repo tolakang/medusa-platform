@@ -95,8 +95,33 @@ export function saleAmount(order: SaleLike): number {
 /** No commission row: the order came in while the shop wasn't active. */
 export const NO_COMMISSION_LABEL = "None (your shop wasn't active then)"
 
-/** The seller's shop address, or null before the shop owner sets a domain. */
-export const shopUrl = (domain: string | null | undefined) => (domain ? `https://${domain}` : null)
+/**
+ * The seller's shop address to share. With a domain: https://<domain>. Without
+ * one (SELLER_RESOLVE_MODE=path on the shop): the shop's own link
+ * <STOREFRONT_URL>/api/seller/<handle>, which opens the shop as this seller
+ * (F-221). Null when there is neither a domain nor a usable STOREFRONT_URL.
+ */
+export function shopUrl(
+  domain: string | null | undefined,
+  handle?: string | null,
+  storefrontUrl?: string | null
+): string | null {
+  if (domain) {
+    return `https://${domain}`
+  }
+  if (!handle || !storefrontUrl?.trim()) {
+    return null
+  }
+  try {
+    const base = new URL(storefrontUrl.trim())
+    if (base.protocol !== "https:" && base.protocol !== "http:") {
+      return null
+    }
+    return `${base.origin}/api/seller/${encodeURIComponent(handle)}`
+  } catch {
+    return null
+  }
+}
 
 /** A plain-words label for a commission status. */
 export function commissionLabel(status: string): string {
