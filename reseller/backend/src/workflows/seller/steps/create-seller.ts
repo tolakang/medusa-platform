@@ -34,10 +34,7 @@ export const createSellerStep = createStep(
     // Two requests at once both pass the check above; the unique index (F-215)
     // stops the second (the module service answers "Seller with email: …,
     // already exists", 400), which gets the same 422 message as the check.
-    let seller: Awaited<ReturnType<typeof sellers.createSellers>>
-    try {
-      seller = await sellers.createSellers({ ...input, email })
-    } catch (error) {
+    const seller = await sellers.createSellers({ ...input, email }).catch((error: unknown) => {
       if (/already exists|unique|duplicate/i.test(error instanceof Error ? error.message : String(error))) {
         throw new MedusaError(
           MedusaError.Types.DUPLICATE_ERROR,
@@ -45,7 +42,7 @@ export const createSellerStep = createStep(
         )
       }
       throw error
-    }
+    })
     return new StepResponse(seller, seller.id)
   },
   async (sellerId: string | undefined, { container }) => {
