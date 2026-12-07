@@ -3,7 +3,7 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { requireCompanyMember } from "../../../../utils/b2b-access";
+import { assertSoldCurrency, requireCompanyMember } from "../../../../utils/b2b-access";
 import { updateCompaniesWorkflow } from "../../../../workflows/company/workflows";
 import { storeCompanyFields } from "../query-config";
 import { StoreUpdateCompanyType } from "../validators";
@@ -38,6 +38,7 @@ export const POST = async (
     { admin: true }
   );
   const id = member.employee.company.id;
+  await assertSoldCurrency(req.scope, req.validatedBody.currency_code);
 
   await updateCompaniesWorkflow.run({
     input: { id, ...req.validatedBody },

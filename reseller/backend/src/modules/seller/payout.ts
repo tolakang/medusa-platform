@@ -14,6 +14,27 @@ export const isPayoutDay = (
   env: Record<string, string | undefined> = process.env
 ) => now.getUTCDate() === payoutDay(env)
 
+/** Days after the payout day on which the batch still runs (F-213). */
+export const PAYOUT_CATCH_UP_DAYS = 2
+
+/**
+ * What the daily job does at `now` (same shape as Marketplace's, F-190):
+ * `run` on the payout day and the two days after it, so a worker that was
+ * down on the day still approves the month (the run is safe to repeat: an
+ * approved commission is not approved again), `check` on the day after that
+ * (tell the staff if due commissions are still pending), else `none`.
+ */
+export function payoutPhase(
+  now: Date,
+  env: Record<string, string | undefined> = process.env
+): "run" | "check" | "none" {
+  const since = now.getUTCDate() - payoutDay(env)
+  if (since >= 0 && since <= PAYOUT_CATCH_UP_DAYS) {
+    return "run"
+  }
+  return since === PAYOUT_CATCH_UP_DAYS + 1 ? "check" : "none"
+}
+
 /** Commissions recorded before this moment (the 1st of now's month, UTC) are due. */
 export const payoutCutoff = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
@@ -45,7 +66,7 @@ export type NetLine = DueLine & { adjustment: number; net: number }
  * Adjustments in a currency with no commissions to pay wait.
  */
 export function netPayoutLines(
-  commissions: { seller_id: string; currency_code: string; amount: number | string }[],
+  commissions: { seller_id: string; currency_code: string; amount: number | string; count?: number }[],
   adjustments: { seller_id: string; currency_code: string; amount: number | string }[]
 ): NetLine[] {
   const adjusted = new Map(
@@ -63,7 +84,8 @@ export function netPayoutLines(
 
 /** What each seller is owed, per currency, from a list of commissions. */
 export function summarizeBySeller(
-  commissions: { seller_id: string; currency_code: string; amount: number | string }[]
+  // `count` (F-216): a row that is already a sum of that many commissions.
+  commissions: { seller_id: string; currency_code: string; amount: number | string; count?: number }[]
 ): DueLine[] {
   const lines = new Map<string, DueLine>()
   // Summed exactly, rounded once per line (rounding each step drifts).
@@ -79,7 +101,7 @@ export function summarizeBySeller(
     const sum = MathBN.add(sums.get(key) ?? 0, commission.amount)
     sums.set(key, sum)
     line.amount = roundToCurrency(sum, commission.currency_code)
-    line.count += 1
+    line.count += commission.count ?? 1
     lines.set(key, line)
   }
   return [...lines.values()].sort(

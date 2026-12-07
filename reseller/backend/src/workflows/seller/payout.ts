@@ -17,7 +17,7 @@ import {
  */
 export const sellerPayoutBatchWorkflow = createWorkflow(
   "seller-payout-batch",
-  function (input: { cutoff: Date; seller_id?: string }) {
+  function (input: { cutoff: Date; seller_id?: string; approved_by?: string }) {
     // The same per-order locks as refunds (REVIEW_FIXES B10).
     const keys = payoutLockKeysStep(
       transform(input, (input) => ({
@@ -54,6 +54,7 @@ export const markSellerPayoutPaidWorkflow = createWorkflow(
     currency_code?: string
     paid_at: Date
     reference?: string | null
+    created_by?: string
   }) {
     const keys = payoutLockKeysStep(
       transform(input, (input) => ({

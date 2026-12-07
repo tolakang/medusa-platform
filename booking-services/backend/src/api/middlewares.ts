@@ -59,6 +59,7 @@ import {
   lockAfterFailedSignIns,
   googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
+import { lowercaseAuthEmail } from '@medusa-platform/medusa-core/api/auth-email'
 import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { readOptionalCustomer, requireTicketOrderAccess } from './ticket-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
@@ -297,12 +298,12 @@ export default defineMiddlewares({
       // as customers.
       method: ['POST'],
       matcher: '/auth/provider/emailpass/register',
-      middlewares: [limitPerIp('provider_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
+      middlewares: [lowercaseAuthEmail, limitPerIp('provider_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
     },
     {
       method: ['POST'],
       matcher: '/auth/provider/emailpass',
-      middlewares: [limitPerIp('provider_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('provider')],
+      middlewares: [lowercaseAuthEmail, limitPerIp('provider_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('provider')],
     },
     {
       method: ['POST'],
@@ -312,7 +313,7 @@ export default defineMiddlewares({
     {
       method: ['POST'],
       matcher: '/auth/provider/emailpass/reset-password',
-      middlewares: [limitPerIp('provider_password_reset', AUTH_LIMITS.password_reset, 60)],
+      middlewares: [lowercaseAuthEmail, limitPerIp('provider_password_reset', AUTH_LIMITS.password_reset, 60)],
     },
     {
       // A signed-in customer cancels their booking (TASKS P3-10).
@@ -499,7 +500,7 @@ export default defineMiddlewares({
       // One verification email per address every 2 minutes.
       method: ['POST'],
       matcher: '/auth/verification/request',
-      middlewares: [limitPerIp('verification', AUTH_LIMITS.verification, 60), limitVerificationEmails],
+      middlewares: [lowercaseAuthEmail, limitPerIp('verification', AUTH_LIMITS.verification, 60), limitVerificationEmails],
     },
     {
       method: ['POST'],

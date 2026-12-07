@@ -314,6 +314,15 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_domain_unique\" ON \"seller\" (\"domain\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_seller_email_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_email_unique\" ON \"seller\" (\"email\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "seller_pkey",
           "columnNames": [
             "id"
@@ -580,6 +589,24 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_adjustment_deleted_at\" ON \"seller_adjustment\" (\"deleted_at\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_seller_adjustment_seller_id_status",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_adjustment_seller_id_status\" ON \"seller_adjustment\" (\"seller_id\", \"status\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_seller_adjustment_commission_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_adjustment_commission_id\" ON \"seller_adjustment\" (\"commission_id\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "seller_adjustment_pkey",
           "columnNames": [
             "id"
@@ -741,6 +768,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "refunded_total": {
           "name": "refunded_total",
@@ -934,6 +977,15 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_commission_order_id_unique\" ON \"seller_commission\" (\"order_id\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_seller_commission_status_created_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_commission_status_created_at\" ON \"seller_commission\" (\"status\", \"created_at\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "seller_commission_pkey",
           "columnNames": [
             "id"
@@ -1102,6 +1154,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "seller_id": {
           "name": "seller_id",
           "type": "text",
@@ -1235,6 +1303,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_payout_deleted_at\" ON \"seller_payout\" (\"deleted_at\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_seller_payout_seller_id_reference_currency_code_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_payout_seller_id_reference_currency_code_unique\" ON \"seller_payout\" (\"seller_id\", \"reference\", \"currency_code\") WHERE reference IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "seller_payout_pkey",

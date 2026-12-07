@@ -24,21 +24,22 @@ test("@smoke a customer signs in, changes the time of a booking and cancels it",
   await checkA11y(page, "account bookings")
   await expectNoHorizontalScroll(page, "account bookings")
 
-  // Change the time: the first free time on this or a later day.
+  // Change the time: a free time on a later day (the next day, or the next
+  // open one), so it is never the booking's own time, whatever today is.
   const before = await row.innerText()
   await row.getByTestId("booking-change").click()
   const change = row.getByTestId("booking-change-time")
   const times = change.getByTestId("booking-new-time")
   await change.getByRole("button", { name: "Show times" }).click()
-  for (let day = 1; day <= 7 && !(await times.first().isVisible({ timeout: 4000 }).catch(() => false)); day++) {
-    const input = change.getByLabel("New day")
+  const input = change.getByLabel("New day")
+  for (let day = 1; day <= 7; day++) {
     const [y, m, d] = (await input.inputValue()).split("-").map(Number)
-    const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
-    await input.fill(next)
+    await input.fill(new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10))
+    if (await times.first().isVisible({ timeout: 4000 }).catch(() => false)) break
   }
   await expect(times.first()).toBeVisible()
   await expectNoHorizontalScroll(page, "account bookings, change time open")
-  await times.first().click()
+  await times.nth(Math.floor(Math.random() * (await times.count()))).click()
   await expectNoHorizontalScroll(page, "account bookings, new time chosen")
   await change.getByTestId("booking-move-confirm").click()
   await expect(page.getByTestId("booking-notice")).toHaveText("Moved to the new time.")

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Shell } from "@/components/shell";
+import { Pager, Shell } from "@/components/shell";
 import { day, money } from "@/lib/format";
 import { requireVendor, vendorGet } from "@/lib/server/vendor";
 import { ProductForm } from "./product-form";
@@ -30,7 +30,14 @@ const STATUS_TEXT: Record<Product["status"], string> = {
 
 // TASKS P6-09: the vendor's products (GET /vendors/products) and a form to add
 // one (P6-04).
-export default async function ProductsPage() {
+const PAGE = 50;
+
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const page = Math.max(1, Number((await searchParams).page) || 1);
   const { token, vendor } = await requireVendor();
   if (vendor.status !== "active") {
     // Shell shows the review / paused screen (no data to load).
@@ -40,10 +47,11 @@ export default async function ProductsPage() {
       </Shell>
     );
   }
-  const { products, currencies } = await vendorGet<{ products: Product[]; currencies?: string[] }>(
-    token,
-    "/vendors/products",
-  );
+  const { products, currencies, count } = await vendorGet<{
+    products: Product[];
+    currencies?: string[];
+    count: number;
+  }>(token, `/vendors/products?limit=${PAGE}&offset=${(page - 1) * PAGE}`);
   return (
     <Shell vendor={vendor} active="/products">
       <ProductForm currencies={currencies ?? []} />
@@ -116,6 +124,9 @@ export default async function ProductsPage() {
                 })}
               </tbody>
             </table>
+            {count > PAGE && (
+              <Pager path="/products" page={page} count={count} limit={PAGE} />
+            )}
           </>
         ) : (
           <p className="text-sm text-ui-fg-subtle">

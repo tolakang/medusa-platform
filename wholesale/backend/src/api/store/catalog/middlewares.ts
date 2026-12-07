@@ -70,7 +70,57 @@ const buyersOnlyForProducts = (
   );
 };
 
+// Categories (F-232, audit WA5): core lets `/store/product-categories` return
+// `products`, `products.variants`, ... so a guest with only the publishable
+// key read every product title and every variant's id, SKU and metadata
+// (`min_order_quantity`). The page itself must stay open (the sign-in page's
+// footer lists categories), so for anyone but an approved buyer the product
+// fields are dropped from `fields` before core reads them, instead of
+// refusing the request.
+const PRODUCT_FIELD = /(^|[.*+-])products(\.|$)/;
+
+export const withoutProductFields = (fields: string) =>
+  fields
+    .split(",")
+    .map((field) => field.trim())
+    .filter((field) => field && !PRODUCT_FIELD.test(field))
+    .join(",");
+
+const categoriesWithoutProductsForGuests = async (
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  if (!catalogLoginRequired() || !asksForProducts(req)) {
+    return next();
+  }
+  const customerId = (req as AuthenticatedMedusaRequest).auth_context?.actor_id;
+  const buyer = customerId ? await loadBuyer(req.scope, customerId) : null;
+  if (buyer?.employee?.company?.status === "approved") {
+    return next();
+  }
+  const kept = withoutProductFields(String(req.query.fields ?? ""));
+  // Core reads `req.query` (already parsed and kept on the request).
+  const query = req.query as Record<string, unknown>;
+  if (kept) {
+    query.fields = kept;
+  } else {
+    delete query.fields;
+  }
+  next();
+};
+
 export const storeCatalogMiddlewares: MiddlewareRoute[] = [
+  {
+    method: "ALL" as const,
+    matcher: "/store/product-categories*",
+    middlewares: [
+      authenticate("customer", ["session", "bearer"], {
+        allowUnauthenticated: true,
+      }),
+      categoriesWithoutProductsForGuests,
+    ],
+  },
   ...[
     "/store/products*",
     "/store/product-variants*",

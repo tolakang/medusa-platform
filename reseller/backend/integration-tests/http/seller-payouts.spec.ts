@@ -3,8 +3,9 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import SellerModuleService from "../../src/modules/seller/service"
 import { sellerPayoutBatchWorkflow } from "../../src/workflows/seller/payout"
+import { DUPLICATE_REFERENCE_MESSAGE } from "../../src/workflows/seller/steps/payout"
 import { adjustSellerCommissionWorkflow } from "../../src/workflows/seller/adjust-commission"
-import sellerPayoutBatch from "../../src/jobs/seller-payout-batch"
+import sellerPayoutBatch, { PAYOUT_NOT_RUN_MESSAGE, runSellerPayoutBatch } from "../../src/jobs/seller-payout-batch"
 
 jest.setTimeout(120 * 1000)
 
@@ -14,6 +15,7 @@ medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     describe("seller payouts (TASKS P5-05)", () => {
       let admin: { headers: Record<string, string> }
+      let adminId: string
       const sellers = () => getContainer().resolve<SellerModuleService>(SELLER_MODULE)
       const pause = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -41,6 +43,7 @@ medusaIntegrationTestRunner({
         const container = getContainer()
         const email = "admin@shop.test"
         const user = await container.resolve(Modules.USER).createUsers({ email })
+        adminId = user.id
         await container.resolve(Modules.AUTH).createAuthIdentities({
           provider_identities: [{ provider: "emailpass", entity_id: email }],
           app_metadata: { user_id: user.id },
@@ -209,6 +212,43 @@ medusaIntegrationTestRunner({
         expect(await statusOf(sokPending.id)).toEqual("approved")
       })
 
+      it("F-214: payouts and early approvals record the admin; a reference is used once", async () => {
+        const sok = await seller("sok")
+        const early = await commission(sok.id, 10)
+        const batch = await commission(sok.id, 6)
+        const khr = await commission(sok.id, 3000, { currency_code: "khr" })
+        await pause()
+        // The payout day approves on its own: nobody to record.
+        await sellerPayoutBatchWorkflow(getContainer()).run({ input: { cutoff: new Date() } })
+        expect((await sellers().listSellerCommissions({ id: batch.id }))[0].approved_by).toBeNull()
+        // "Approve now" by an admin.
+        const later = await commission(sok.id, 4)
+        await pause()
+        await api.post(`/admin/sellers/${sok.id}/payouts/approve`, {}, admin)
+        expect((await sellers().listSellerCommissions({ id: later.id }))[0].approved_by).toEqual(adminId)
+        expect(await statusOf(early.id)).toEqual("approved")
+
+        const paid = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: " ABA-1 " }, admin)
+        expect(paid.data.paid).toEqual(4)
+        // Two currencies, one transfer reference.
+        expect(paid.data.payouts).toHaveLength(2)
+        const history = (await api.get("/admin/seller-payouts", admin)).data.history
+        expect(history).toHaveLength(2)
+        for (const row of history) {
+          expect(row).toEqual(expect.objectContaining({ reference: "ABA-1", created_by: adminId }))
+        }
+        expect(await statusOf(khr.id)).toEqual("paid")
+
+        // The same reference again, for new commissions, is refused and changes nothing.
+        const more = await commission(sok.id, 2, { status: "approved" })
+        const again = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: "ABA-1" }, admin).catch((e) => e.response)
+        expect(again.status).toEqual(422)
+        expect(again.data.message).toEqual(DUPLICATE_REFERENCE_MESSAGE)
+        expect(await statusOf(more.id)).toEqual("approved")
+        const ok = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: "ABA-2" }, admin)
+        expect(ok.data.paid).toEqual(1)
+      })
+
       it("refuses an unknown seller, a bad body and non-admins", async () => {
         const call = (p: Promise<any>) => p.then((r) => r, (e) => e.response)
         expect((await call(api.post("/admin/sellers/sel_missing/payouts", {}, admin))).status).toEqual(404)
@@ -240,7 +280,8 @@ medusaIntegrationTestRunner({
 
         const original = process.env.RESELLER_PAYOUT_DAY
         try {
-          process.env.RESELLER_PAYOUT_DAY = String(today === 1 ? 2 : 1)
+          // A day more than the catch-up window away from today (F-213).
+          process.env.RESELLER_PAYOUT_DAY = String(today <= 14 ? today + 10 : today - 10)
           await sellerPayoutBatch(getContainer())
           expect(await statusOf(lastMonth.id)).toEqual("pending")
 
@@ -248,6 +289,48 @@ medusaIntegrationTestRunner({
           await sellerPayoutBatch(getContainer())
           expect(await statusOf(lastMonth.id)).toEqual("approved")
           expect(await statusOf(thisMonth.id)).toEqual("pending")
+        } finally {
+          process.env.RESELLER_PAYOUT_DAY = original
+        }
+      })
+
+      it("F-213: a missed payout day is made up on the next two days, and the day after alerts if commissions are still pending", async () => {
+        const sok = await seller("sok")
+        const held = await sellers().createSellers({
+          handle: "held",
+          name: "held",
+          email: "held@seller.test",
+          status: "active",
+          payout_hold: true,
+        })
+        const due = await commission(sok.id, 10)
+        const onHold = await commission(held.id, 5)
+        const db = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+        for (const id of [due.id, onHold.id]) {
+          await db.raw("update seller_commission set created_at = ? where id = ?", ["2000-01-15T00:00:00Z", id])
+        }
+        const original = process.env.RESELLER_PAYOUT_DAY
+        process.env.RESELLER_PAYOUT_DAY = "10"
+        const at = (day: number) => new Date(Date.UTC(2026, 11, day, 2))
+        try {
+          // Before the payout day: nothing.
+          expect(await runSellerPayoutBatch(getContainer(), at(9))).toEqual("none")
+          expect(await statusOf(due.id)).toEqual("pending")
+          // The worker was down on the 10th and the 11th; the 12th makes it up.
+          expect(await runSellerPayoutBatch(getContainer(), at(12))).toEqual("run")
+          expect(await statusOf(due.id)).toEqual("approved")
+          expect(await statusOf(onHold.id)).toEqual("pending")
+          // Again: nothing changes.
+          await runSellerPayoutBatch(getContainer(), at(12))
+          expect(await statusOf(due.id)).toEqual("approved")
+          // The 13th: only a held seller's commission is pending, so no alert.
+          expect(await runSellerPayoutBatch(getContainer(), at(13))).toEqual("check")
+          // Another due commission left pending (as if the batch never ran) alerts.
+          const missed = await commission(sok.id, 3)
+          await db.raw("update seller_commission set created_at = ? where id = ?", ["2000-01-16T00:00:00Z", missed.id])
+          await expect(runSellerPayoutBatch(getContainer(), at(13))).rejects.toThrow(PAYOUT_NOT_RUN_MESSAGE(1))
+          // Two days past the window nothing runs.
+          expect(await runSellerPayoutBatch(getContainer(), at(14))).toEqual("none")
         } finally {
           process.env.RESELLER_PAYOUT_DAY = original
         }

@@ -72,6 +72,13 @@ export async function signup(_currentState: unknown, formData: FormData) {
     company_name: formData.get("company_name") as string,
   }
 
+  // Set once the customer exists and is signed in: a failure after that must
+  // say so, because signing up again would answer "email already exists"
+  // (TASKS F-241). The account page lets them join or create a company.
+  let accountMade = false
+  const afterAccount = (reason: string) =>
+    `Your account was created, but the company step failed: ${reason.replace(/\.?$/, ".")} You are signed in: join or create your company on your account page.`
+
   try {
     const token = await sdk.auth.register("customer", "emailpass", {
       email: customerForm.email,
@@ -93,6 +100,7 @@ export async function signup(_currentState: unknown, formData: FormData) {
 
 
     await setAuthToken(loginToken as string)
+    accountMade = true
 
     // A colleague's join code (REVIEW_FIXES B14): join that company instead
     // of creating one.
@@ -100,7 +108,7 @@ export async function signup(_currentState: unknown, formData: FormData) {
     if (joinCode) {
       const joined = await joinCompany(joinCode)
       if (joined.error) {
-        return joined.error
+        return afterAccount(joined.error)
       }
       const customerTag = await getCacheTag("customers")
       revalidateTag(customerTag, { expire: 0 })
@@ -136,7 +144,9 @@ export async function signup(_currentState: unknown, formData: FormData) {
     }
   } catch (error: any) {
     console.log("error", error)
-    return error.toString()
+    return accountMade
+      ? afterAccount(error?.message || "please try again.")
+      : error.toString()
   }
 }
 
@@ -149,7 +159,7 @@ export async function login(_currentState: unknown, formData: FormData) {
       .login("customer", "emailpass", { email, password })
       .then(async (token) => {
         track("customer_logged_in")
-        setAuthToken(token as string)
+        await setAuthToken(token as string)
 
         const [customerCacheTag, productsCacheTag, cartsCacheTag] =
           await Promise.all([
@@ -163,7 +173,10 @@ export async function login(_currentState: unknown, formData: FormData) {
         const customer = await retrieveCustomer()
         const cart = await retrieveCart()
 
-        if (customer?.employee?.company_id) {
+        // Only when there is a cart: a buyer who signs in with none (the
+        // usual case here) used to get "No existing cart found" as the
+        // sign-in message (TASKS F-241).
+        if (cart && customer?.employee?.company_id) {
           await updateCart({
             metadata: {
               ...cart?.metadata,

@@ -41,6 +41,7 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
   if (!isValidPhone(text(form, "phone"))) {
     return { error: PHONE_MESSAGE }
   }
+  const currentPassword = text(form, "current_password")
   const result = await backendFetch<{ seller?: { phone?: string | null } }>("/sellers/me", {
     token,
     method: "POST",
@@ -51,6 +52,8 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
       payout_bank_name: text(form, "payout_bank_name"),
       payout_account_name: text(form, "payout_account_name"),
       payout_account_number: text(form, "payout_account_number"),
+      // Only needed when the payout details change (F-218).
+      ...(currentPassword ? { current_password: currentPassword } : {}),
     },
   })
   if (!result.ok) {

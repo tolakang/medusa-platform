@@ -201,7 +201,9 @@ medusaIntegrationTestRunner({
         expect(
           (await call(api.post("/vendors", { name: "X", status: "active" }, two))).status
         ).toBe(400)
-        expect((await call(api.post("/vendors", { name: "!!!" }, two))).status).toBe(400)
+        // A name with no letters or digits now gets a generated handle (F-192),
+        // so only an empty name is refused.
+        expect((await call(api.post("/vendors", { name: "   " }, two))).status).toBe(400)
 
         const taken = await call(api.post("/vendors", { name: "Shop", handle: "shop" }, two))
         expect(taken.status).toBe(422)

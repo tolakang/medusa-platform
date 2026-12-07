@@ -16,4 +16,7 @@ export const Approval = model.define("approval", {
   // quoted cart's quote total). It only covers an order up to that total;
   // null (approvals from before 2026-11-25) covers any total.
   covered_total: model.bigNumber().nullable(),
-});
+}).indexes([
+  // F-232 (audit WA10): read for every cart hook and at checkout.
+  { on: ["cart_id"] },
+]);
