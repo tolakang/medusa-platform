@@ -63,11 +63,13 @@ export async function listSlots(
 }
 
 // When each of the cart's holds runs out, by booking id (GET
-// /store/booking/cart), for the countdown on booking lines.
-export async function listCartHolds(): Promise<Record<string, string>> {
+// /store/booking/cart), for the countdown on booking lines. `serverNow` is the
+// shop server's clock when the answer was made, so the countdown doesn't
+// depend on the visitor's own clock (F-180).
+export async function listCartHolds(): Promise<{ holds: Record<string, string>; serverNow: number }> {
   const cartId = await getCartId()
   if (!cartId) {
-    return {}
+    return { holds: {}, serverNow: Date.now() }
   }
   return sdk.client
     .fetch<{ holds: { booking_id: string; hold_expires_at: string }[] }>("/store/booking/cart", {
@@ -75,8 +77,8 @@ export async function listCartHolds(): Promise<Record<string, string>> {
       headers: await getAuthHeaders(),
       cache: "no-store",
     })
-    .then((r) => Object.fromEntries(r.holds.map((h) => [h.booking_id, h.hold_expires_at])))
-    .catch(() => ({}))
+    .then((r) => ({ holds: Object.fromEntries(r.holds.map((h) => [h.booking_id, h.hold_expires_at])), serverNow: Date.now() }))
+    .catch(() => ({ holds: {}, serverNow: Date.now() }))
 }
 
 export async function addBookingToCart(input: {

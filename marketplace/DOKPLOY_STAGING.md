@@ -301,6 +301,7 @@ NEXT_PUBLIC_DEFAULT_REGION=kh
 NEXT_PUBLIC_SHOP_NAME=<your shop's name>
 NEXT_PUBLIC_MANUAL_PAYMENT_LABEL= # empty = "Pay later (cash or bank transfer)"
 NEXT_PUBLIC_CONTACT_URL=          # e.g. https://t.me/<shop>, or empty
+NEXT_PUBLIC_VENDOR_PORTAL_URL=    # https://<portal host> (step 5b), shows "Sell on <shop>" in the footer; empty = no link
 NEXT_PUBLIC_STRIPE_KEY=
 NEXT_PUBLIC_CAPTCHA_PROVIDER=     # P1-21: same as the backend's CAPTCHA_PROVIDER, or empty
 NEXT_PUBLIC_CAPTCHA_SITE_KEY=     # recaptcha: key ID; turnstile: site key
@@ -361,8 +362,9 @@ MEDUSA_BACKEND_URL=https://<api host>
 COOKIE_SECRET=<G>
 SHOPPER_IP_SECRET=<E>
 CLIENT_IP_HEADER=
+NEXT_PUBLIC_BASE_URL=https://<portal host>
 ```
-→ **Save**. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the vendor portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each vendor's own IP.
+→ **Save**. `NEXT_PUBLIC_BASE_URL` is the portal's own public address: it is a runtime variable (not a build argument) and the portal builds its sign-out and sign-in redirects from it. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the vendor portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each vendor's own IP.
 
 ### C. Domain and Swarm settings
 1. **Domains** → **Add Domain**: `<portal host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.

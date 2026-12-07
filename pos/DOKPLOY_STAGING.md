@@ -392,7 +392,7 @@ STOREFRONT_LOCALES=
 4. **Watch Paths:** `pos/pos-app/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`.
 
 ### B. Environment
-1. **Build Time Arguments:** leave empty. The Dockerfile declares `NEXT_PUBLIC_MEDUSA_BACKEND_URL` and `NEXT_PUBLIC_BASE_URL`, but both are optional: the till's server uses the runtime `MEDUSA_BACKEND_URL` first (`src/lib/server/medusa.ts`). Values put only under Build Time Arguments are empty in the running container.
+1. **Build Time Arguments:** leave empty. The Dockerfile declares `NEXT_PUBLIC_MEDUSA_BACKEND_URL`, which is optional: the till's server uses the runtime `MEDUSA_BACKEND_URL` first (`src/lib/server/medusa.ts`). Values put only under Build Time Arguments are empty in the running container.
 2. **Environment Variables:**
    ```
    NODE_ENV=production

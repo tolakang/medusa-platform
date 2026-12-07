@@ -4,6 +4,7 @@ export default function Loading() {
   return (
     <div
       className="flex w-full flex-col gap-y-6 animate-pulse"
+      role="status"
       aria-busy="true"
       aria-label="Loading your account"
       data-testid="account-loading"
