@@ -48,18 +48,20 @@ export type VendorOrder = {
   } | null;
 };
 
-const PAGE = 50;
-
 // TASKS P6-09: the vendor's orders (its child orders of each checkout, P6-05)
-// with the delivery address and "Mark fulfilled" (P6-10).
+// with the delivery address and "Mark fulfilled" (P6-10). Twenty a page
+// (audit B, MB16): "All" asks the backend for one page (limit and offset;
+// `count` is the total) and "To fulfil" is filtered by the backend (`open=true`).
+const PAGE_SIZE = 20;
+
 export default async function OrdersPage({
   searchParams,
 }: {
   searchParams: Promise<{ show?: string; page?: string }>;
 }) {
-  const { show, page: pageParam } = await searchParams;
-  const open = show === "open";
-  const page = Math.max(1, Number(pageParam) || 1);
+  const query = await searchParams;
+  const open = query.show === "open";
+  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
   const { token, vendor } = await requireVendor();
   if (vendor.status !== "active") {
     // Shell shows the review / paused screen (no data to load).
@@ -69,16 +71,16 @@ export default async function OrdersPage({
       </Shell>
     );
   }
-  // One page at a time (F-190); the backend filters "to fulfil" itself.
-  const { orders, count, total, open_count: openCount } = await vendorGet<{
+  // One page at a time (F-190); the backend filters "to fulfil" itself
+  // (`open=true`) and `count` is the total of what it filtered.
+  const { orders, count } = await vendorGet<{
     orders: VendorOrder[];
     count: number;
-    total: number;
-    open_count: number;
-  }>(
-    token,
-    `/vendors/me/orders?limit=${PAGE}&offset=${(page - 1) * PAGE}${open ? "&open=true" : ""}`,
-  );
+  }>(token, "/vendors/me/orders", {
+    limit: String(PAGE_SIZE),
+    offset: String((page - 1) * PAGE_SIZE),
+    ...(open ? { open: "true" } : {}),
+  });
   return (
     <Shell vendor={vendor} active="/orders">
       <nav className="flex gap-2" aria-label="Show orders">
@@ -87,14 +89,14 @@ export default async function OrdersPage({
           aria-current={open ? "page" : undefined}
           className={open ? "btn-primary" : "btn-secondary"}
         >
-          To fulfil ({openCount})
+          To fulfil{open ? ` (${count})` : ""}
         </Link>
         <Link
           href="/orders"
           aria-current={open ? undefined : "page"}
           className={open ? "btn-secondary" : "btn-primary"}
         >
-          All ({total})
+          All{open ? "" : ` (${count})`}
         </Link>
       </nav>
       {orders.length ? (
@@ -178,12 +180,12 @@ export default async function OrdersPage({
           )}
         </p>
       )}
-      {count > PAGE && (
+      {count > PAGE_SIZE && (
         <Pager
           path="/orders"
           page={page}
           count={count}
-          limit={PAGE}
+          limit={PAGE_SIZE}
           extra={open ? "&show=open" : ""}
         />
       )}

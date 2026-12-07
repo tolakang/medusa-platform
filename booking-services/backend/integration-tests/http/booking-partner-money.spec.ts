@@ -95,7 +95,7 @@ medusaIntegrationTestRunner({
 
       // A paid (captured) order with one booking per given variant, each at
       // its own Monday hour.
-      const order = async (lines: { variantId: string; hour: number }[]) => {
+      const order = async (lines: { variantId: string; hour: number }[], capture = true) => {
         const cart = (await api.post("/store/carts", { region_id: regionId, email: "sok@example.com" }, store)).data.cart
         const bookingIds: string[] = []
         for (const l of lines) {
@@ -129,8 +129,17 @@ medusaIntegrationTestRunner({
           data: [o],
         } = await query().graph({ entity: "order", fields: ["id", "payment_collections.payments.id"], filters: { id: orderId } })
         const paymentId = o.payment_collections![0]!.payments![0]!.id
-        await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: paymentId } })
+        if (capture) {
+          await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: paymentId } })
+        }
         return { orderId, bookingIds, paymentId }
+      }
+      // The partner has done the booking (a payout waits for it, F-170).
+      const endBookings = async (ids: string[]) => {
+        const past = Date.now() - 2 * 24 * 3600_000
+        await booking().updateBookings(
+          ids.map((id, i) => ({ id, starts_at: new Date(past - 3600_000 * (i + 2)), ends_at: new Date(past - 3600_000 * (i + 1)) }))
+        )
       }
       const commissionsOf = (orderId: string, count: number) =>
         wait(
@@ -231,8 +240,9 @@ medusaIntegrationTestRunner({
 
       it("a refund the cancels don't explain holds the order's commissions until the admin settles them", async () => {
         const dara = await partner("dara@clinic.test", "Dara", 10)
-        const { orderId, paymentId } = await order([{ variantId: dara.variantId, hour: 2 }])
+        const { orderId, paymentId, bookingIds } = await order([{ variantId: dara.variantId, hour: 2 }])
         const [c] = await commissionsOf(orderId, 1)
+        await endBookings(bookingIds)
         await refundPaymentWorkflow(getContainer()).run({ input: { payment_id: paymentId, amount: 5, note: "Goodwill" } })
         const held = await wait(
           async () => (await booking().listBookingCommissions({ id: c.id }))[0],
@@ -255,13 +265,33 @@ medusaIntegrationTestRunner({
         expect(paid.result.map((p) => [p.provider_id, p.amount, p.count])).toEqual([[dara.id, 16.2, 1]])
       })
 
+      it("pays only commissions of paid orders and finished bookings (F-170)", async () => {
+        const dara = await partner("dara@clinic.test", "Dara", 10)
+        const unpaid = await order([{ variantId: dara.variantId, hour: 2 }], false)
+        const future = await order([{ variantId: dara.variantId, hour: 3 }])
+        await commissionsOf(unpaid.orderId, 1)
+        await commissionsOf(future.orderId, 1)
+        await endBookings(unpaid.bookingIds)
+        const cutoff = new Date(Date.now() + 60_000)
+        const run = (period: string) => createProviderPayoutsWorkflow(getContainer()).run({ input: { cutoff, period } })
+        // One order isn't paid, the other's booking is still to come: nothing.
+        expect((await run("2030-01")).result).toEqual([])
+        // Paid now: that one is due. The other waits for its booking to end.
+        const [pay] = (await query().graph({ entity: "order", fields: ["payment_collections.payments.id"], filters: { id: unpaid.orderId } })).data
+        await capturePaymentWorkflow(getContainer()).run({ input: { payment_id: pay.payment_collections![0]!.payments![0]!.id } })
+        expect((await run("2030-02")).result.map((p) => [p.provider_id, p.count])).toEqual([[dara.id, 1]])
+        await endBookings(future.bookingIds)
+        expect((await run("2030-03")).result.map((p) => [p.provider_id, p.count])).toEqual([[dara.id, 1]])
+      })
+
       it("makes one payout per partner and month, marked paid with a reference", async () => {
         const dara = await partner("dara@clinic.test", "Dara", 10)
-        const { orderId } = await order([
+        const { orderId, bookingIds } = await order([
           { variantId: dara.variantId, hour: 2 },
           { variantId: dara.variantId, hour: 3 },
         ])
         await commissionsOf(orderId, 2)
+        await endBookings(bookingIds)
         const cutoff = new Date(Date.now() + 60_000)
         // Not due yet before the cutoff.
         expect((await createProviderPayoutsWorkflow(getContainer()).run({ input: { cutoff: new Date(0), period: "2029-12" } })).result).toEqual([])
@@ -292,6 +322,8 @@ medusaIntegrationTestRunner({
 
         // A refund after the payout flags the commission for the admin.
         const bookingId = (await booking().listBookingCommissions({ order_id: orderId }))[0].booking_id
+        // (Its time is moved ahead so the cancel is still allowed.)
+        await booking().updateBookings({ id: bookingId, starts_at: new Date(Date.now() + 7 * 86_400_000), ends_at: new Date(Date.now() + 7 * 86_400_000 + 3600_000) })
         await cancelBookingWorkflow(getContainer()).run({ input: { booking_id: bookingId } })
         const [flagged] = await booking().listBookingCommissions({ booking_id: bookingId })
         expect([flagged.status, flagged.refund_review]).toEqual(["paid", "to_review"])

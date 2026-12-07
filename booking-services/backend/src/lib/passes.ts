@@ -12,6 +12,8 @@ export const passCreditsOf = (meta: Record<string, unknown> | null | undefined) 
 }
 export const PASS_NOT_FOUND_MESSAGE = "This pass was not found."
 export const PASS_EXPIRED_MESSAGE = "This pass has expired."
+// A pass of an unpaid (pay-later) or cancelled order can't pay for a booking yet (F-171).
+export const PASS_UNPAID_MESSAGE = "This pass has not been paid for yet."
 export const PASS_EMPTY_MESSAGE = "This pass has no credits left."
 export const PASS_SERVICE_MESSAGE = "This pass doesn't cover this service."
 

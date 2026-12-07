@@ -10,6 +10,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { bookingIdOf } from "../lib/booking-cart-rules"
+import { paidOrderIds } from "../lib/order-paid"
 import {
   commissionAmount,
   commissionBase,
@@ -267,10 +268,21 @@ const createPayoutsStep = createStep(
   "create-payouts",
   async (input: CreatePayoutsInput, { container }) => {
     const service = booking(container)
-    const due = await service.listBookingCommissions(
+    const pending = await service.listBookingCommissions(
       { status: "pending", created_at: { $lt: input.cutoff } },
-      { select: ["id", "order_id", "provider_id", "currency_code", "payout_amount", "refund_review"] }
+      { select: ["id", "order_id", "booking_id", "provider_id", "currency_code", "payout_amount", "refund_review"] }
     )
+    // Pay only what the shop has been paid for and the partner has done
+    // (F-170): the order's payments are captured and the booking has ended.
+    // The rest stays pending for a later run (a pay-later order, a booking
+    // not yet served), as Marketplace pays only captured, fulfilled orders.
+    const paid = await paidOrderIds(container, pending.map((c) => c.order_id))
+    const bookings = pending.length
+      ? await service.listBookings({ id: [...new Set(pending.map((c) => c.booking_id))] }, { select: ["id", "ends_at"] })
+      : []
+    const now = Date.now()
+    const ended = new Set(bookings.filter((b) => new Date(b.ends_at).getTime() <= now).map((b) => b.id))
+    const due = pending.filter((c) => paid.has(c.order_id) && ended.has(c.booking_id))
     // Hold a commission whose order has a refund the cancels don't explain,
     // unless the admin settled it.
     const refunded = await ordersWithUnexplainedRefund(

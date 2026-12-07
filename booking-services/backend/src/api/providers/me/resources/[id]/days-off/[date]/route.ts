@@ -1,3 +1,4 @@
+import { isCalendarDate } from "../../../../../../../lib/calendar-date"
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { removeBookingDayOffWorkflow } from "../../../../../../../workflows/provider-calendar"
@@ -7,7 +8,7 @@ import { assertOwnResource, assertPartner, ownResources } from "../../../../own"
 // takes bookings again.
 export const DELETE = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const providerId = req.auth_context.actor_id
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) {
+  if (!isCalendarDate(req.params.date)) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "The date must be YYYY-MM-DD.")
   }
   await assertPartner(req.scope, providerId)

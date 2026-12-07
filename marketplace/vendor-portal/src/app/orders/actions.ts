@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { backendFetch } from "@/lib/server/medusa"
-import { requireVendor } from "@/lib/server/vendor"
+import { actionFailure, requireVendor } from "@/lib/server/vendor"
 
 export type FulfilState = { error?: string; done?: boolean }
 
@@ -33,7 +33,7 @@ export async function fulfil(_: FulfilState, form: FormData): Promise<FulfilStat
     },
   })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/orders")
   revalidatePath("/")
