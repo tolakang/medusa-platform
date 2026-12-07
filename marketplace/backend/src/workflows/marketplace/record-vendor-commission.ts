@@ -105,6 +105,10 @@ export const cancelVendorCommissionStep = createStep(
     if (!commission) {
       return new StepResponse<CancelResult, string | null>({ action: "none" }, null)
     }
+    // Already cancelled: the event ran before (a retry, F-190); nothing to do.
+    if (commission.status === "cancelled") {
+      return new StepResponse<CancelResult, string | null>({ action: "cancelled", status: "cancelled" }, null)
+    }
     if (commission.status !== "pending") {
       container
         .resolve(ContainerRegistrationKeys.LOGGER)
