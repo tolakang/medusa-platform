@@ -15,6 +15,11 @@ export const ADMIN_VENDOR_FIELDS = [
   "status",
   "commission_rate",
   "created_at",
+  // Where the vendor is paid, and how to reach it (F-191).
+  "description",
+  "phone",
+  "telegram",
+  "payout_account",
   "admins.id",
   "admins.email",
   "admins.first_name",

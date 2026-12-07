@@ -21,7 +21,9 @@ type Payout = {
   status: string
   paid_at: string | null
   reference: string | null
-  vendor: { id: string; name: string }
+  // The account saved with the payout, and the vendor's account now (F-191).
+  payout_account: string | null
+  vendor: { id: string; name: string; payout_account?: string | null }
 }
 type Commission = {
   id: string
@@ -328,6 +330,17 @@ const VendorPayoutsPage = () => {
                   >
                     {open === p.id ? "▾" : "▸"} {p.vendor.name}
                   </button>
+                  <Text size="small" className="text-ui-fg-subtle">
+                    Pay to: {p.payout_account ?? p.vendor.payout_account ?? "no account given, ask the vendor"}
+                  </Text>
+                  {p.status === "pending" &&
+                    p.payout_account &&
+                    p.vendor.payout_account !== p.payout_account && (
+                      <Text size="small" className="text-ui-fg-error">
+                        The vendor changed its account after this payout was made (now:{" "}
+                        {p.vendor.payout_account ?? "none"}). Confirm with the vendor before paying.
+                      </Text>
+                    )}
                   {open === p.id && <PayoutDetail id={p.id} />}
                 </Table.Cell>
                 <Table.Cell>{p.period}</Table.Cell>

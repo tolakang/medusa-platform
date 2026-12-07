@@ -92,6 +92,71 @@ export async function requireOwnQuote(
   return quote;
 }
 
+/**
+ * F-232 (audit WA6): a buyer's message goes on a quote that is still open
+ * (a closed one is an order or over), and `item_id`, when given, must be a
+ * line of that quote's draft order.
+ */
+export async function assertQuoteAcceptsMessage(
+  container: MedusaContainer,
+  quoteId: string,
+  itemId: string | null | undefined
+) {
+  const {
+    data: [quote],
+  } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "quote",
+    fields: ["id", "status", "draft_order.items.id"],
+    filters: { id: quoteId },
+  });
+  if (!quote) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, `Quote id not found: ${quoteId}`);
+  }
+  if (!["pending_merchant", "pending_customer"].includes(quote.status as string)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "This quote is closed, so it takes no more messages."
+    );
+  }
+  if (itemId) {
+    const draft = (quote as { draft_order?: { items?: ({ id?: string } | null)[] } | null })
+      .draft_order;
+    const lines = (draft?.items ?? []).map((item) => item?.id);
+    if (!lines.includes(itemId)) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "That item isn't on this quote."
+      );
+    }
+  }
+}
+
+/** F-232 (audit WA11): a company's currency is one the shop sells in (a region's). */
+export async function assertSoldCurrency(
+  container: MedusaContainer,
+  currencyCode: string | null | undefined
+) {
+  if (!currencyCode) {
+    return;
+  }
+  const { data: regions } = await container
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({ entity: "region", fields: ["id", "currency_code"] });
+  const sold = regions.map((region) => String(region.currency_code).toLowerCase());
+  if (sold.length && !sold.includes(currencyCode.toLowerCase())) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `We don't sell in ${currencyCode.toUpperCase()}. Choose ${sold.map((c) => c.toUpperCase()).join(" or ")}.`
+    );
+  }
+}
+
+/** Warning for the log when sign-ups would be approved at once (F-232). */
+export const signUpApprovalWarning = (env: NodeJS.ProcessEnv = process.env) =>
+  env.WHOLESALE_REQUIRE_APPROVAL === undefined || env.WHOLESALE_REQUIRE_APPROVAL.trim() === ""
+    ? "WHOLESALE_REQUIRE_APPROVAL is not set: every company that signs up is approved at once and can see prices and order. Set it to true to approve companies in the admin, or to false to say that this is intended."
+    : null;
+
 /** New store sign-ups wait for the merchant when WHOLESALE_REQUIRE_APPROVAL=true. */
 export const signUpCompanyStatus = () =>
   process.env.WHOLESALE_REQUIRE_APPROVAL === "true" ? "pending" : "approved";

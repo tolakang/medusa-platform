@@ -35,6 +35,7 @@ import {
   requireStrongPassword,
   lockAfterFailedSignIns,
 } from '@medusa-platform/medusa-core/api/auth-guards'
+import { lowercaseAuthEmail } from '@medusa-platform/medusa-core/api/auth-email'
 import { posCors, requireCashier } from './pos-auth'
 import { orderTransferRoutes, requireOrderAccess } from '@medusa-platform/medusa-core/api/order-access'
 import { PostAdminCustomerBlock } from '@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators'
@@ -238,18 +239,18 @@ export default defineMiddlewares({
       // with an admin's invitation (/pos/cashiers/accept).
       method: ['POST'],
       matcher: '/auth/cashier/emailpass/register',
-      middlewares: [limitPerIp('cashier_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
+      middlewares: [lowercaseAuthEmail, limitPerIp('cashier_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
     },
     {
       method: ['POST'],
       matcher: '/auth/cashier/emailpass',
-      middlewares: [limitPerIp('cashier_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('cashier')],
+      middlewares: [lowercaseAuthEmail, limitPerIp('cashier_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('cashier')],
     },
     {
       // REVIEW_FIXES B17: the same limit as the seller and customer resets.
       method: ['POST'],
       matcher: '/auth/cashier/emailpass/reset-password',
-      middlewares: [limitPerIp('cashier_password_reset', AUTH_LIMITS.password_reset, 60)],
+      middlewares: [lowercaseAuthEmail, limitPerIp('cashier_password_reset', AUTH_LIMITS.password_reset, 60)],
     },
     {
       method: ['POST'],

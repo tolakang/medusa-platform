@@ -20,6 +20,7 @@ import {
   requireStrongPassword,
   lockAfterFailedSignIns,
 } from '@medusa-platform/medusa-core/api/auth-guards'
+import { lowercaseAuthEmail } from '@medusa-platform/medusa-core/api/auth-email'
 import { requireSeller, sellerCors } from './seller-auth'
 import { PostSellerAccept, PostSellerProducts } from './sellers/validators'
 import { PostSellerMe } from './sellers/me/route'
@@ -150,17 +151,17 @@ export default defineMiddlewares({
       // invitation (/sellers/accept).
       method: ['POST'],
       matcher: '/auth/seller/emailpass/register',
-      middlewares: [limitPerIp('seller_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
+      middlewares: [lowercaseAuthEmail, limitPerIp('seller_signup', AUTH_LIMITS.signup, 60), requireStrongPassword],
     },
     {
       method: ['POST'],
       matcher: '/auth/seller/emailpass',
-      middlewares: [limitPerIp('seller_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('seller')],
+      middlewares: [lowercaseAuthEmail, limitPerIp('seller_login', AUTH_LIMITS.login, 60), lockAfterFailedSignIns('seller')],
     },
     {
       method: ['POST'],
       matcher: '/auth/seller/emailpass/reset-password',
-      middlewares: [limitPerIp('seller_password_reset', AUTH_LIMITS.password_reset, 60)],
+      middlewares: [lowercaseAuthEmail, limitPerIp('seller_password_reset', AUTH_LIMITS.password_reset, 60)],
     },
     {
       method: ['POST'],

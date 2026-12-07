@@ -67,6 +67,10 @@ if [ -n "$PK" ]; then
     C=$(get "${K[@]}" "$API/store/products?limit=5&region_id=$REGION&fields=id,title,*variants.calculated_price")
     N=$(jq '[.products[]? | select(any(.variants[]?; .calculated_price.calculated_amount != null))] | length' "$TMP/body" 2>/dev/null || echo 0)
     if [ "$C" = 401 ]; then note "store products 401 for guests (B2B shop)"
+      # F-232: a wholesale backend with WHOLESALE_REQUIRE_APPROVAL unset approves every
+      # company that signs up. The setting can't be read from outside; the
+      # backend logs a warning at boot when it is unset.
+      note "wholesale: check WHOLESALE_REQUIRE_APPROVAL is set (true: companies wait for approval); the backend logs '[wholesale] WHOLESALE_REQUIRE_APPROVAL is not set' at start when it is not"
     elif [ "$C" = 200 ] && [ "$N" -gt 0 ]; then ok "products with prices ($N of 5)"
     else bad "store products $C, $N with a price"; fi
     C=$(get "${K[@]}" -H "x-medusa-locale: km-KH" "$API/store/products?limit=1")

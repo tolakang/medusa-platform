@@ -20,7 +20,13 @@ export type StoreInvoice = {
   amount_due: number
 }
 
-export const listInvoices = async (): Promise<StoreInvoice[]> => {
+// `error` is set when the list couldn't be read: an empty list and a failed
+// read are different things for a company admin chasing an invoice
+// (TASKS F-241).
+export const listInvoices = async (): Promise<{
+  invoices: StoreInvoice[]
+  error?: string
+}> => {
   const headers = { ...(await getAuthHeaders()) }
 
   return sdk.client
@@ -29,6 +35,9 @@ export const listInvoices = async (): Promise<StoreInvoice[]> => {
       headers,
       cache: "no-store",
     })
-    .then(({ invoices }) => invoices)
-    .catch(() => [])
+    .then(({ invoices }) => ({ invoices }))
+    .catch(() => ({
+      invoices: [] as StoreInvoice[],
+      error: "We couldn't load your invoices. Reload the page to try again.",
+    }))
 }

@@ -53,13 +53,28 @@ export const POST = async (
     data: [cart],
   } = await query.graph({
     entity: "cart",
-    fields: ["id", "customer_id"],
+    fields: ["id", "customer_id", "completed_at", "items.id"],
     filters: { id: req.validatedBody.cart_id },
   });
   if (!cart || cart.customer_id !== customerId) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cart not found");
   }
   assertApprovedCompanyBuyer(await loadBuyer(req.scope, customerId));
+
+  // F-230: a cart that already became an order, or has nothing in it, can't
+  // be quoted (the buyer would get the same goods twice).
+  if (cart.completed_at) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "This cart was already ordered. Start a new cart to ask for a quote."
+    );
+  }
+  if (!cart.items?.some(Boolean)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Add items to the cart before asking for a quote."
+    );
+  }
 
   // F-103: one live quote per cart; only a rejected quote frees the cart.
   const { data: existing } = await query.graph({

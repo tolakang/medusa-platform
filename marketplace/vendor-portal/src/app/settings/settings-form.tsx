@@ -58,6 +58,17 @@ export function SettingsForm({
         />
         <span className="text-xs text-ui-fg-subtle">The marketplace pays your earnings into this account.</span>
       </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Your password (only to change the payout account)</span>
+        <input
+          className="field"
+          name="current_password"
+          type="password"
+          autoComplete="current-password"
+          maxLength={200}
+        />
+        <span className="text-xs text-ui-fg-subtle">We email your team and tell the marketplace when the payout account changes.</span>
+      </label>
       <p className="text-sm text-ui-fg-subtle">Shop address: {handle} (it doesn't change, so your links keep working).</p>
       {state.error && (
         <p role="alert" className="rounded-lg bg-ui-tag-red-bg px-3 py-2 text-sm text-ui-tag-red-text">

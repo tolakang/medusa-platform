@@ -180,6 +180,12 @@ PAYWAY_API_URL=
 PAYWAY_RETURN_URL=https://<api host>/hooks/payment/payway_payway
 # ABA's RSA public key for automatic refunds (one line, "\n" for new lines)
 PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
+# Optional (F-211): seller domains PayWay may return the shopper to, e.g.
+# shop.seller-a.com,*.sellers.example.com. Empty = everyone returns to STOREFRONT_URL, so a shopper
+# paying on a seller's own domain lands on the shop host ("not in this browser" page; the order and
+# the commission are still right). Listing a host needs ABA to whitelist it, and the storefront to send
+# `data.storefront_origin` when it starts the payment (a storefront follow-up).
+PAYWAY_RETURN_HOSTS=
 # Worker: delete never-verified sign-ups after N days (default 28)
 UNVERIFIED_ACCOUNT_RETENTION_DAYS=
 ```
@@ -189,7 +195,7 @@ UNVERIFIED_ACCOUNT_RETENTION_DAYS=
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
    After the next deploy, confirm on the server that the update settings were stored:
    ```bash
@@ -260,7 +266,7 @@ The sellers sell **your** products, so the shop needs some: run the demo data (B
 4. **Watch Paths**, one per line: `reseller/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` → **Save**. Never leave this box empty: an empty box redeploys the app on every push (F-019).
 
 ### B. Environment
-1. Copy **all** of `reseller-backend`'s Environment Variables, including any optional extras. The worker sends the emails and Telegram messages, approves last month's commissions on `RESELLER_PAYOUT_DAY` and deletes never-verified sign-ups.
+1. Copy **all** of `reseller-backend`'s Environment Variables, including any optional extras. The worker sends the emails and Telegram messages, approves last month's commissions on `RESELLER_PAYOUT_DAY` and the two days after it (a day the worker missed is made up; the day after that, the staff Telegram group is alerted if due commissions are still pending) and deletes never-verified sign-ups.
 2. Change exactly these three lines:
    ```
    MEDUSA_WORKER_MODE=worker
@@ -334,7 +340,7 @@ DEFAULT_SELLER_HANDLE=            # seller when none is chosen; empty = your own
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### E. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -372,7 +378,7 @@ NEXT_PUBLIC_BASE_URL=https://<portal host>
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### D. Tell the backend about it
 In **reseller-backend** and **reseller-worker** → **Environment** (the worker sends the emails, so it needs them too):
@@ -547,7 +553,7 @@ Production is a **separate Dokploy project `reseller`**, built with the steps of
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host; every seller domain in `STORE_CORS` (F-082). Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/reseller` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-203), Branch `release/reseller` on every app.
 2. Set up the backup (Backups A–B, Prefix `reseller`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.

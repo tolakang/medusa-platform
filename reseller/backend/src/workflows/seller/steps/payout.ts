@@ -45,7 +45,7 @@ export const payoutLockKeysStep = createStep(
  */
 export const approveDueCommissionsStep = createStep(
   "approve-due-seller-commissions",
-  async (input: { cutoff: Date; seller_id?: string }, { container }) => {
+  async (input: { cutoff: Date; seller_id?: string; approved_by?: string }, { container }) => {
     const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
     const held = input.seller_id
       ? []
@@ -62,7 +62,12 @@ export const approveDueCommissionsStep = createStep(
       return new StepResponse([], [] as string[])
     }
     const approved = await sellers.updateSellerCommissions(
-      due.map((commission) => ({ id: commission.id, status: "approved" as const }))
+      due.map((commission) => ({
+        id: commission.id,
+        status: "approved" as const,
+        // The admin who pressed "Approve now" (F-214); null for the payout day.
+        approved_by: input.approved_by ?? null,
+      }))
     )
     return new StepResponse(approved, due.map((commission) => commission.id))
   },
@@ -72,7 +77,7 @@ export const approveDueCommissionsStep = createStep(
     }
     await container
       .resolve<SellerModuleService>(SELLER_MODULE)
-      .updateSellerCommissions(ids.map((id) => ({ id, status: "pending" as const })))
+      .updateSellerCommissions(ids.map((id) => ({ id, status: "pending" as const, approved_by: null })))
   }
 )
 
@@ -80,6 +85,9 @@ export const approveDueCommissionsStep = createStep(
  * TASKS P5-05: the shop paid a seller; their approved commissions become
  * paid. Only approved ones: pending commissions aren't due yet.
  */
+export const DUPLICATE_REFERENCE_MESSAGE =
+  "A payout with this reference is already recorded for this seller."
+
 export const NEGATIVE_PAYOUT_MESSAGE =
   "Clawbacks are more than the approved commissions, so nothing is due yet. They carry into the next payout."
 
@@ -93,10 +101,25 @@ type PaidUndo = { commission_ids: string[]; adjustment_ids: string[]; payout_ids
 export const markSellerCommissionsPaidStep = createStep(
   "mark-seller-commissions-paid",
   async (
-    input: { seller_id: string; currency_code?: string; paid_at: Date; reference?: string | null },
+    input: {
+      seller_id: string
+      currency_code?: string
+      paid_at: Date
+      reference?: string | null
+      created_by?: string
+    },
     { container }
   ) => {
     const sellers = container.resolve<SellerModuleService>(SELLER_MODULE)
+    // One transfer reference is one payout (F-214): a repeat is a double
+    // click or a reused reference, not a second payment.
+    const reference = input.reference?.trim() || null
+    if (reference) {
+      const [same] = await sellers.listSellerPayouts({ seller_id: input.seller_id, reference }, { take: 1 })
+      if (same) {
+        throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, DUPLICATE_REFERENCE_MESSAGE)
+      }
+    }
     // Read inside the lock: a refund may have cancelled or changed some since.
     const approved = await sellers.listSellerCommissions({
       seller_id: input.seller_id,
@@ -129,8 +152,9 @@ export const markSellerCommissionsPaidStep = createStep(
         commission_total: line.amount,
         adjustment_total: line.adjustment,
         commission_count: line.count,
-        reference: input.reference?.trim() || null,
+        reference,
         paid_at: input.paid_at,
+        created_by: input.created_by ?? null,
       }))
     )
     undo.payout_ids = payouts.map((p) => p.id)

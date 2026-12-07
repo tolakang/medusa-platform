@@ -59,7 +59,13 @@ const redisModules = REDIS_URL
       },
       {
         resolve: "@medusajs/medusa/event-bus-redis",
-        options: { redisUrl: REDIS_URL },
+        options: {
+          redisUrl: REDIS_URL,
+          // Default is one attempt. Five with a growing pause, so a database blip
+          // does not lose a commission. Only the failed subscriber is retried and
+          // the three commission subscribers are idempotent (F-217, RA1).
+          jobOptions: { attempts: 5, backoff: { type: "exponential", delay: 2000 } },
+        },
       },
       {
         resolve: "@medusajs/medusa/workflow-engine-redis",

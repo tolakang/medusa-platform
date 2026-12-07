@@ -3,6 +3,7 @@
 import "server-only"
 
 import { cookies as nextCookies } from "next/headers"
+import { authCookieOptions } from "@/lib/util/auth-cookie"
 
 export const getAuthHeaders = async (): Promise<
   { authorization: string } | {}
@@ -52,15 +53,14 @@ export const getCacheOptions = async (
   return { tags: [`${cacheTag}`] }
 }
 
+// `sameSite: "lax"` rather than `"strict"` (see `authCookieOptions`): the buyer
+// returns from ABA PayWay by a cross-site top-level navigation, and a "strict"
+// cookie is withheld on it, so the sign-in gate would send a paid buyer to the
+// sign-in page and sign them out (TASKS F-240).
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
 
-  cookies.set("_medusa_jwt", token, {
-    maxAge: 60 * 60 * 24 * 7,
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-  })
+  cookies.set("_medusa_jwt", token, authCookieOptions(process.env.NODE_ENV))
 }
 
 export const removeAuthToken = async () => {
