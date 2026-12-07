@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useRef, useState } from "react"
 import { login, setupAccount, type AuthState } from "./actions"
 
 // Seller sign-in (TASKS P5-08). First time: the shop has invited the email
@@ -17,12 +17,19 @@ export default function LoginPage() {
   const [loginState, loginAction, loggingIn] = useActionState<AuthState, FormData>(login, {})
   const [setupState, setupAction, settingUp] = useActionState<AuthState, FormData>(setupAccount, {})
   const state = mode === "login" ? loginState : setupState
+  // After switching between sign-in and first-time setup the fields change:
+  // put the keyboard on the email field (autoFocus only runs on first load).
+  const emailRef = useRef<HTMLInputElement>(null)
+  const switchMode = () => {
+    setMode(mode === "login" ? "setup" : "login")
+    emailRef.current?.focus()
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-sm p-6">
         <h1 className="text-2xl font-semibold">Seller portal</h1>
-        <p className="mt-1 text-ui-fg-subtle">
+        <p className="mt-1 text-ui-fg-subtle" aria-live="polite">
           {mode === "login" ? "Sign in to manage your shop." : "First time here? Set a password with your invited email and invite code."}
         </p>
 
@@ -36,6 +43,7 @@ export default function LoginPage() {
               autoComplete="username"
               required
               autoFocus
+              ref={emailRef}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -80,7 +88,7 @@ export default function LoginPage() {
             </p>
           )}
           {state.info && (
-            <p className="rounded-lg bg-ui-tag-green-bg px-3 py-2 text-sm text-ui-tag-green-text">{state.info}</p>
+            <p role="status" className="rounded-lg bg-ui-tag-green-bg px-3 py-2 text-sm text-ui-tag-green-text">{state.info}</p>
           )}
 
           <button className="btn-primary mt-2" type="submit" disabled={loggingIn || settingUp}>
@@ -96,7 +104,7 @@ export default function LoginPage() {
         <button
           type="button"
           className="mt-2 w-full py-2 text-center text-sm text-ui-fg-interactive"
-          onClick={() => setMode(mode === "login" ? "setup" : "login")}
+          onClick={switchMode}
         >
           {mode === "login" ? "First time? Set your password" : "Back to sign in"}
         </button>

@@ -368,8 +368,9 @@ COOKIE_SECRET=<G>
 SHOPPER_IP_SECRET=<E>
 CLIENT_IP_HEADER=
 NEXT_PUBLIC_BASE_URL=https://<portal host>
+STOREFRONT_URL=https://<shop host>
 ```
-→ **Save**. `NEXT_PUBLIC_BASE_URL` is the portal's own public address: it is a runtime variable (not a build argument) and the portal builds its sign-out and sign-in redirects from it. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the seller portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each seller's own IP.
+→ **Save**. `STOREFRONT_URL` is the shop's public address (runtime): in path mode it lets a seller without a domain see and copy their shop link `https://<shop host>/api/seller/<handle>` on the Overview page; a seller with a domain always gets `https://<domain>`. `NEXT_PUBLIC_BASE_URL` is the portal's own public address: it is a runtime variable (not a build argument) and the portal builds its sign-out and sign-in redirects from it. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the seller portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each seller's own IP.
 
 ### C. Domain and Swarm settings
 1. **Domains** → **Add Domain**: `<portal host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.

@@ -25,7 +25,7 @@ export function Shell({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-ui-fg-subtle">Seller portal</p>
-          <h1 className="text-xl font-semibold">{seller.name}</h1>
+          <p className="text-xl font-semibold">{seller.name}</p>
         </div>
         <form action={logout}>
           <button className="btn-secondary" type="submit">
@@ -51,7 +51,11 @@ export function Shell({
           earn commission once it is active.
         </p>
       )}
-      <main className="flex flex-col gap-6">{children}</main>
+      <main className="flex flex-col gap-6">
+        {/* The page's own heading for screen readers (the seller's name above is not one). */}
+        <h1 className="sr-only">{LINKS.find((link) => link.href === active)?.label ?? "Seller portal"}</h1>
+        {children}
+      </main>
     </div>
   )
 }

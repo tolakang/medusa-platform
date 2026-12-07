@@ -34,7 +34,7 @@ export default async function OverviewPage() {
       .map(([currency, amount]) => money(amount, currency))
       .join(" · ") || (shopCurrency ? money(0, shopCurrency) : "0")
 
-  const link = shopUrl(seller.domain)
+  const link = shopUrl(seller.domain, seller.handle, process.env.STOREFRONT_URL)
   return (
     <Shell seller={seller} active="/">
       {link && (

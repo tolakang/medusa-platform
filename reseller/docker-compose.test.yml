@@ -139,6 +139,8 @@ services:
       COOKIE_SECRET: e2e-portal-cookie-secret
       # Runtime, read when the server builds redirects (F-182).
       NEXT_PUBLIC_BASE_URL: http://localhost:3000
+      # The shop's address, for the seller's shop link when they have no domain (F-221).
+      STOREFRONT_URL: http://localhost:8000
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 3s

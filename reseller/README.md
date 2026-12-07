@@ -71,7 +71,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
 4. In the same terminal, run the Cambodia seed: `docker-entrypoint.sh medusa exec ./src/scripts/seed.js`. It sets the store to USD (default) + KHR and adds the Cambodia region, the Phnom Penh stock location and delivery, on Medusa's first-boot **Default Sales Channel**. Then in the admin: **Settings → Publishable API Keys** → the one key must list exactly that one channel → copy its `pk_…`. (The optional demo `seed-initial-data.js` keeps the default currency since F-101; on an older staging that ran it, set USD as default and add KHR back in **Settings → Store**.)
 5. Deploy `reseller-worker` (same Build Path, worker overrides).
 6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, then deploy `reseller-storefront`.
-7. Deploy `reseller-seller-portal` with runtime `COOKIE_SECRET` (its own, `openssl rand -hex 32`), `MEDUSA_BACKEND_URL` and `SHOPPER_IP_SECRET` (the backend's); no build args needed.
+7. Deploy `reseller-seller-portal` with runtime `COOKIE_SECRET` (its own, `openssl rand -hex 32`), `MEDUSA_BACKEND_URL`, `SHOPPER_IP_SECRET` (the backend's) and `STOREFRONT_URL` (the shop's public URL, for the shop link of sellers without a domain); no build args needed.
 8. Set the final domains in the backend CORS variables (`SELLER_CORS` = the portal's origin, also added to `AUTH_CORS`), set `SELLER_PORTAL_URL` to the portal's URL, and redeploy the backend and the worker (the worker sends the emails).
 
 After the first deploy, every service can be redeployed, rebuilt or rolled back **independently**.
