@@ -22,7 +22,8 @@ import {
   extrasProblem,
   isExtraProduct,
 } from "../../lib/booking-extras"
-import { PASS_EMPTY_MESSAGE, PASS_EXPIRED_MESSAGE, PASS_ITEM_KEY, passCreditsOf } from "../../lib/passes"
+import { paidOrderIds } from "../../lib/order-paid"
+import { PASS_EMPTY_MESSAGE, PASS_EXPIRED_MESSAGE, PASS_UNPAID_MESSAGE, PASS_ITEM_KEY, passCreditsOf } from "../../lib/passes"
 import { TICKET_GROUP_KEY } from "../../lib/booking-extras"
 import { PACKAGE_ALONE_MESSAGE, PACKAGE_INCOMPLETE_MESSAGE, PACKAGE_ITEM_KEY, PACKAGE_PIECES_KEY, packageComplete, packagePieces } from "../../lib/packages"
 import { tripPricing } from "../../lib/trip-pricing"
@@ -302,6 +303,7 @@ async function assertPassCredits(container: MedusaContainer, items: CartItemInpu
   }
   if (!wanted.size) return
   const passes = await container.resolve<BookingModuleService>(BOOKING_MODULE).listBookingPasses({ id: [...wanted.keys()] })
+  const paid = await paidOrderIds(container, passes.map((p) => p.order_id))
   for (const [id, count] of wanted) {
     const pass = passes.find((p) => p.id === id)
     if (!pass || pass.credits_left < count) {
@@ -309,6 +311,9 @@ async function assertPassCredits(container: MedusaContainer, items: CartItemInpu
     }
     if (new Date(pass.expires_at).getTime() < Date.now()) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, PASS_EXPIRED_MESSAGE)
+    }
+    if (!paid.has(pass.order_id)) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, PASS_UNPAID_MESSAGE)
     }
   }
 }

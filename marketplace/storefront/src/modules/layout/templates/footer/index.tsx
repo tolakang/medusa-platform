@@ -1,4 +1,4 @@
-import { SHOP_NAME } from "@lib/shop"
+import { SHOP_NAME, VENDOR_PORTAL_URL } from "@lib/shop"
 import { listCategories } from "@lib/data/categories";
 import { listCollections } from "@lib/data/collections";
 import { Text, clx } from "@modules/common/components/ui";
@@ -82,6 +82,32 @@ export default async function Footer() {
                 </ul>
               </div>
             )}
+            <div className="flex flex-col gap-y-2">
+              <span className="txt-small-plus txt-ui-fg-base">Shops</span>
+              <ul className="grid grid-cols-1 gap-2 text-ui-fg-subtle txt-small">
+                <li>
+                  <LocalizedClientLink
+                    className="hover:text-ui-fg-base"
+                    href="/vendors"
+                    data-testid="footer-shops-link"
+                  >
+                    All shops
+                  </LocalizedClientLink>
+                </li>
+                {VENDOR_PORTAL_URL && (
+                  <li>
+                    <a
+                      className="hover:text-ui-fg-base"
+                      href={VENDOR_PORTAL_URL}
+                      rel="noopener"
+                      data-testid="footer-sell-link"
+                    >
+                      Sell on {SHOP_NAME}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </div>
             {collections && collections.length > 0 && (
               <div className="flex flex-col gap-y-2">
                 <span className="txt-small-plus txt-ui-fg-base">

@@ -14,6 +14,10 @@ import { clearToken, setToken } from "@/lib/server/session"
 
 export type AuthState = { error?: string; info?: string }
 
+const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const HANDLE_HINT =
+  "Shop address: use lowercase letters, digits and single hyphens (up to 60 characters), e.g. dara-crafts."
+
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
 type SignIn = { token: string } | { verify: string } | null
@@ -87,6 +91,12 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (!name) {
     return { error: "Enter your shop's name." }
   }
+  // Optional shop address (the handle in the shop's web link). Empty: the
+  // backend makes one from the name (audit B, MB1).
+  const handle = field(form, "handle").toLowerCase()
+  if (handle && (handle.length > 60 || !HANDLE.test(handle))) {
+    return { error: HANDLE_HINT }
+  }
   if (!email || password.length < 8) {
     return { error: "Enter your email and a password of at least 8 characters." }
   }
@@ -106,7 +116,8 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     // was created: carry on with that password.
     const again = await signIn(email, password)
     if (!again) {
-      return { error: "This email already has a password. Sign in instead." }
+      // The same words whether or not the email is registered.
+      return { error: "Couldn't create the account. If you already have one, sign in or reset your password." }
     }
     registration = "token" in again ? again.token : again.verify
   }
@@ -115,10 +126,20 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     method: "POST",
     body: {
       name,
+      ...(handle ? { handle } : {}),
       admin: { first_name: field(form, "first_name") || null, last_name: field(form, "last_name") || null },
     },
   })
   if (!created.ok) {
+    // The shop's address is taken, or the name has no letters or digits to
+    // make one from (a Khmer name): ask for one instead of the backend's text.
+    if (/handle/i.test(created.message)) {
+      return {
+        error: handle
+          ? "That shop address is taken. Type another one, e.g. dara-crafts-2."
+          : "Type a shop address for your shop's web link, with letters and digits, e.g. dara-crafts.",
+      }
+    }
     return { error: created.message }
   }
   const signedIn = await signIn(email, password)

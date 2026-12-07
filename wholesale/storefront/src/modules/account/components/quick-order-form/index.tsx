@@ -7,7 +7,7 @@ import Button from "@/modules/common/components/button"
 import LocalizedClientLink from "@/modules/common/components/localized-client-link"
 import { Container, Text } from "@medusajs/ui"
 import { useParams, useRouter } from "next/navigation"
-import { ChangeEvent, useState } from "react"
+import { ChangeEvent, useRef, useState } from "react"
 
 const MAX_FILE_BYTES = 200 * 1024
 
@@ -16,6 +16,7 @@ const QuickOrderForm = () => {
   const router = useRouter()
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [invalid, setInvalid] = useState<string[]>([])
   const [result, setResult] = useState<QuickOrderResult | null>(null)
 
@@ -72,16 +73,25 @@ const QuickOrderForm = () => {
         <Button onClick={submit} disabled={busy || !text.trim()} data-testid="quick-order-submit">
           {busy ? "Adding…" : "Add to cart"}
         </Button>
-        <label className="text-sm text-neutral-950 underline cursor-pointer">
+        {/* A real button opens the file chooser: a label around a hidden
+            input could not be reached with the keyboard (TASKS F-242). */}
+        <Button
+          variant="secondary"
+          onClick={() => fileInput.current?.click()}
+          data-testid="quick-order-upload"
+        >
           Upload CSV
-          <input
-            type="file"
-            accept=".csv,text/csv,text/plain"
-            className="hidden"
-            onChange={readFile}
-            data-testid="quick-order-file"
-          />
-        </label>
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".csv,text/csv,text/plain"
+          className="hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={readFile}
+          data-testid="quick-order-file"
+        />
       </div>
 
       {!!invalid.length && (

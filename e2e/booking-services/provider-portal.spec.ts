@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
+import { expectNoHorizontalScroll } from "../lib/layout"
 import { PORTAL, acceptInvite, adminPost, uniqueEmail } from "../lib/portal"
 
 // Provider portal (TASKS T-06c): the admin invites a provider
@@ -27,4 +28,10 @@ test("@smoke an invited provider sets a password and is asked to confirm the ema
   await acceptInvite(page, email, provider.invite_code)
   await expect(page.getByText(`We emailed a link to ${email}`)).toBeVisible({ timeout: 30_000 })
   await checkA11y(page, "provider invite sent")
+})
+
+// The portal's sign-in page fits a phone (F-183).
+test("@smoke the provider sign-in page never scrolls sideways", async ({ page }) => {
+  await page.goto(`${PORTAL}/login`)
+  await expectNoHorizontalScroll(page, "provider sign-in")
 })

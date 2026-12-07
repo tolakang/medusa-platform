@@ -818,6 +818,24 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_vendor_commission_order_id_unique\" ON \"vendor_commission\" (\"order_id\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_vendor_commission_payout_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_vendor_commission_payout_id\" ON \"vendor_commission\" (\"payout_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_vendor_commission_status_created_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_vendor_commission_status_created_at\" ON \"vendor_commission\" (\"status\", \"created_at\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "vendor_commission_pkey",
           "columnNames": [
             "id"

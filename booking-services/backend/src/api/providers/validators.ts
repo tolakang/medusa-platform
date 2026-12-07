@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { calendarDate } from "../../lib/calendar-date"
 import { isWebUrl, WEB_URL_MESSAGE } from "@medusa-platform/medusa-core/lib/web-url"
 import { walkInContact } from "../walk-in-contact"
 
@@ -68,7 +69,7 @@ export const PostProviderHours = z.object({ schedules: z.array(hours).max(42) })
 export type PostProviderHoursType = z.infer<typeof PostProviderHours>
 
 export const PostProviderDayOff = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD"),
+  date: calendarDate,
 })
 export type PostProviderDayOffType = z.infer<typeof PostProviderDayOff>
 

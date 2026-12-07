@@ -25,23 +25,27 @@ a {
 }
 
 /* Big, tablet-friendly controls. */
-.btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
-}
-.btn-primary {
-  @apply btn bg-ui-button-inverted text-ui-fg-on-inverted hover:bg-ui-button-inverted-hover;
-}
-.btn-secondary {
-  @apply btn border border-ui-border-base bg-ui-bg-base hover:bg-ui-bg-base-hover;
-}
-.btn-danger {
-  @apply btn bg-ui-button-danger text-ui-fg-on-color hover:bg-ui-button-danger-hover;
-}
-.field {
-  @apply w-full rounded-lg border border-ui-border-base bg-ui-bg-field px-3 py-3 text-base outline-none focus:border-ui-border-interactive;
-}
-.card {
-  @apply rounded-xl border border-ui-border-base bg-ui-bg-base;
+/* Component classes live in the components layer, so a utility such as `w-40`
+   on a `.field` input wins over its `w-full` (audit B, MB11, F-201). */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-ui-button-inverted text-ui-fg-on-inverted hover:bg-ui-button-inverted-hover;
+  }
+  .btn-secondary {
+    @apply btn border border-ui-border-base bg-ui-bg-base hover:bg-ui-bg-base-hover;
+  }
+  .btn-danger {
+    @apply btn bg-ui-button-danger text-ui-fg-on-color hover:bg-ui-button-danger-hover;
+  }
+  .field {
+    @apply w-full rounded-lg border border-ui-border-base bg-ui-bg-field px-3 py-3 text-base outline-none focus:border-ui-border-interactive;
+  }
+  .card {
+    @apply rounded-xl border border-ui-border-base bg-ui-bg-base;
+  }
 }
 
 /* Receipt printing: only the receipt, on narrow thermal paper. */

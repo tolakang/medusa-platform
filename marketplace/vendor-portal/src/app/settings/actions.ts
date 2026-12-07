@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { backendFetch } from "@/lib/server/medusa"
-import { requireVendor } from "@/lib/server/vendor"
+import { actionFailure, requireVendor } from "@/lib/server/vendor"
 
 export type SettingsState = { error?: string; info?: string }
 
@@ -37,7 +37,7 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
     },
   })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/", "layout")
   return { info: "Saved." }

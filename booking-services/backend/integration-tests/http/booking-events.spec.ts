@@ -5,7 +5,7 @@ import { ORDER_ACCESS_HEADER, signOrderAccess } from "@medusa-platform/medusa-co
 import { EVENT_TICKETS_TEMPLATE } from "../../src/lib/event-tickets"
 import seed from "../../src/scripts/seed"
 import seedBookingDemo from "../../src/scripts/seed-booking-demo"
-import { TICKET_USED_MESSAGE } from "../../src/workflows/use-event-ticket"
+import { TICKET_UNPAID_MESSAGE, TICKET_USED_MESSAGE } from "../../src/workflows/use-event-ticket"
 
 jest.setTimeout(240 * 1000)
 
@@ -53,6 +53,22 @@ medusaIntegrationTestRunner({
         const done = await call(api.post(`/store/carts/${cart}/complete`, {}, store))
         return { added, done }
       }
+      // Capture the order's payment, as staff do for a pay-later order.
+      const capture = async (orderId: string) => {
+        const {
+          data: [placed],
+        } = await query().graph({ entity: "order", fields: ["payment_collections.payments.id"], filters: { id: orderId } })
+        const paymentId = placed.payment_collections![0]!.payments![0]!.id
+        expect((await call(api.post(`/admin/payments/${paymentId}/capture`, {}, admin))).status).toBe(200)
+      }
+      const issued = async (orderId: string, count: number) => {
+        let rows: any[] = []
+        for (let i = 0; i < 40 && rows.length < count; i++) {
+          rows = (await query().graph({ entity: "booking_ticket", fields: ["code"], filters: { order_id: orderId } })).data
+          if (rows.length < count) await new Promise((r) => setTimeout(r, 250))
+        }
+        return rows
+      }
       const ticketsOf = async (orderId: string, count: number) => {
         let tickets: any[] = []
         for (let i = 0; i < 40 && tickets.length < count; i++) {
@@ -96,11 +112,13 @@ medusaIntegrationTestRunner({
         expect(typeof seats.metadata.event_starts_at).toBe("string")
         const { done } = await order(seats.id, 2)
         expect([done!.data.type, done!.data.order.total, done!.data.order.shipping_methods ?? []]).toEqual(["order", 60, []])
-        const tickets = await ticketsOf(done!.data.order.id, 2)
-        expect(tickets).toHaveLength(2)
-        expect(new Set(tickets.map((t: any) => t.code)).size).toBe(2)
-        expect(tickets[0]).toMatchObject({ event_title: "Apsara dance show", status: "valid" })
-        expect(tickets[0].label).toMatch(/VIP$/)
+        // Pay later: the tickets exist but the order page doesn't show codes
+        // until it is paid (F-171).
+        expect(await issued(done!.data.order.id, 2)).toHaveLength(2)
+        const unpaidList = await api.get(`/store/booking/tickets?order_id=${done!.data.order.id}`, {
+          headers: { ...store.headers, ...proofHeaders(done!.data.order.id) },
+        })
+        expect(unpaidList.data).toEqual({ tickets: [], paid: false })
         // The seats are reserved by Medusa's own inventory.
         expect((await vip()).inventory_quantity).toBe(18)
 
@@ -116,15 +134,12 @@ medusaIntegrationTestRunner({
         await new Promise((r) => setTimeout(r, 1000))
         expect(await ticketEmails()).toHaveLength(0)
 
-        const {
-          data: [placed],
-        } = await query().graph({
-          entity: "order",
-          fields: ["payment_collections.payments.id"],
-          filters: { id: done!.data.order.id },
-        })
-        const paymentId = placed.payment_collections![0]!.payments![0]!.id
-        expect((await call(api.post(`/admin/payments/${paymentId}/capture`, {}, admin))).status).toBe(200)
+        await capture(done!.data.order.id)
+        const tickets = await ticketsOf(done!.data.order.id, 2)
+        expect(tickets).toHaveLength(2)
+        expect(new Set(tickets.map((t: any) => t.code)).size).toBe(2)
+        expect(tickets[0]).toMatchObject({ event_title: "Apsara dance show", status: "valid" })
+        expect(tickets[0].label).toMatch(/VIP$/)
 
         // One email with every code, once paid.
         let sent: any[] = []
@@ -137,6 +152,16 @@ medusaIntegrationTestRunner({
         // A guest is greeted by the checkout name (P3-24 follow-up).
         expect((sent[0].data as any).customer_name).toBe("Sok Chan")
         expect(((sent[0].data as any).tickets as any[]).map((t) => t.code).sort()).toEqual(tickets.map((t: any) => t.code).sort())
+      })
+
+      it("lets one of two simultaneous scans in (F-172)", async () => {
+        const { done } = await order((await vip()).id, 1)
+        await capture(done!.data.order.id)
+        const [ticket] = await ticketsOf(done!.data.order.id, 1)
+        const scans = await Promise.all(
+          [1, 2, 3].map(() => call(api.post(`/admin/booking/tickets/${ticket.code}/use`, {}, admin)))
+        )
+        expect(scans.map((r) => r.status).sort()).toEqual([200, 400, 400])
       })
 
       it("sells extras with a group of tickets, never on their own (P3-25 follow-up)", async () => {
@@ -155,6 +180,12 @@ medusaIntegrationTestRunner({
 
       it("lets a ticket in once at the door, however the code is typed", async () => {
         const { done } = await order((await vip()).id, 1)
+        // Not paid yet: the door refuses it and the lookup says so (F-171).
+        const [row] = await issued(done!.data.order.id, 1)
+        const unpaidUse = await call(api.post(`/admin/booking/tickets/${row.code}/use`, {}, admin))
+        expect([unpaidUse.status, unpaidUse.data.message]).toEqual([400, TICKET_UNPAID_MESSAGE])
+        expect((await call(api.get(`/admin/booking/tickets/${row.code}`, admin))).data.ticket.paid).toBe(false)
+        await capture(done!.data.order.id)
         const [ticket] = await ticketsOf(done!.data.order.id, 1)
         const typed = ticket.code.toLowerCase().replace(/-/g, " ")
         const found = await call(api.get(`/admin/booking/tickets/${encodeURIComponent(typed)}`, admin))
