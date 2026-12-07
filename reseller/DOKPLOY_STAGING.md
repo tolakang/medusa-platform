@@ -180,6 +180,12 @@ PAYWAY_API_URL=
 PAYWAY_RETURN_URL=https://<api host>/hooks/payment/payway_payway
 # ABA's RSA public key for automatic refunds (one line, "\n" for new lines)
 PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
+# Optional (F-211): seller domains PayWay may return the shopper to, e.g.
+# shop.seller-a.com,*.sellers.example.com. Empty = everyone returns to STOREFRONT_URL, so a shopper
+# paying on a seller's own domain lands on the shop host ("not in this browser" page; the order and
+# the commission are still right). Listing a host needs ABA to whitelist it, and the storefront to send
+# `data.storefront_origin` when it starts the payment (a storefront follow-up).
+PAYWAY_RETURN_HOSTS=
 # Worker: delete never-verified sign-ups after N days (default 28)
 UNVERIFIED_ACCOUNT_RETENTION_DAYS=
 ```
