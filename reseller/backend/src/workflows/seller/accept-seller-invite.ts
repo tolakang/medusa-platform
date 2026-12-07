@@ -13,6 +13,8 @@ import { normalizeEmail } from "./steps/create-seller"
 
 export const NO_SELLER_INVITATION_MESSAGE =
   "There is no seller invitation for this email. Ask the shop to add you as a seller."
+export const SELLER_ALREADY_ACCEPTED_MESSAGE =
+  "This invitation was already accepted. Sign in, or ask the shop for a password reset link."
 export const WRONG_SELLER_INVITE_CODE_MESSAGE =
   "This invite code isn't right. Ask the shop for the code of your invitation."
 
@@ -39,6 +41,11 @@ const findInvitedSellerStep = createStep(
       : []
     if (!seller || seller.status === "suspended") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, NO_SELLER_INVITATION_MESSAGE)
+    }
+    // The code is spent once the invitation is accepted (F-210): a second
+    // sign-in must not be linked to the same seller, whatever its email's case.
+    if (seller.accepted_at) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, SELLER_ALREADY_ACCEPTED_MESSAGE)
     }
     // The email alone proves nothing (anyone can register it first), so the
     // code the shop gave with the invitation is needed too (REVIEW_FIXES B11).
