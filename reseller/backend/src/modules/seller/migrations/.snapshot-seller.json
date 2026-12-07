@@ -314,6 +314,15 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_domain_unique\" ON \"seller\" (\"domain\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_seller_email_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_email_unique\" ON \"seller\" (\"email\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "seller_pkey",
           "columnNames": [
             "id"

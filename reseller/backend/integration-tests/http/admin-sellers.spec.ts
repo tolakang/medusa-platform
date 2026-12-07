@@ -3,6 +3,8 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createDefaultsWorkflow } from "@medusajs/medusa/core-flows"
 import { PASSWORD_CHANGED_TEMPLATE } from "@medusa-platform/medusa-core/lib/auth-email"
 import { SELLER_SUSPENDED_MESSAGE } from "../../src/api/seller-auth"
+import { SELLER_MODULE } from "../../src/modules/seller"
+import SellerModuleService from "../../src/modules/seller/service"
 
 jest.setTimeout(120 * 1000)
 
@@ -144,6 +146,24 @@ medusaIntegrationTestRunner({
         expect((await invite({ handle: "mony", email: "mony@seller.test", domain: "shop.sok.com" })).status).toEqual(422)
         // Keeping one's own domain is fine.
         expect((await update(sok.data.seller.id, { domain: "shop.sok.com" })).status).toEqual(200)
+      })
+
+      it("F-215: one seller per email, also when two invitations arrive at once", async () => {
+        const results = await Promise.all(
+          [1, 2, 3].map((n) => invite({ handle: `twin-${n}`, email: "Twin@Seller.test" }))
+        )
+        expect(results.filter((r) => r.status === 200)).toHaveLength(1)
+        for (const refused of results.filter((r) => r.status !== 200)) {
+          expect(refused.status).toEqual(422)
+          expect(refused.data.message).toEqual("A seller with the email twin@seller.test already exists.")
+        }
+        const list = await api.get("/admin/sellers", admin)
+        expect(list.data.sellers.filter((s: { email: string }) => s.email === "twin@seller.test")).toHaveLength(1)
+        // The database refuses it too, whatever the code path.
+        const sellers = getContainer().resolve<SellerModuleService>(SELLER_MODULE)
+        await expect(
+          sellers.createSellers({ handle: "dup-db", name: "Dup", email: "twin@seller.test" })
+        ).rejects.toThrow()
       })
 
       it("refuses bad input, unknown sellers and other callers", async () => {
