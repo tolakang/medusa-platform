@@ -14,6 +14,10 @@ export const PAYOUT_FIELDS = [
   "paid_at",
   "reference",
   "created_at",
+  // The account saved with the payout, and the vendor's current one: they
+  // differ when the vendor changed it after the payout was made (F-191).
+  "payout_account",
+  "vendor.payout_account",
   "vendor.id",
   "vendor.name",
   "vendor.handle",

@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import {
   NO_SELLER_INVITATION_MESSAGE,
+  SELLER_ALREADY_ACCEPTED_MESSAGE,
   WRONG_SELLER_INVITE_CODE_MESSAGE,
 } from "../../src/workflows/seller/accept-seller-invite"
 import { SELLER_SUSPENDED_MESSAGE } from "../../src/api/seller-auth"
@@ -215,6 +216,62 @@ medusaIntegrationTestRunner({
           )
         )
         expect(accepted.status).toEqual(400)
+      })
+
+      it("F-210: a case variant of the email can't claim an accepted seller's invitation", async () => {
+        const { invited, token } = await onboard("lina@seller.test")
+        // Registration lower-cases the email: the same identity, so it is refused.
+        const again = await call(
+          api.post("/auth/seller/emailpass/register", {
+            email: "LINA@Seller.test",
+            password: "attacker-pass-1",
+          })
+        )
+        expect(again.status).toBeGreaterThanOrEqual(400)
+        // Sign-in with the email in capitals finds the lower-case identity.
+        const upper = await call(
+          api.post("/auth/seller/emailpass", { email: "Lina@Seller.test", password: "seller-pass-1" })
+        )
+        expect(upper.status).toEqual(200)
+        expect((await call(api.get("/sellers/me", bearer(token)))).status).toEqual(200)
+
+        // An identity written with capitals before this fix (no lower-case twin):
+        // the invitation is spent, so the code can't link it either.
+        const auth = getContainer().resolve(Modules.AUTH)
+        const stray = await auth.createAuthIdentities({
+          provider_identities: [{ provider: "emailpass", entity_id: "Lina@Seller.TEST" }],
+        })
+        const accepted = await call(
+          api.post(
+            "/sellers/accept",
+            { invite_code: invited.data.invite_code },
+            bearer(
+              (
+                await auth.updateProvider("emailpass", {
+                  entity_id: "Lina@Seller.TEST",
+                  password: "attacker-pass-1",
+                }),
+                (await call(api.post("/auth/seller/emailpass", { email: "Lina@Seller.TEST", password: "attacker-pass-1" }))).data.token
+              )
+            )
+          )
+        )
+        expect(stray.id).toBeTruthy()
+        expect(accepted.status).toEqual(400)
+        expect(accepted.data.message).toEqual(SELLER_ALREADY_ACCEPTED_MESSAGE)
+      })
+
+      it("F-210: an account registered with capitals before the fix still signs in as typed", async () => {
+        const auth = getContainer().resolve(Modules.AUTH)
+        await auth.createAuthIdentities({
+          provider_identities: [{ provider: "emailpass", entity_id: "Old@Seller.test" }],
+        })
+        await auth.updateProvider("emailpass", { entity_id: "Old@Seller.test", password: "seller-pass-1" })
+        const res = await call(
+          api.post("/auth/seller/emailpass", { email: "Old@Seller.test", password: "seller-pass-1" })
+        )
+        expect(res.status).toEqual(200)
+        expect(res.data.token).toBeTruthy()
       })
 
       it("CORS: the portal origin is allowed on /sellers, others aren't", async () => {

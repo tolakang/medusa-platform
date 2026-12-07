@@ -37,6 +37,10 @@ export const storeQuotesMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/store/quotes",
     middlewares: [
+      // F-230: the check "this cart has no quote yet" and the quote's
+      // creation run under the company lock, so parallel requests for one
+      // cart can't all pass it.
+      oneOrderPerCompanyAtATime(signedInCustomer),
       validateAndTransformBody(CreateQuote),
       validateAndTransformQuery(
         GetQuoteParams,
@@ -71,6 +75,8 @@ export const storeQuotesMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/store/quotes/:id/reject",
     middlewares: [
+      // F-230: rejecting and accepting one quote can't run at the same time.
+      oneOrderPerCompanyAtATime(signedInCustomer),
       validateAndTransformBody(RejectQuote),
       validateAndTransformQuery(
         GetQuoteParams,

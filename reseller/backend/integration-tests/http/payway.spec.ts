@@ -121,12 +121,12 @@ medusaIntegrationTestRunner({
         const {
           data: { payment_collection },
         } = await api.post("/store/payment-collections", { cart_id: cartId }, store)
-        const pay = () =>
+        const pay = (extra: Record<string, unknown> = {}) =>
           api.post(
             `/store/payment-collections/${payment_collection.id}/payment-sessions`,
             {
               provider_id: "pp_payway_payway",
-              data: { country_code: "kh", firstname: "Test", lastname: "Customer", phone },
+              data: { country_code: "kh", firstname: "Test", lastname: "Customer", phone, ...extra },
             },
             store
           )
@@ -159,6 +159,35 @@ medusaIntegrationTestRunner({
         expect(JSON.parse(form.return_params)).toEqual({ session_id: session.id })
         const { hash, ...fields } = form
         expect(signPurchase(fields, "test-api-key").hash).toEqual(hash)
+      })
+
+      it("F-211: PayWay returns to the shop's own host only when PAYWAY_RETURN_HOSTS lists it", async () => {
+        const { pay } = await setup()
+        const returnUrls = async (origin: string) => {
+          const {
+            data: { payment_collection },
+          } = await pay({ storefront_origin: origin })
+          const session = payment_collection.payment_sessions.find(
+            (s: { provider_id: string }) => s.provider_id === "pp_payway_payway"
+          )
+          return session.data.form as Record<string, string>
+        }
+        // Unset: always the configured storefront, whatever the browser sends.
+        const unset = await returnUrls("https://shop.seller-a.com")
+        expect(unset.continue_success_url).not.toContain("seller-a.com")
+
+        process.env.PAYWAY_RETURN_HOSTS = "shop.seller-a.com"
+        try {
+          const listed = await returnUrls("https://shop.seller-a.com")
+          expect(listed.continue_success_url).toEqual("https://shop.seller-a.com/kh/checkout/payway-return")
+          expect(listed.cancel_url).toEqual("https://shop.seller-a.com/kh/checkout?step=review")
+          const { hash, payment_gate: _gate, ...signed } = listed
+          expect(signPurchase(signed, "test-api-key").hash).toEqual(hash)
+          const other = await returnUrls("https://evil.example")
+          expect(other.continue_success_url).toEqual(unset.continue_success_url)
+        } finally {
+          delete process.env.PAYWAY_RETURN_HOSTS
+        }
       })
 
       it("places the order only after PayWay confirms the payment", async () => {

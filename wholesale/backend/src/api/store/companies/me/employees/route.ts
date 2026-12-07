@@ -4,7 +4,7 @@ import type {
 } from "@medusajs/framework";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { requireCompanyMember } from "../../../../../utils/b2b-access";
-import { companyJoinCode } from "../../../../../utils/company-invite";
+import { companyJoinCode, joinCodeExpiresAt } from "../../../../../utils/company-invite";
 import { storeEmployeeFields } from "../../query-config";
 import { StoreCreateEmployeeType } from "../../validators";
 
@@ -45,6 +45,7 @@ export const POST = async (
     invitation: {
       email,
       join_code: companyJoinCode(member.employee.company.id, email),
+      expires_at: joinCodeExpiresAt().toISOString(),
     },
   });
 };

@@ -44,6 +44,7 @@ import {
   signPurchase,
   type CheckTransactionResult,
 } from "../../lib/payway/client"
+import { chooseReturnOrigin, returnHosts } from "../../lib/payway/return-origin"
 import { safeEqual } from "../../lib/safe-equal"
 
 // ABA PayWay payment provider (TASKS D1, P1-03; Medusa docs "Create a Payment
@@ -71,6 +72,9 @@ export type PaywayOptions = {
   // ABA's RSA public key for the Refund API (PAYWAY_RSA_PUBLIC_KEY). Without
   // it refunds, and so cancelling a paid order, must go through the portal.
   rsa_public_key?: string
+  // Hosts a storefront may ask PayWay to return the shopper to (F-211); the
+  // default is the PAYWAY_RETURN_HOSTS variable. Unset: always `storefront_url`.
+  return_hosts?: string
 }
 
 type InjectedDependencies = { logger: Logger }
@@ -88,6 +92,9 @@ type CustomerData = {
   lastname?: unknown
   email?: unknown
   phone?: unknown
+  // The shop's own origin (a Reseller seller's domain), honoured only when its
+  // host is in `return_hosts` / PAYWAY_RETURN_HOSTS (F-211).
+  storefront_origin?: unknown
 }
 
 const text = (value: unknown, max: number) =>
@@ -145,7 +152,11 @@ class PaywayProviderService extends AbstractPaymentProvider<PaywayOptions> {
     currencyCode: string,
     customer: CustomerData
   ) {
-    const storefront = this.options_.storefront_url.replace(/\/+$/, "")
+    const storefront = chooseReturnOrigin(
+      customer.storefront_origin,
+      returnHosts(this.options_.return_hosts ?? process.env.PAYWAY_RETURN_HOSTS),
+      this.options_.storefront_url
+    )
     const country = /^[a-z]{2}$/.test(String(customer.country_code ?? ""))
       ? String(customer.country_code)
       : "kh"

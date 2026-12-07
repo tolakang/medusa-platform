@@ -152,6 +152,64 @@ describe("PayWay provider", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  describe("return host (F-211)", () => {
+    const form = async (opts: Record<string, unknown>, storefront_origin?: unknown) => {
+      const provider = new PaywayProviderService({ logger }, { ...options, ...opts } as any)
+      const result = await provider.initiatePayment({
+        amount: 63,
+        currency_code: "usd",
+        data: { session_id: "payses_123", country_code: "kh", storefront_origin },
+      })
+      return (result.data as Record<string, any>).form as Record<string, string>
+    }
+    const own = "https://shop.example.com"
+
+    it("returns to storefront_url when no host list is set, whatever the storefront sends", async () => {
+      const f = await form({}, "https://shop.seller-a.com")
+      expect(f.continue_success_url).toEqual(`${own}/kh/checkout/payway-return`)
+      expect(f.cancel_url).toEqual(`${own}/kh/checkout?step=review`)
+    })
+
+    it("returns to a listed host (exact or wildcard) and signs the new URLs", async () => {
+      const f = await form({ return_hosts: "shop.seller-a.com, *.sellers.example.com" }, "https://shop.seller-a.com/anything?x=1")
+      expect(f.continue_success_url).toEqual("https://shop.seller-a.com/kh/checkout/payway-return")
+      expect(f.cancel_url).toEqual("https://shop.seller-a.com/kh/checkout?step=review")
+      const { hash, payment_gate: _gate, ...signed } = f
+      expect(signPurchase(signed, API_KEY).hash).toEqual(hash)
+      const w = await form({ return_hosts: "*.sellers.example.com" }, "https://lina.sellers.example.com")
+      expect(w.continue_success_url).toEqual("https://lina.sellers.example.com/kh/checkout/payway-return")
+    })
+
+    it("ignores hosts that are not listed, other schemes, look-alikes and junk", async () => {
+      const opts = { return_hosts: "shop.seller-a.com,*.sellers.example.com" }
+      for (const bad of [
+        "https://evil.example",
+        "http://shop.seller-a.com",
+        "https://shop.seller-a.com.evil.example",
+        "https://evil.example/@shop.seller-a.com",
+        "https://shop.seller-a.com@evil.example",
+        "https://sellers.example.com",
+        "javascript:alert(1)",
+        "not a url",
+        42,
+        null,
+      ]) {
+        const f = await form(opts, bad)
+        expect(f.continue_success_url).toEqual(`${own}/kh/checkout/payway-return`)
+      }
+    })
+
+    it("reads PAYWAY_RETURN_HOSTS when the option is not given", async () => {
+      process.env.PAYWAY_RETURN_HOSTS = "shop.seller-a.com"
+      try {
+        const f = await form({}, "https://shop.seller-a.com")
+        expect(f.continue_success_url).toEqual("https://shop.seller-a.com/kh/checkout/payway-return")
+      } finally {
+        delete process.env.PAYWAY_RETURN_HOSTS
+      }
+    })
+  })
+
   it("marks an approved payment for the full amount as captured", async () => {
     replyWith(approved(63))
     const result = await service().authorizePayment({ data: { tran_id: "1", amount: "63.00" } })
