@@ -81,16 +81,16 @@ export default function PaywayReturn() {
             <Text className="text-neutral-700" data-testid="payway-return-no-cart">
               This can happen if you paid in another browser or app, or this
               browser cleared its cookies. If you paid, do not pay again: the
-              order is created as soon as ABA PayWay confirms the payment, and we
-              will send the confirmation by email or contact you. To pay, start
+              order is created as soon as ABA PayWay confirms the payment. Sign in
+              and look under Account, Orders (no email is sent). To pay, start
               again from your cart.
             </Text>
           ) : (
             <Text className="text-neutral-700">
               If you paid, do not pay again: the order is created as soon as ABA
-              PayWay confirms the payment, and we will send the confirmation by
-              email or contact you. If you did not finish paying, go back to
-              checkout and try again.
+              PayWay confirms the payment, and you will find it under Account,
+              Orders (no email is sent). If you did not finish paying, go back
+              to checkout and try again.
             </Text>
           )}
           {message && (

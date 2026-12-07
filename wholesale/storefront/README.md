@@ -62,7 +62,7 @@ Keep the two switches the same: `NEXT_PUBLIC_REQUIRE_LOGIN` here and `WHOLESALE_
 ## Env
 
 - **Build-time** (Dokploy Build-time Arguments): `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (public), `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` (required, or the build aborts; use the "Wholesale storefront" key from `pnpm seed:b2b`), `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_DEFAULT_REGION`, `NEXT_PUBLIC_SHOP_NAME` (header, footer, titles; empty = "Wholesale"), `NEXT_PUBLIC_REQUIRE_LOGIN`, `NEXT_PUBLIC_STRIPE_KEY` (unused), `S3_IMAGE_HOSTNAME`, `S3_IMAGE_PATHNAME`.
-- **Runtime:** `MEDUSA_BACKEND_URL` (internal Dokploy hostname, optional), `PORT=8000`.
+- **Runtime:** `MEDUSA_BACKEND_URL` (internal Dokploy hostname, optional), `PORT=8000`, `ORDER_ACCESS_SECRET` (the backend's value: guest order details), `SHOPPER_IP_SECRET` (the backend's value: per-buyer sign-in limits), `CLIENT_IP_HEADER` (only behind another proxy).
 
 The starter's Adyen, PayPal and Medusa Payments code is unused here; their `NEXT_PUBLIC_*` keys are not build args.
 
