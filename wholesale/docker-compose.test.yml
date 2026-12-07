@@ -57,6 +57,9 @@ services:
       # Empty tokens and keys: email and Telegram only log (no messages sent).
       # Sign-ups start as approved companies (BUILD_PLAN 6.4).
       WHOLESALE_REQUIRE_APPROVAL: "false"
+      # The browser tests register many buyers from one container; the sign-up
+      # limit is per IP, so API calls name their own IP in this header.
+      CLIENT_IP_HEADER: x-test-ip
       MEDUSA_WORKER_MODE: server
       DISABLE_MEDUSA_ADMIN: "false"
       RUN_MIGRATIONS: "true"

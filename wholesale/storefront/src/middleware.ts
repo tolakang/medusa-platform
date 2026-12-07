@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+import { isStaticFilePath } from "@/lib/util/static-path"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -198,19 +199,21 @@ export async function middleware(request: NextRequest) {
     REQUIRE_LOGIN &&
     countryCode &&
     (urlHasCountryCode || isRoot) &&
-    !request.nextUrl.pathname.includes(".")
+    !isStaticFilePath(request.nextUrl.pathname)
   ) {
     const page = request.nextUrl.pathname.split("/")[2] ?? ""
     if (!PUBLIC_PAGES.includes(page)) {
-      const access = await sessionAccess(
-        request.cookies.get("_medusa_jwt")?.value
-      )
+      const token = request.cookies.get("_medusa_jwt")?.value
+      const access = await sessionAccess(token)
       if (access !== "shop") {
         const toAccount = NextResponse.redirect(
           `${request.nextUrl.origin}/${countryCode}/account`,
           307
         )
-        if (access === "signin") {
+        // Only a token the backend refused is deleted; a request that simply
+        // carried none (a cross-site return) must not touch the cookie
+        // (TASKS F-240).
+        if (access === "signin" && token) {
           toAccount.cookies.delete("_medusa_jwt")
         }
         return toAccount
@@ -233,7 +236,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // check if the url is a static asset
-  if (request.nextUrl.pathname.includes(".")) {
+  if (isStaticFilePath(request.nextUrl.pathname)) {
     return NextResponse.next()
   }
 

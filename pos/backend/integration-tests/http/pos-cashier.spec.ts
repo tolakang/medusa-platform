@@ -95,6 +95,36 @@ medusaIntegrationTestRunner({
         expect((await fail(api.post("/pos/cashiers/accept", code(cashier), bearer(token)))).status).toEqual(400)
       })
 
+      it("F-210: a case variant of an accepted cashier's email can't take the invitation again", async () => {
+        const cashier = await invite("cashier.two@example.com")
+        const registration = await register("cashier.two@example.com")
+        await api.post("/pos/cashiers/accept", code(cashier), bearer(registration))
+        // Registration lower-cases the email, so this is the same identity: refused.
+        const again = await fail(
+          api.post("/auth/cashier/emailpass/register", { email: "Cashier.Two@EXAMPLE.com", password: "attacker-pass-1" })
+        )
+        expect(again.status).toBeGreaterThanOrEqual(400)
+        // Sign-in with capitals finds the lower-case identity.
+        const { data } = await api.post("/auth/cashier/emailpass", {
+          email: "CASHIER.TWO@example.com",
+          password: PASSWORD,
+        })
+        expect(data.token).toBeTruthy()
+        // An identity that exists only with capitals can't be linked with the spent code.
+        const auth = getContainer().resolve(Modules.AUTH)
+        await auth.createAuthIdentities({
+          provider_identities: [{ provider: "emailpass", entity_id: "Cashier.Two@Example.COM" }],
+        })
+        await auth.updateProvider("emailpass", { entity_id: "Cashier.Two@Example.COM", password: "attacker-pass-1" })
+        const stray = await api.post("/auth/cashier/emailpass", {
+          email: "Cashier.Two@Example.COM",
+          password: "attacker-pass-1",
+        })
+        const replay = await fail(api.post("/pos/cashiers/accept", code(cashier), bearer(stray.data.token)))
+        expect(replay.status).toEqual(400)
+        expect(replay.data?.message).toContain("already accepted")
+      })
+
       it("refuses a registration without an invitation", async () => {
         const registration = await register("stranger@example.com")
         const res = await fail(

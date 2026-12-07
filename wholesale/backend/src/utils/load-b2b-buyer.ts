@@ -114,6 +114,43 @@ export async function loadCustomerOrders(
 }
 
 /**
+ * The company an order was placed for (F-231, audit WA4): the order's company
+ * link, else its invoice's company, else (an order too new to have either)
+ * its customer's current company. Judging by the customer's current company
+ * alone showed an employee's old orders, and counted them against the credit,
+ * of whichever company the employee moved to later.
+ */
+export async function orderCompanyId(
+  container: MedusaContainer,
+  order: { id: string; customer_id?: string | null }
+): Promise<string | null> {
+  const query = queryOf(container);
+  const {
+    data: [linked],
+  } = await query.graph({
+    entity: "order",
+    fields: ["id", "company.id"],
+    filters: { id: order.id },
+  });
+  const linkedId = (linked as { company?: { id?: string } | null } | undefined)
+    ?.company?.id;
+  if (linkedId) {
+    return linkedId;
+  }
+  const {
+    data: [invoice],
+  } = await query.graph({
+    entity: "invoice",
+    fields: ["id", "company_id"],
+    filters: { order_id: order.id },
+  });
+  if (invoice) {
+    return (invoice as { company_id?: string | null }).company_id ?? null;
+  }
+  return (await loadBuyer(container, order.customer_id))?.employee?.company?.id ?? null;
+}
+
+/**
  * A company's orders: those linked to it (the link is made when an order is
  * placed, and stays when the employee who placed it leaves) and those of its
  * current employees (which covers an order whose link isn't there yet).
@@ -143,7 +180,7 @@ export async function loadCompanyOrders(
     customerIds.length
       ? query.graph({
           entity: "order",
-          fields: ORDER_FIELDS,
+          fields: [...ORDER_FIELDS, "company.id"],
           filters: { customer_id: customerIds },
         })
       : { data: [] },
@@ -158,6 +195,13 @@ export async function loadCompanyOrders(
 
   const orders = new Map<string, B2bOrder>();
   for (const order of [...byCustomer.data, ...byLink.data] as B2bOrder[]) {
+    // An order placed for another company (its employee moved here later)
+    // is that company's debt, not this one's (F-231).
+    const placedFor = (order as { company?: { id?: string } | null } | null)
+      ?.company?.id;
+    if (placedFor && placedFor !== companyId) {
+      continue;
+    }
     if (order?.id) {
       orders.set(order.id, order);
     }
