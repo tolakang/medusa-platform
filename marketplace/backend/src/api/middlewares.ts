@@ -22,14 +22,18 @@ import {
   googleSignInRoutes,
 } from '@medusa-platform/medusa-core/api/auth-guards'
 import { requireVendor, vendorCors } from './vendor-auth'
-import { refuseSuspendedVendorItems } from '../lib/vendor-suspension'
+import {
+  refuseSuspendedVendorItems,
+  refuseSuspendedVendorItemsAtCartCreate,
+  refuseSuspendedVendorItemsAtPayment,
+} from '../lib/vendor-suspension'
 import { refuseExistingInventoryItems, refuseVendorOrderMetadata } from './marketplace-guards'
 import { PostVendorCreate } from './vendors/validators'
 import { PostVendorProductStock } from './vendors/products/[id]/stock/route'
 import { PostVendorFulfillment } from './vendors/me/orders/[id]/fulfillments/route'
 import { PostVendorMe } from './vendors/me/route'
 import { PostVendorProduct } from './vendors/products/[id]/route'
-import { AdminCreateProduct } from '@medusajs/medusa/api/admin/products/validators'
+import { PostVendorProductCreate } from './vendors/products/validators'
 import { PostAdminVendor } from './admin/vendors/validators'
 import { PostAdminVendorPayoutPay } from './admin/vendor-payouts/validators'
 import { PostAdminVendorProductReview } from './admin/vendor-products/validators'
@@ -115,12 +119,12 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformBody(PostVendorProductStock)],
     },
     {
-      // A vendor adds a product (TASKS P6-04): the admin's product body, as
-      // in the official Vendors example, without links to existing
+      // A vendor adds a product (TASKS P6-04): a fixed set of fields
+      // (vendors/products/validators.ts, F-192), never links to existing
       // inventory items (review 2, A1).
       method: ['POST'],
       matcher: '/vendors/products',
-      middlewares: [refuseExistingInventoryItems, validateAndTransformBody(AdminCreateProduct)],
+      middlewares: [refuseExistingInventoryItems, validateAndTransformBody(PostVendorProductCreate)],
     },
     {
       // Vendor sign-up and sign-in: the same per-IP limits and password rule
@@ -193,7 +197,7 @@ export default defineMiddlewares({
       // phone and Telegram rules of the update route (F-136).
       method: ['POST'],
       matcher: '/store/carts',
-      middlewares: [validatePhoneFields, refuseVendorOrderMetadata],
+      middlewares: [validatePhoneFields, refuseVendorOrderMetadata, refuseSuspendedVendorItemsAtCartCreate],
     },
     {
       // Required contact before the order is placed: the delivery phone in
@@ -222,7 +226,7 @@ export default defineMiddlewares({
       // cart from its callback).
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
-      middlewares: [refuseBlockedPayment, requireContactBeforePayment],
+      middlewares: [refuseBlockedPayment, requireContactBeforePayment, refuseSuspendedVendorItemsAtPayment],
     },
     {
       // "Email me a reset link" while signed in: without a limit one session

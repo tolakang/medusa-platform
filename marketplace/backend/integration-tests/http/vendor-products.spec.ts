@@ -128,15 +128,18 @@ medusaIntegrationTestRunner({
         expect(stored.sales_channels?.map((c) => c?.id)).toEqual([defaultChannelId])
       })
 
-      it("ignores the vendor's sales channels", async () => {
+      it("refuses sales channels and other admin-only fields (F-192)", async () => {
         const dara = await vendor("dara@vendor.test", "Dara Crafts")
-        const res = await call(
+        const refused = await call(
           api.post(
             "/vendors/products",
             product("Basket", { sales_channels: [{ id: "sc_someone_elses" }] }),
             dara.auth
           )
         )
+        expect(refused.status).toBe(400)
+        // Its product always goes into the store's default channel.
+        const res = await call(api.post("/vendors/products", product("Basket"), dara.auth))
         expect(res.status).toBe(201)
         const {
           data: [stored],
