@@ -30,10 +30,10 @@ marketplace/
 |---|---|---|---|---|
 | `marketplace-postgres` | Dokploy **PostgreSQL** | — | — | database `marketplace` |
 | `marketplace-redis` | Dokploy **Redis** | — | — | — |
-| `marketplace-backend` | Application (Dockerfile) | `/marketplace/backend` | 9000 → `api.example.com` | `backend/.env.example`, `MEDUSA_WORKER_MODE=server`, `ORDER_ACCESS_SECRET` (= the storefront's) |
-| `marketplace-worker` | Application (Dockerfile) | `/marketplace/backend` | none | same env + worker overrides |
-| `marketplace-storefront` | Application (Dockerfile) | `/marketplace/storefront` | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
-| `marketplace-vendor-portal` | Application (Dockerfile) | `/marketplace/vendor-portal` | 3000 → `vendors.example.com` | `vendor-portal/.env.example` (runtime; build args optional) |
+| `marketplace-backend` | Application (Dockerfile) | `/` (Docker File `marketplace/backend/Dockerfile`) | 9000 → `api.example.com` | `backend/.env.example`, `MEDUSA_WORKER_MODE=server`, `ORDER_ACCESS_SECRET` (= the storefront's) |
+| `marketplace-worker` | Application (Dockerfile) | `/` (Docker File `marketplace/backend/Dockerfile`) | none | same env + worker overrides |
+| `marketplace-storefront` | Application (Dockerfile) | `/` (Docker File `marketplace/storefront/Dockerfile`) | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
+| `marketplace-vendor-portal` | Application (Dockerfile) | `/` (Docker File `marketplace/vendor-portal/Dockerfile`) | 3000 → `vendors.example.com` | `vendor-portal/.env.example` (runtime; build args optional) |
 
 Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Docker File** `marketplace/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `marketplace/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
 
@@ -79,7 +79,7 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
 
 ## How the pieces connect
 
-- All clients reach the backend only over HTTP. No shared code, no shared files, no shared build.
+- All clients reach the backend only over HTTP and share no code, files or build with it. The one shared client package is the Cambodian place list, `packages/kh-locations` (plan §4.6; no Medusa, Node or server code).
 - Backend CORS must list each client domain:
   - `STORE_CORS` = storefront domain
   - `ADMIN_CORS` = backend/admin domain
