@@ -20,7 +20,7 @@ const TERMS: Record<string, string> = {
 const date = (value: string | null) => formatDate(value)
 
 export default async function Invoices() {
-  const invoices = await listInvoices()
+  const { invoices, error } = await listInvoices()
   const money = (amount: number, currency: string | null) =>
     convertToLocale({ amount, currency_code: currency ?? "usd" })
 
@@ -30,7 +30,13 @@ export default async function Invoices() {
         <Heading>Invoices</Heading>
       </div>
 
-      {!invoices.length ? (
+      {error ? (
+        <Container>
+          <Text role="alert" className="text-red-700" data-testid="invoices-error">
+            {error}
+          </Text>
+        </Container>
+      ) : !invoices.length ? (
         <Container>
           <Text className="text-neutral-700">
             No invoices yet. Each order gets one when it is placed.

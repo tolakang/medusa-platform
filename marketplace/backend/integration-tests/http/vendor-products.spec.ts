@@ -128,15 +128,18 @@ medusaIntegrationTestRunner({
         expect(stored.sales_channels?.map((c) => c?.id)).toEqual([defaultChannelId])
       })
 
-      it("ignores the vendor's sales channels", async () => {
+      it("refuses sales channels and other admin-only fields (F-192)", async () => {
         const dara = await vendor("dara@vendor.test", "Dara Crafts")
-        const res = await call(
+        const refused = await call(
           api.post(
             "/vendors/products",
             product("Basket", { sales_channels: [{ id: "sc_someone_elses" }] }),
             dara.auth
           )
         )
+        expect(refused.status).toBe(400)
+        // Its product always goes into the store's default channel.
+        const res = await call(api.post("/vendors/products", product("Basket"), dara.auth))
         expect(res.status).toBe(201)
         const {
           data: [stored],
@@ -282,6 +285,29 @@ medusaIntegrationTestRunner({
 
         expect((await call(api.post("/vendors/products", product("Z"), admin))).status).toBe(401)
         expect((await call(api.get("/vendors/products"))).status).toBe(401)
+      })
+
+      it("an edit of a published product goes off sale before its price changes (F-190)", async () => {
+        const sok = await vendor("sok@vendor.test", "Sok Weaves")
+        const mat = await call(api.post("/vendors/products", product("Mat"), sok.auth))
+        const scarf = await call(api.post("/vendors/products", product("Scarf"), sok.auth))
+        await api.post(`/admin/vendor-products/${mat.data.product.id}/review`, { action: "publish" }, admin)
+        // The price step fails (that SKU belongs to another variant); the
+        // product is already back in review, so the old price is never on
+        // sale next to a half-applied edit.
+        const clash = await call(
+          api.post(
+            `/vendors/products/${mat.data.product.id}`,
+            { price: { amount: 99, currency_code: "usd" }, sku: scarf.data.product.variants[0].sku },
+            sok.auth
+          )
+        )
+        expect(clash.status).toBeGreaterThanOrEqual(400)
+        const listed = (await call(api.get("/vendors/products", sok.auth))).data.products.find(
+          (p: { id: string }) => p.id === mat.data.product.id
+        )
+        expect(listed.status).toBe("proposed")
+        expect(listed.variants[0].prices).toEqual([expect.objectContaining({ amount: 25 })])
       })
 
       it("a vendor fixes a rejected product, sends it again, and deletes a draft; a published one is refused", async () => {

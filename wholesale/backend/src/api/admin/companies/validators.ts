@@ -1,5 +1,11 @@
 import { createSelectParams } from "@medusajs/medusa/api/utils/validators";
 import { z } from "@medusajs/framework/zod";
+import {
+  companyCurrency,
+  companyEmail,
+  companyLogoUrl,
+  companyName,
+} from "../../store/companies/validators";
 
 /* Company Validators */
 export type AdminGetCompanyParamsType = z.infer<typeof AdminGetCompanyParams>;
@@ -11,16 +17,16 @@ export const AdminGetCompanyParams = createSelectParams().merge(
 export type AdminCreateCompanyType = z.infer<typeof AdminCreateCompany>;
 export const AdminCreateCompany = z
   .object({
-    name: z.string(),
-    email: z.string(),
-    currency_code: z.string(),
+    name: companyName,
+    email: companyEmail,
+    currency_code: companyCurrency,
     phone: z.string().optional(),
     address: z.string().optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     zip: z.string().optional(),
     country: z.string().optional(),
-    logo_url: z.string().optional(),
+    logo_url: companyLogoUrl.optional(),
     // P4-02: terms, credit and status are admin-only.
     payment_terms: z.enum(["prepaid", "net_15", "net_30", "net_60"]).optional(),
     credit_limit: z.number().nonnegative().optional().nullable(),
@@ -34,16 +40,16 @@ export const AdminCreateCompany = z
 export type AdminUpdateCompanyType = z.infer<typeof AdminUpdateCompany>;
 export const AdminUpdateCompany = z
   .object({
-    name: z.string().optional(),
-    email: z.string().optional(),
-    currency_code: z.string().optional(),
+    name: companyName.optional(),
+    email: companyEmail.optional(),
+    currency_code: companyCurrency.optional(),
     phone: z.string().optional(),
     address: z.string().optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     zip: z.string().optional(),
     country: z.string().optional(),
-    logo_url: z.string().optional().nullable(),
+    logo_url: companyLogoUrl.optional().nullable(),
     payment_terms: z.enum(["prepaid", "net_15", "net_30", "net_60"]).optional(),
     credit_limit: z.number().nonnegative().optional().nullable(),
     tax_id: z.string().optional().nullable(),
