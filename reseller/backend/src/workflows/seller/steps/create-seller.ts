@@ -31,7 +31,18 @@ export const createSellerStep = createStep(
       )
     }
     await assertDomainFree(sellers, input.domain)
-    const seller = await sellers.createSellers({ ...input, email })
+    // Two requests at once both pass the check above; the unique index (F-215)
+    // stops the second (the module service answers "Seller with email: …,
+    // already exists", 400), which gets the same 422 message as the check.
+    const seller = await sellers.createSellers({ ...input, email }).catch((error: unknown) => {
+      if (/already exists|unique|duplicate/i.test(error instanceof Error ? error.message : String(error))) {
+        throw new MedusaError(
+          MedusaError.Types.DUPLICATE_ERROR,
+          `A seller with the email ${email} already exists.`
+        )
+      }
+      throw error
+    })
     return new StepResponse(seller, seller.id)
   },
   async (sellerId: string | undefined, { container }) => {

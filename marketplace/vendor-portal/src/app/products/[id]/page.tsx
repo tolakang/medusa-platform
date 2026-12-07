@@ -27,7 +27,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     currencies?: string[]
   }>(
     token,
-    "/vendors/products"
+    `/vendors/products?id=${encodeURIComponent(id)}`
   )
   const product = products.find((p) => p.id === id)
   if (!product) notFound()

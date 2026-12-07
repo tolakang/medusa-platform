@@ -17,4 +17,8 @@ export const Quote = model.define("quote", {
   order_change_id: model.text(),
   cart_id: model.text(),
   messages: model.hasMany(() => Message),
-});
+}).indexes([
+  // F-232 (audit WA10): the buyer's quote list, and the cart-has-a-quote check.
+  { on: ["customer_id"] },
+  { on: ["cart_id"] },
+]);

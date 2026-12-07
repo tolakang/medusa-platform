@@ -5,6 +5,11 @@ import type {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 import { SELLER_MODULE } from "../../../modules/seller"
+import {
+  announcePayoutChange,
+  assertSellerPassword,
+  movesPayout,
+} from "../../../lib/seller-payout-account"
 import SellerModuleService from "../../../modules/seller/service"
 import { isValidPhone, normalizePhone, PHONE_MESSAGE } from "@medusa-platform/medusa-core/lib/phone"
 
@@ -68,15 +73,28 @@ export const PostSellerMe = z
     payout_bank_name: Optional(80),
     payout_account_name: Optional(120),
     payout_account_number: Optional(40),
+    // Needed to change the payout details (F-218), checked here, not in the portal.
+    current_password: z.string().min(1).max(200).optional(),
   })
   .strict()
 
 export const POST = async (req: AuthenticatedMedusaRequest<z.infer<typeof PostSellerMe>>, res: MedusaResponse) => {
+  const { current_password, ...rest } = req.validatedBody
   const changes = Object.fromEntries(
-    Object.entries(req.validatedBody).filter(([, value]) => value !== undefined)
+    Object.entries(rest).filter(([, value]) => value !== undefined)
   )
-  await req.scope
-    .resolve<SellerModuleService>(SELLER_MODULE)
-    .updateSellers({ id: req.auth_context.actor_id, ...changes })
+  const sellers = req.scope.resolve<SellerModuleService>(SELLER_MODULE)
+  const before = await sellers.retrieveSeller(req.auth_context.actor_id)
+  // Where the seller is paid needs their current password, like changing the
+  // password does (F-218, Reseller audit RA4): a stolen token alone can't
+  // redirect the next payout. The seller and the staff are told.
+  const moves = movesPayout(rest, before)
+  if (moves) {
+    await assertSellerPassword(req.scope, req.auth_context.auth_identity_id, current_password)
+  }
+  await sellers.updateSellers({ id: req.auth_context.actor_id, ...changes })
+  if (moves) {
+    await announcePayoutChange(req.scope, before, before, { ...before, ...changes })
+  }
   res.json({ seller: await meOf(req) })
 }

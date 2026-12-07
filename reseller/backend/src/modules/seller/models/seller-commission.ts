@@ -22,6 +22,9 @@ export const SellerCommission = model
       .enum(["pending", "approved", "paid", "cancelled"])
       .default("pending"),
     paid_at: model.dateTime().nullable(),
+    // The admin user who approved it before the payout day ("Approve now",
+    // F-214); null when the payout batch approved it.
+    approved_by: model.text().nullable(),
     // After a refund: what the customer got back, and the base the
     // commission was recalculated on. Null = never refunded.
     refunded_total: model.bigNumber().nullable(),
@@ -30,7 +33,11 @@ export const SellerCommission = model
       mappedBy: "commissions",
     }),
   })
-  .indexes([{ on: ["order_id"], unique: true }])
+  .indexes([
+    { on: ["order_id"], unique: true },
+    // The payout scan: pending commissions before a cutoff (F-216).
+    { on: ["status", "created_at"] },
+  ])
   .checks([
     {
       name: "seller_commission_rate_percent",

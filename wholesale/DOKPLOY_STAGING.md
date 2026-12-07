@@ -135,7 +135,7 @@ The name shown in the shop's header, footer and page titles. It goes into `NEXT_
    RESEND_FROM=My Shop <orders@<verified domain>>
    RESEND_FROM_ACCOUNT=My Shop <verify@<verified domain>>   # empty = RESEND_FROM
    ```
-   - `WHOLESALE_REQUIRE_APPROVAL=true`: a company that signs up waits until you approve it (P4-07).
+   - `WHOLESALE_REQUIRE_APPROVAL=true`: a company that signs up waits until you approve it (P4-07). Unset means every company is approved at once; the backend then logs `[wholesale] WHOLESALE_REQUIRE_APPROVAL is not set` when it starts in production (F-232), and `deploy-check.sh` reminds you. Set `false` to say that open sign-up is intended.
    - `WHOLESALE_REQUIRE_LOGIN=true`: only a signed-in buyer reads products and prices (F-068); keep it equal to the shop's `NEXT_PUBLIC_REQUIRE_LOGIN`.
    - The `INVOICE_*` lines are printed on every invoice, in English and Khmer (D10).
    - `RESEND_*`: a sender on a domain verified in Resend, a separate key from the other shops; `STOREFRONT_URL` is where the reset link points.
@@ -148,7 +148,7 @@ The name shown in the shop's header, footer and page titles. It goes into `NEXT_
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
    After the next deploy, confirm on the server that the update settings were stored:
    ```bash
@@ -246,7 +246,6 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=<pk_… from step 3.B>
 NEXT_PUBLIC_BASE_URL=https://<shop host>
 NEXT_PUBLIC_DEFAULT_REGION=kh
 NEXT_PUBLIC_SHOP_NAME=<your shop's name>
-NEXT_PUBLIC_STRIPE_KEY=
 NEXT_PUBLIC_REQUIRE_LOGIN=true    # same as the backend's WHOLESALE_REQUIRE_LOGIN
 S3_IMAGE_HOSTNAME=                # host part of the backend's S3_FILE_URL, or empty
 S3_IMAGE_PATHNAME=/**
@@ -271,7 +270,7 @@ CLIENT_IP_HEADER=                 # only behind another proxy (Cloudflare: cf-co
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### E. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -426,7 +425,7 @@ Production is a **separate Dokploy project `wholesale`**, built with the steps o
 - [ ] **Services:** Resend (password reset emails, F-120); the `INVOICE_*` details as they must appear on real invoices. Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/wholesale` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-203), Branch `release/wholesale` on every app.
 2. Set up the backup (Backups A–B, Prefix `wholesale`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.
