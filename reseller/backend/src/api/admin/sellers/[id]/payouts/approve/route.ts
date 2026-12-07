@@ -18,7 +18,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Seller not found")
   }
   const { result } = await sellerPayoutBatchWorkflow(req.scope).run({
-    input: { cutoff: new Date(), seller_id: seller.id },
+    input: { cutoff: new Date(), seller_id: seller.id, approved_by: req.auth_context?.actor_id },
   })
   res.json({ seller_id: seller.id, ...result })
 }

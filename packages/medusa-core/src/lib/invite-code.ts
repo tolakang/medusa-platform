@@ -10,8 +10,10 @@ import { safeEqual } from "./safe-equal"
 // code.
 //
 // The code is derived from the record's id with a server secret (HMAC), so
-// nothing is stored and it can be shown again in the admin API. It works once
-// in practice: an invitation can only be linked to one sign-in.
+// nothing is stored and it can be shown again in the admin API. Each accept
+// step refuses an invitation that already has its sign-in (F-210), and the
+// auth routes lower-case the email (`api/auth-email.ts`), so one email is one
+// identity and the code is spent after the first accept.
 
 // No 0/O, 1/I/L: the code is read out or typed by hand.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"

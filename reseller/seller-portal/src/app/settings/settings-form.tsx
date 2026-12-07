@@ -106,6 +106,14 @@ export function SettingsForm({ seller }: { seller: Seller }) {
       <Field label="Bank" name="payout_bank_name" {...bind("payout_bank_name")} maxLength={80} hint="Such as ABA Bank." />
       <Field label="Account name" name="payout_account_name" {...bind("payout_account_name")} maxLength={120} />
       <Field label="Account number" name="payout_account_number" {...bind("payout_account_number")} maxLength={40} />
+      <Field
+        label="Your password"
+        name="current_password"
+        type="password"
+        autoComplete="current-password"
+        maxLength={200}
+        hint="Only needed when you change the bank, account name or account number."
+      />
 
       <Messages state={state} />
       <button className="btn-primary self-start" type="submit" disabled={saving}>

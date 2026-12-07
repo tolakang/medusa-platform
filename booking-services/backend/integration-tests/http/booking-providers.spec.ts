@@ -48,9 +48,9 @@ medusaIntegrationTestRunner({
       // is tested below).
       const confirmEmail = async (email: string) => {
         const auth = getContainer().resolve(Modules.AUTH)
-        const [identity] = await auth.listProviderIdentities({ entity_id: email, provider: "emailpass" })
+        const [identity] = await auth.listProviderIdentities({ entity_id: email.toLowerCase(), provider: "emailpass" })
         const { code } = await auth.requestAuthVerification({
-          entity_id: email,
+          entity_id: email.toLowerCase(),
           entity_type: "email",
           auth_identity_id: identity.auth_identity_id!,
           code_provider: "token",
@@ -136,6 +136,12 @@ medusaIntegrationTestRunner({
         // An invitation is no longer listed with a code once accepted.
         const list = await api.get("/admin/booking/providers", admin)
         expect(list.data.providers[0]).not.toHaveProperty("invite_code")
+
+        // F-210: the spent code can't be replayed with the email in another case.
+        const replay = await call(
+          api.post("/auth/provider/emailpass/register", { email: "SOPHEA@spa.test", password: "attacker-pass-1" })
+        )
+        expect(replay.status).toBeGreaterThanOrEqual(400)
       })
 
       it("a new staff member gets a new calendar; nobody uninvited can accept", async () => {
@@ -151,7 +157,9 @@ medusaIntegrationTestRunner({
       })
 
       it("a partner signs up, confirms through the portal's link and is approved; then suspended", async () => {
-        const email = "Doctor@Clinic.test"
+        // Registration lower-cases the email (F-210); the sign-in and the
+        // verification request accept the capitals the person types.
+        const email = "doctor@clinic.test"
         const registered = await register(email)
         const created = await call(
           api.post("/providers", { name: "Dr. Dara Sok", area: "Siem Reap" }, bearer(registered.data.token))

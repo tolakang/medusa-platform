@@ -2,7 +2,7 @@ import type {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { MathBN, MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { roundToCurrency } from "../../../../modules/seller/commission"
 import { SELLER_MODULE } from "../../../../modules/seller"
 import SellerModuleService from "../../../../modules/seller/service"
@@ -47,19 +47,22 @@ export const GET = async (
     ],
   })
 
-  const all = await sellers.listSellerCommissions(
-    { seller_id: req.auth_context.actor_id },
-    { select: ["status", "currency_code", "amount"] }
-  )
-  // Summed exactly, rounded once per status and currency.
-  const sums = new Map<string, ReturnType<typeof MathBN.convert>>()
+  // Totals per status and currency, summed in the database (F-216): the seller's
+  // whole history is not read into memory on every request. Own module table,
+  // `amount` is the exact numeric column; rounded once per status and currency.
+  const { rows } = await req.scope
+    .resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    .raw(
+      `select status, currency_code, sum(amount) as total
+         from seller_commission
+        where seller_id = ? and deleted_at is null
+        group by status, currency_code`,
+      [req.auth_context.actor_id]
+    )
   const totals: Record<string, Record<string, number>> = {}
-  for (const c of all) {
-    const key = `${c.status}:${c.currency_code}`
-    const sum = MathBN.add(sums.get(key) ?? 0, c.amount)
-    sums.set(key, sum)
-    totals[c.status] ??= {}
-    totals[c.status][c.currency_code] = roundToCurrency(sum, c.currency_code)
+  for (const row of rows as { status: string; currency_code: string; total: string }[]) {
+    totals[row.status] ??= {}
+    totals[row.status][row.currency_code] = roundToCurrency(row.total, row.currency_code)
   }
 
   res.json({ commissions, count, limit, offset, totals })

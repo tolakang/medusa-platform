@@ -17,6 +17,7 @@ import {
 } from "./cookies"
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
+import { getShopOrigin } from "./shop-origin"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -278,9 +279,14 @@ export async function startPaywayPayment(): Promise<{
     throw new Error("No existing cart found when starting the payment")
   }
   const address = cart.shipping_address
+  // The shop the shopper is on (F-220): PayWay sends them back here, not to
+  // the one STOREFRONT_URL, so a seller's domain keeps its cart. The backend
+  // uses it only when its host is in PAYWAY_RETURN_HOSTS.
+  const storefrontOrigin = await getShopOrigin()
   const response = await initiatePaymentSession(cart, {
     provider_id: "pp_payway_payway",
     data: {
+      ...(storefrontOrigin ? { storefront_origin: storefrontOrigin } : {}),
       country_code: address?.country_code,
       firstname: address?.first_name,
       lastname: address?.last_name,
