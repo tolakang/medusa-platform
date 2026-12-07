@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
-import { remainingByItem } from "../../../lib/order-fulfillment"
+import { z } from "@medusajs/framework/zod"
+import { FULFILLMENT_FIELDS, remainingByItem } from "../../../lib/order-fulfillment"
 import { parentStates } from "../../../workflows/marketplace/refund-review"
 
 // The signed-in vendor's child orders (TASKS P6-09, P6-10): every vendor
@@ -12,7 +13,7 @@ export const VENDOR_ORDER_FIELDS = [
   "display_id",
   "status",
   "created_at",
-  "email",
+  // No customer email (F-192): the phone and address are what delivery needs.
   "currency_code",
   "total",
   "item_total",
@@ -41,6 +42,26 @@ export const VENDOR_ORDER_FIELDS = [
   "fulfillments.labels.tracking_number",
   "fulfillments.labels.tracking_url",
 ]
+
+// ?limit (default 50, at most 100), ?offset and ?open=true on the vendor's
+// lists (F-190: they returned everything, which grows without end).
+export const VendorListQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+    open: z.enum(["true", "false"]).optional(),
+    // One product by id (the portal's edit page).
+    id: z.string().min(1).max(100).optional(),
+  })
+  .strict()
+
+export function parseVendorList(query: unknown) {
+  const parsed = VendorListQuery.safeParse(query)
+  if (!parsed.success) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, parsed.error.issues[0].message)
+  }
+  return { ...parsed.data, open: parsed.data.open === "true" }
+}
 
 export async function vendorIdOf(req: AuthenticatedMedusaRequest): Promise<string> {
   const {
@@ -119,4 +140,42 @@ export async function ownVendorOrder(req: AuthenticatedMedusaRequest, id: string
   }
   const [order] = await vendorOrders(req, [id])
   return order
+}
+
+const isOpen = (o: Record<string, any>) =>
+  o.status !== "canceled" && Object.values(remainingByItem(o)).some((q) => q > 0)
+
+/**
+ * One page of the vendor's orders, newest first, with the totals the portal
+ * shows: `count` (all, or all open with `open`) and `open_count`. Only ids,
+ * status and fulfilments are read for the whole list; the full view is built
+ * for the page alone.
+ */
+export async function vendorOrderPage(
+  req: AuthenticatedMedusaRequest,
+  { limit, offset, open }: { limit: number; offset: number; open: boolean }
+) {
+  const ids = await vendorOrderIds(req)
+  if (!ids.length) {
+    return { orders: [], count: 0, total: 0, open_count: 0, limit, offset }
+  }
+  const { data: light } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "order",
+    fields: ["id", "status", "created_at", ...FULFILLMENT_FIELDS],
+    filters: { id: ids },
+  })
+  const newestFirst = [...light].sort(
+    (a, b) => new Date(b.created_at as string).getTime() - new Date(a.created_at as string).getTime()
+  )
+  const openCount = newestFirst.filter(isOpen).length
+  const listed = open ? newestFirst.filter(isOpen) : newestFirst
+  const pageIds = listed.slice(offset, offset + limit).map((o) => o.id)
+  return {
+    orders: await vendorOrders(req, pageIds),
+    count: listed.length,
+    total: newestFirst.length,
+    open_count: openCount,
+    limit,
+    offset,
+  }
 }
