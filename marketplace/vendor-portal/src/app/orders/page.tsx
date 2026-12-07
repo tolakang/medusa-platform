@@ -9,7 +9,6 @@ export type VendorOrder = {
   display_id: number;
   status: string;
   created_at: string;
-  email: string | null;
   currency_code: string;
   total: number;
   shipping_address: {
