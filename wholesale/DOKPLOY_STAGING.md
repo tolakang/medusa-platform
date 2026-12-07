@@ -246,7 +246,6 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=<pk_… from step 3.B>
 NEXT_PUBLIC_BASE_URL=https://<shop host>
 NEXT_PUBLIC_DEFAULT_REGION=kh
 NEXT_PUBLIC_SHOP_NAME=<your shop's name>
-NEXT_PUBLIC_STRIPE_KEY=
 NEXT_PUBLIC_REQUIRE_LOGIN=true    # same as the backend's WHOLESALE_REQUIRE_LOGIN
 S3_IMAGE_HOSTNAME=                # host part of the backend's S3_FILE_URL, or empty
 S3_IMAGE_PATHNAME=/**
