@@ -154,7 +154,7 @@ export default async function ApprovalCard({
       </Text>
       {lines.length > 0 && (
         <details className="pl-3 text-small-regular" data-testid="approval-items">
-          <summary className="cursor-pointer text-ui-fg-interactive">
+          <summary className="cursor-pointer text-blue-700">
             Show items
           </summary>
           <ul className="mt-2 flex flex-col gap-y-1">
