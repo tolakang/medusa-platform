@@ -14,7 +14,7 @@ Seller portal for the reseller category (BUILD_PLAN §9.5, TASKS P5-08): sellers
 
 ## Env
 
-- **Runtime** (`.env.example`): `MEDUSA_BACKEND_URL` (internal Dokploy hostname; it wins over the build args), `COOKIE_SECRET` (this portal's own, required, 16+ characters: `openssl rand -hex 32`), `SHOPPER_IP_SECRET` (the backend's value), `CLIENT_IP_HEADER`, `PORT=3000`, and `NEXT_PUBLIC_BASE_URL` (this portal's public URL; the server uses it for sign-out and sign-in redirects, empty = the proxy's `X-Forwarded-Host`). It is a **runtime** variable, not a build argument: the server reads it from the environment (F-182).
+- **Runtime** (`.env.example`): `MEDUSA_BACKEND_URL` (internal Dokploy hostname; it wins over the build args), `COOKIE_SECRET` (this portal's own, required, 16+ characters: `openssl rand -hex 32`), `SHOPPER_IP_SECRET` (the backend's value), `CLIENT_IP_HEADER`, `PORT=3000`, `STOREFRONT_URL` (the shop's public URL; a seller without a domain sees `<STOREFRONT_URL>/api/seller/<handle>` as their shop link to share, F-221), and `NEXT_PUBLIC_BASE_URL` (this portal's public URL; the server uses it for sign-out and sign-in redirects, empty = the proxy's `X-Forwarded-Host`). It is a **runtime** variable, not a build argument: the server reads it from the environment (F-182).
 - **Build-time** (optional, the Dockerfile's `ARG`): `NEXT_PUBLIC_MEDUSA_BACKEND_URL`. The server calls use `MEDUSA_BACKEND_URL || NEXT_PUBLIC_MEDUSA_BACKEND_URL` (`src/lib/server/medusa.ts`), so leave them empty when the runtime value is set.
 - **On the backend and worker:** `SELLER_CORS` = this portal's origin (also added to `AUTH_CORS`), `SELLER_PORTAL_URL` = its public URL for email links (empty = the first `SELLER_CORS` origin).
 
