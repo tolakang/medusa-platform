@@ -1,3 +1,4 @@
+import { isCalendarDate } from "./calendar-date"
 // Event packages (TASKS P3-30, kind H): a product whose Metadata
 // `package_items` lists its pieces; the customer picks the event date and
 // every piece is booked together, or none. Pure parts, unit-tested.
@@ -60,7 +61,7 @@ export function addDays(date: string, n: number): string {
 
 // Tomorrow (in the shop's zone) up to a year ahead.
 export function eventDateOk(date: string, today: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today && date <= addDays(today, 365)
+  return isCalendarDate(date) && date > today && date <= addDays(today, 365)
 }
 
 // A cart's package lines are whole: for each package id, the package line

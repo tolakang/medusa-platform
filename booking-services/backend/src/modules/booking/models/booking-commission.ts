@@ -38,7 +38,12 @@ export const BookingCommission = model
     refund_review: model.enum(["none", "to_review", "settled"]).default("none"),
     provider: model.belongsTo(() => BookingProvider, { mappedBy: "commissions" }),
   })
-  .indexes([{ on: ["booking_id"], unique: true }, { on: ["order_id"] }])
+  .indexes([
+    { on: ["booking_id"], unique: true },
+    { on: ["order_id"] },
+    // The monthly payout reads the pending ones older than a cutoff (F-174).
+    { name: "IDX_booking_commission_pending_created_at", on: ["created_at"], where: "status = 'pending' AND deleted_at IS NULL" },
+  ])
   .checks([
     {
       name: "booking_commission_rate_percent",

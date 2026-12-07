@@ -13,8 +13,10 @@ import { hoursPrice, tripPricing, validHours, zonePriceBetween } from "../lib/tr
 import { rentalLabel, rentalPrice, rentalSpan, rentalUnit, rentalUnits } from "../lib/rental-pricing"
 import { isDepartureService, validSeats } from "../lib/departure"
 import { isQuoteOnly, QUOTE_NOT_YOURS_MESSAGE, QUOTE_ONLY_MESSAGE, quoteBookable } from "../lib/quotes"
-import { PASS_CREDITS_KEY, passCreditsOf, PASS_ITEM_KEY, PASS_NOT_FOUND_MESSAGE, PASS_SERVICE_MESSAGE, passProblem } from "../lib/passes"
+import { paidOrderIds } from "../lib/order-paid"
+import { PASS_UNPAID_MESSAGE, PASS_CREDITS_KEY, passCreditsOf, PASS_ITEM_KEY, PASS_NOT_FOUND_MESSAGE, PASS_SERVICE_MESSAGE, passProblem } from "../lib/passes"
 import { PACKAGE_ITEM_KEY } from "../lib/packages"
+import { BOOKING_LENGTH_MESSAGE, variantMinutes } from "../lib/booking-cart-rules"
 import { bookingLineDetail, LINE_DETAIL_KEY } from "../lib/line-detail"
 import { seriesDiscount } from "../lib/recurring"
 import { EXTRA_FOR_KEY, EXTRA_NOT_OFFERED_MESSAGE, isExtraProduct, MAX_EXTRA_QUANTITY, offeredExtras } from "../lib/booking-extras"
@@ -184,7 +186,7 @@ const prepareBookingStep = createStep(
       data: [variant],
     } = await query.graph({
       entity: "product_variant",
-      fields: ["id", "product.id", "product.metadata"],
+      fields: ["id", "metadata", "product.id", "product.metadata"],
       filters: { id: input.variant_id },
     })
     const visit = isVisitService(variant?.product)
@@ -349,6 +351,19 @@ const prepareBookingStep = createStep(
     if (trip_minutes !== null && ends_at.getTime() - starts_at.getTime() !== trip_minutes * 60_000) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, TRIP_LENGTH_MESSAGE)
     }
+    // A plain service is as long as its variant says (F-167): the variant has
+    // the length and the price, so the request can't ask for more time than
+    // it pays for. Trips, rentals and quotes set their own length above.
+    const fixedMinutes = variantMinutes(variant?.metadata as Record<string, unknown> | null)
+    if (
+      fixedMinutes !== null &&
+      !trip &&
+      !rental &&
+      !quoteTimes &&
+      ends_at.getTime() - starts_at.getTime() !== fixedMinutes * 60_000
+    ) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, BOOKING_LENGTH_MESSAGE)
+    }
 
     // Paid with a pass (TASKS P3-29): one credit of the customer's own pass
     // that covers this service and is valid on the day; the line is $0.
@@ -370,6 +385,9 @@ const prepareBookingStep = createStep(
       const problem = passProblem(pass, variant?.product?.id ?? "", starts_at, inCart, passCredits)
       if (problem) {
         throw new MedusaError(MedusaError.Types.NOT_ALLOWED, problem)
+      }
+      if (!(await paidOrderIds(container, [pass.order_id])).has(pass.order_id)) {
+        throw new MedusaError(MedusaError.Types.NOT_ALLOWED, PASS_UNPAID_MESSAGE)
       }
       unit_price = 0
       passId = pass.id

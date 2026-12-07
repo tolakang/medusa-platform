@@ -10,7 +10,7 @@ import releaseExpiredHoldsJob from "../../src/jobs/release-expired-holds"
 import { BOOKING_MODULE } from "../../src/modules/booking"
 import type BookingModuleService from "../../src/modules/booking/service"
 import { addBookingToCartWorkflow } from "../../src/workflows/add-booking-to-cart"
-import { sendBookingRemindersWorkflow } from "../../src/workflows/send-booking-reminders"
+import { reminderKey, sendBookingRemindersWorkflow } from "../../src/workflows/send-booking-reminders"
 
 // TASKS P3-09 (BUILD_PLAN §9.3): the release job and the 24-hour reminders,
 // and the P3-15 acceptance criterion: an abandoned checkout frees the slot
@@ -126,7 +126,7 @@ medusaIntegrationTestRunner({
             to: "sok@example.com",
             channel: "email",
             template: "booking-reminder",
-            idempotency_key: `booking_reminder_${soon.id}`,
+            idempotency_key: reminderKey(soon.id, new Date(soon.starts_at).toISOString()),
             data: expect.objectContaining({
               booking: expect.objectContaining({ id: soon.id, resource_name: "Sophea", customer_name: "Sok Dara" }),
             }),
@@ -143,6 +143,32 @@ medusaIntegrationTestRunner({
         const again = await sendBookingRemindersWorkflow(getContainer()).run({ input: {} })
         expect(again.result).toEqual({ due: 0, emailed: 0, no_email: 0 })
         expect(await remindersTo(soon.id)).toHaveLength(1)
+      })
+
+      it("reminds again at the new time after a move, and a guest by the order's email (F-173)", async () => {
+        const at = (h: number) => new Date(Date.now() + h * HOUR)
+        const [first] = await booking().createBookings([
+          { resource_id: resourceId, starts_at: at(20), ends_at: at(21), status: "confirmed" },
+        ])
+        const order = await getContainer().resolve(Modules.ORDER).createOrders({
+          currency_code: "usd",
+          email: "guest@example.com",
+          billing_address: { first_name: "Guest", last_name: "Person" },
+        })
+        await getContainer().resolve(ContainerRegistrationKeys.LINK).create({
+          [BOOKING_MODULE]: { booking_id: first.id },
+          [Modules.ORDER]: { order_id: order.id },
+        })
+        const run = () => sendBookingRemindersWorkflow(getContainer()).run({ input: {} })
+        expect((await run()).result).toEqual({ due: 1, emailed: 1, no_email: 0 })
+        expect((await remindersTo(first.id))[0]).toMatchObject({
+          to: "guest@example.com",
+          data: { booking: { customer_name: "Guest Person" } },
+        })
+        // Moved to 22 h from now: the reminder is cleared and sent again.
+        await booking().updateBookings({ id: first.id, starts_at: at(22), ends_at: at(23), reminder_sent_at: null })
+        expect((await run()).result).toEqual({ due: 1, emailed: 1, no_email: 0 })
+        expect(await remindersTo(first.id)).toHaveLength(2)
       })
 
       it("skips holds, cancelled bookings and bookings that already started", async () => {

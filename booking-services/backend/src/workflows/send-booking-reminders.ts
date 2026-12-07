@@ -17,12 +17,17 @@ import type BookingModuleService from "../modules/booking/service"
 // A confirmed booking that starts within the next `window_hours` and has no
 // reminder_sent_at gets one email (channel "email", Resend). Bookings are
 // marked first (compensation clears the mark), then the emails go out last;
-// each carries idempotency_key booking_reminder_<id>, so the notification
+// each carries idempotency_key booking_reminder_<id>_<start time>, so the notification
 // module never sends the same reminder twice, even after a retry. Customers
 // without an email are marked too (nothing to send; the shop sees them in
 // the admin calendar, P3-11).
 
 type DueReminder = { booking_id: string; email: string | null; data: BookingReminderData }
+
+// The key names the start time (F-173): a booking that moves gets its
+// reminder cleared (moveBooking), and the new time must be allowed to send
+// again; with the booking id alone the notification module skipped it.
+export const reminderKey = (bookingId: string, startsAt: string) => `booking_reminder_${bookingId}_${startsAt}`
 
 const findDueRemindersStep = createStep(
   "find-due-reminders",
@@ -55,11 +60,32 @@ const findDueRemindersStep = createStep(
       }
     }
 
+    // A guest has no customer account; the order's contact is the contact
+    // (F-173): its email, and the checkout name on the billing address.
+    const guestIds = due.filter((b) => !(b.customer_id && byId.get(b.customer_id)?.email)).map((b) => b.id)
+    type Guest = { email: string | null; name: string | null }
+    const guests = new Map<string, Guest>()
+    if (guestIds.length) {
+      const { data } = await query.graph({
+        entity: "booking",
+        fields: ["id", "order.email", "order.billing_address.first_name", "order.billing_address.last_name"],
+        filters: { id: guestIds },
+      })
+      for (const row of data as { id: string; order?: { email?: string | null; billing_address?: { first_name?: string | null; last_name?: string | null } | null } | null }[]) {
+        const a = row.order?.billing_address
+        guests.set(row.id, {
+          email: row.order?.email ?? null,
+          name: [a?.first_name, a?.last_name].filter(Boolean).join(" ") || null,
+        })
+      }
+    }
+
     const reminders: DueReminder[] = due.map((b) => {
       const customer = b.customer_id ? byId.get(b.customer_id) : undefined
+      const guest = guests.get(b.id)
       return {
         booking_id: b.id,
-        email: customer?.email ?? null,
+        email: customer?.email ?? guest?.email ?? null,
         data: {
           booking: {
             id: b.id,
@@ -67,7 +93,7 @@ const findDueRemindersStep = createStep(
             ends_at: new Date(b.ends_at).toISOString(),
             timezone: b.resource.timezone,
             resource_name: b.resource.name,
-            customer_name: [customer?.first_name, customer?.last_name].filter(Boolean).join(" ") || null,
+            customer_name: [customer?.first_name, customer?.last_name].filter(Boolean).join(" ") || guest?.name || null,
           },
         },
       }
@@ -119,7 +145,7 @@ export const sendBookingRemindersWorkflow = createWorkflow(
           resource_id: r.booking_id,
           resource_type: "booking",
           trigger_type: "booking.reminder",
-          idempotency_key: `booking_reminder_${r.booking_id}`,
+          idempotency_key: reminderKey(r.booking_id, r.data.booking.starts_at),
         }))
     )
     sendNotificationsStep(notifications)
