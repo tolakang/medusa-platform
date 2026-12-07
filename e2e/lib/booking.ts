@@ -9,7 +9,19 @@ import { expectNoHorizontalScroll } from "./layout"
 // loaded, moves on while a day has none, then takes one of the times at random,
 // so tests that run side by side (desktop and phone, the guest and the signed-in
 // journey) don't hold the same time and refuse each other.
+//
+// It starts a few days ahead, on a day picked at random, not today: late in the
+// day (or on a Sunday, when the shop is closed) today has few or no times, and
+// the journeys would fight over them. The next-day loop covers a closed day.
 export async function chooseFreeTime(picker: Locator) {
+  const start = new Date(Date.now() + (2 + Math.floor(Math.random() * 10)) * 86_400_000)
+  const settled = async () => {
+    // The previous day's times stay on screen until the new ones have loaded.
+    await picker.page().waitForTimeout(500)
+    await expect(picker.getByText("Loading times…")).toBeHidden({ timeout: 15_000 })
+  }
+  await picker.getByTestId("booking-date").fill(start.toISOString().slice(0, 10))
+  await settled()
   const slots = picker.getByTestId("booking-slot")
   const next = picker.getByTestId("booking-next-day")
   for (let day = 0; day < 10; day++) {
@@ -17,7 +29,7 @@ export async function chooseFreeTime(picker: Locator) {
     if (await slots.first().isVisible()) break
     // The list re-renders as the day changes: a missed click is tried again.
     await next.click({ timeout: 5000 }).catch(() => undefined)
-    await picker.page().waitForTimeout(300)
+    await settled()
   }
   await expect(slots.first()).toBeVisible()
   const count = await slots.count()
