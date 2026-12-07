@@ -84,6 +84,7 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
   - `ADMIN_CORS` = backend/admin domain
   - `AUTH_CORS` = every domain where someone logs in
   - `SELLER_CORS` = seller portal domain (custom `/sellers/*` routes); the portal's origin also goes in `AUTH_CORS`
+- **One exact host per seller:** the storefront matches a seller's `domain` as written (`shop.com` is not `www.shop.com`); any other host shows your own shop. Redirect the second spelling in DNS or the proxy, or add it as its own seller domain (F-222).
 - `SELLER_PORTAL_URL` = the portal's public URL, for the links in seller emails; empty = the first `SELLER_CORS` origin.
 - The storefront reaches the backend through the public `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (build-time). Runtime `MEDUSA_BACKEND_URL` can be the backend's **internal** Dokploy hostname once starter change 6 in BUILD_PLAN.md §7.2 is applied (faster, private; copy the exact name Dokploy shows for the service, it may carry a suffix). Build-time URLs must be **public**, because the build runs on the build server.
 - `NEXT_PUBLIC_*` values are baked in at build time. Changing one = rebuild that client.

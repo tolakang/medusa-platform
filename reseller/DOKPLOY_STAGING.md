@@ -332,6 +332,8 @@ DEFAULT_SELLER_HANDLE=            # seller when none is chosen; empty = your own
 - `ORDER_ACCESS_SECRET` (same as the backend): lets a guest open their own order page right after checkout; empty = only the signed-in owner can.
 - `REVALIDATE_SECRET` (same as backend and worker): admin changes to products show in the shop within seconds. Check: `curl -s -X POST https://<shop host>/api/revalidate` answers `401`.
 - `SELLER_RESOLVE_MODE=domain`: the request's host picks the seller, so every seller domain points at this app **and** is in the backend's `STORE_CORS` (a regex works for subdomains, e.g. `/\.yourplatform\.com$/`; F-082). `path`: `https://<shop host>/api/seller/<handle>` remembers the seller in a cookie.
+  - **One exact host per seller (F-222).** The seller's domain is matched as written: `shop.com` and `www.shop.com` are two different hosts. A visitor on a host that no active seller owns sees your own shop (or `DEFAULT_SELLER_HANDLE`'s). So enter the host the seller really shares, and have DNS or the proxy redirect the other spelling (usually `www.` to the bare name, or the reverse) to it before it reaches this app. If both spellings must work as the seller's shop, add each as its own seller domain (each needs its own `STORE_CORS` entry).
+  - **PayWay and seller domains.** PayWay sends the shopper back to `STOREFRONT_URL` unless the shop passes its own address and the backend lists that host in `PAYWAY_RETURN_HOSTS` (F-220); a seller domain that is not listed there returns to `<shop host>`, where the browser has no cart (the order and the commission are still correct: PayWay's callback creates the order). List every seller domain in `PAYWAY_RETURN_HOSTS` and have ABA whitelist it.
 
 ### D. Domain and Swarm settings
 1. **Domains** → **Add Domain**: `<shop host>`, Path `/`, **Container Port `8000`**, HTTPS on, Let's Encrypt.
@@ -403,7 +405,7 @@ and add `,https://<portal host>` to the end of `AUTH_CORS`. **Save**, then **Dep
 
 ### A. Invite a seller
 1. Admin → **Sellers** → **Invite**: name "Seller One", handle `seller-one`, an email you can read (not the admin email), commission empty (= 10%). The seller is active at once; note the **invite code**.
-2. Open `https://<portal host>/login` → the form to **set a password with your invited email and invite code**: that email, the **Invite code**, a new password → submit. Confirm the email if asked: **with Resend**, the link in the email; **without Resend**, `reseller-worker` → **Logs** → search `auth-verify-email` → open the `url`.
+2. Open `https://<portal host>/login` → the form to **set a password with your invited email and invite code**: that email, the **Invite code**, a new password → submit. A seller is not asked to confirm their email (only shoppers are; the shop's invite code is the proof), so go straight on to sign in.
 3. Sign in.
 
 ### B. The seller picks products
