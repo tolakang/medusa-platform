@@ -4,6 +4,7 @@ import {
   nextPayoutDate,
   payoutCutoff,
   payoutDay,
+  payoutPhase,
   summarizeBySeller,
 } from "../../modules/seller/payout"
 
@@ -94,6 +95,22 @@ describe("net payout", () => {
     expect(lines).toEqual([
       { seller_id: "a", currency_code: "usd", amount: 10.1, count: 2, adjustment: -3.05, net: 7.05 },
       { seller_id: "b", currency_code: "usd", amount: 4, count: 1, adjustment: 0, net: 4 },
+    ])
+  })
+})
+
+describe("payout phase (F-213)", () => {
+  const env = { RESELLER_PAYOUT_DAY: "10" }
+  const at = (day: number) => new Date(Date.UTC(2026, 10, day, 2))
+
+  it("runs on the payout day and the two days after, checks on the next, else nothing", () => {
+    expect([9, 10, 11, 12, 13, 14].map((d) => payoutPhase(at(d), env))).toEqual([
+      "none",
+      "run",
+      "run",
+      "run",
+      "check",
+      "none",
     ])
   })
 })

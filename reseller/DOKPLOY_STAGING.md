@@ -266,7 +266,7 @@ The sellers sell **your** products, so the shop needs some: run the demo data (B
 4. **Watch Paths**, one per line: `reseller/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` → **Save**. Never leave this box empty: an empty box redeploys the app on every push (F-019).
 
 ### B. Environment
-1. Copy **all** of `reseller-backend`'s Environment Variables, including any optional extras. The worker sends the emails and Telegram messages, approves last month's commissions on `RESELLER_PAYOUT_DAY` and deletes never-verified sign-ups.
+1. Copy **all** of `reseller-backend`'s Environment Variables, including any optional extras. The worker sends the emails and Telegram messages, approves last month's commissions on `RESELLER_PAYOUT_DAY` and the two days after it (a day the worker missed is made up; the day after that, the staff Telegram group is alerted if due commissions are still pending) and deletes never-verified sign-ups.
 2. Change exactly these three lines:
    ```
    MEDUSA_WORKER_MODE=worker
