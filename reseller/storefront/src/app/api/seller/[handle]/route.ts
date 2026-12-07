@@ -7,7 +7,7 @@ import { SELLER_COOKIE } from "@lib/util/seller-cookie"
 // country middleware would redirect first. The backend still checks the
 // handle (an unknown or inactive one gives your own channel).
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ handle: string }> }
 ) {
   const { handle } = await params
@@ -15,6 +15,12 @@ export async function GET(
   // is the container's own address (https://0.0.0.0:8000).
   const response = NextResponse.redirect(new URL("/", getBaseURL()), 307)
   if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(handle)) {
+    // A cart belongs to the seller whose shop opened it: the order and its
+    // commission follow the cart's channel, not this cookie (F-220). Another
+    // seller's link starts a fresh cart; opening the same link again keeps it.
+    if (request.cookies.get(SELLER_COOKIE)?.value !== handle) {
+      response.cookies.set("_medusa_cart_id", "", { maxAge: 0, path: "/" })
+    }
     response.cookies.set(SELLER_COOKIE, handle, {
       httpOnly: true,
       sameSite: "lax",

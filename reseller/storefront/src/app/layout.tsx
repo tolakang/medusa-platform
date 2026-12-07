@@ -1,13 +1,19 @@
 import { SELLER_KEY_META } from "@lib/config"
 import { getSellerPublishableKey } from "@lib/data/seller"
 import { getLocale } from "@lib/data/locale-actions"
-import { getBaseURL } from "@lib/util/env"
+import { getMetadataBase } from "@lib/data/shop-origin"
 import { htmlLang } from "@lib/util/html-lang"
 import { Metadata } from "next"
 import "styles/globals.css"
 
-export const metadata: Metadata = {
-  metadataBase: new URL(getBaseURL()),
+// Per host (F-220): a seller's domain names itself in canonical and share
+// links, not the shop's build-time NEXT_PUBLIC_BASE_URL. "./" = this page's
+// own path under that host.
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: await getMetadataBase(),
+    alternates: { canonical: "./" },
+  }
 }
 
 // TASKS P5-07: the seller's publishable key for browser-side calls (search),
