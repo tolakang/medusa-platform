@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { SELLER_PAYOUT_ACCOUNT_CHANGED_TEMPLATE } from "../../src/lib/seller-payout-account"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createDefaultsWorkflow } from "@medusajs/medusa/core-flows"
 import { PASSWORD_CHANGED_TEMPLATE } from "@medusa-platform/medusa-core/lib/auth-email"
@@ -239,6 +240,47 @@ medusaIntegrationTestRunner({
         expect((await update(id, { payout_hold: "yes" })).status).toEqual(400)
       })
 
+      it("changing where a seller is paid needs their password and tells them (F-218)", async () => {
+        const invited = await invite()
+        const token = await onboard(invited)
+        const details = { payout_bank_name: "ABA", payout_account_name: "Sok Dara", payout_account_number: "000 123 456" }
+        const post = (body: Record<string, unknown>) => call(api.post("/sellers/me", body, bearer(token)))
+        const stored = async () =>
+          (await api.get(`/admin/sellers/${invited.data.seller.id}`, admin)).data.seller.payout_account_number
+
+        // No password, or a wrong one: refused and nothing saved.
+        expect((await post(details)).status).toBeGreaterThanOrEqual(400)
+        expect((await post({ ...details, current_password: "wrong-pass-1" })).status).toBeGreaterThanOrEqual(400)
+        expect(await stored()).toBeNull()
+
+        const ok = await post({ ...details, current_password: "seller-pass-1" })
+        expect(ok.status).toEqual(200)
+        expect(ok.data.seller.payout_account_number).toEqual("000 123 456")
+        expect(JSON.stringify(ok.data)).not.toContain("current_password")
+
+        // The seller is told by email.
+        const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+        let mails: unknown[] = []
+        for (let i = 0; i < 40 && !mails.length; i++) {
+          mails = (
+            await query.graph({
+              entity: "notification",
+              fields: ["id"],
+              filters: { to: "sok@seller.test", template: SELLER_PAYOUT_ACCOUNT_CHANGED_TEMPLATE },
+            })
+          ).data
+          if (!mails.length) await new Promise((r) => setTimeout(r, 250))
+        }
+        expect(mails.length).toEqual(1)
+
+        // Other changes, and the same details again, need no password.
+        expect((await post({ name: "Sok's Corner" })).status).toEqual(200)
+        expect((await post(details)).status).toEqual(200)
+        // A change to another account does.
+        expect((await post({ payout_account_number: "999" })).status).toBeGreaterThanOrEqual(400)
+        expect(await stored()).toEqual("000 123 456")
+      })
+
       it("a seller saves contact and payout details and changes their password", async () => {
         const invited = await invite()
         const token = await onboard(invited)
@@ -252,6 +294,7 @@ medusaIntegrationTestRunner({
               payout_bank_name: "ABA",
               payout_account_name: "Sok Dara",
               payout_account_number: "000 123 456",
+              current_password: "seller-pass-1",
             },
             bearer(token)
           )
