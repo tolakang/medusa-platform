@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import type { MedusaResponse } from "@medusajs/framework";
 import { renderInvoicePdf, sellerFromEnv } from "../modules/invoice/pdf";
 import { invoiceNumber } from "../modules/invoice/terms";
-import { loadBuyer } from "./load-b2b-buyer";
+import { loadBuyer, orderCompanyId } from "./load-b2b-buyer";
 import { ensureInvoiceWorkflow } from "../workflows/invoice/ensure-invoice";
 
 // P4-06: the order's invoice PDF (created on first use) and who may see it.
@@ -99,12 +99,14 @@ export async function assertCanSeeOrderInvoice(
   if (order.customer_id === customerId) {
     return;
   }
-  const [viewer, owner] = await Promise.all([
+  // F-231: the company the order was placed for, not its customer's company
+  // today (an employee who moved takes no old orders along).
+  const [viewer, orderCompany] = await Promise.all([
     loadBuyer(container, customerId),
-    loadBuyer(container, order.customer_id),
+    orderCompanyId(container, order),
   ]);
   const company = viewer?.employee?.company?.id;
-  if (!viewer?.employee?.is_admin || !company || company !== owner?.employee?.company?.id) {
+  if (!viewer?.employee?.is_admin || !company || company !== orderCompany) {
     throw notFound;
   }
 }

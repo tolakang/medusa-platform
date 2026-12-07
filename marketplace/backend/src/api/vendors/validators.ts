@@ -5,7 +5,9 @@ const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 // POST /vendors (TASKS P6-03): vendor sign-up. Like the official Vendors
 // example's PostVendorCreateSchema, except the admin's email: it comes from
-// the registration (create-vendor workflow), so the body can't set it.
+// the registration (create-vendor workflow), so the body can't set it. No
+// handle is needed (F-192): the workflow makes one from the name, or a
+// generated one for a name without Latin letters or digits (a Khmer name).
 export const PostVendorCreate = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -26,9 +28,5 @@ export const PostVendorCreate = z
       .default({}),
   })
   .strict()
-  .refine(
-    (body) => body.handle !== undefined || /[a-z0-9]/i.test(body.name),
-    { message: "Give a handle: the name has no letters or digits to make one from.", path: ["handle"] }
-  )
 
 export type PostVendorCreateType = z.infer<typeof PostVendorCreate>

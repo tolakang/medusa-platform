@@ -9,12 +9,24 @@ import {
   type VendorApprovedData,
 } from "../../lib/vendor-approved-email"
 
+import {
+  payoutAccountChangedEmail,
+  VENDOR_PAYOUT_ACCOUNT_CHANGED_TEMPLATE,
+  type PayoutAccountChange,
+} from "../../lib/vendor-payout-account"
+
 export function renderEmail(
   template: string | null | undefined,
   data: Record<string, unknown> | null | undefined
 ): RenderedEmail | null {
   if (template === VENDOR_APPROVED_TEMPLATE && (data as VendorApprovedData | null)?.shop) {
     return vendorApprovedEmail(data as VendorApprovedData)
+  }
+  if (
+    template === VENDOR_PAYOUT_ACCOUNT_CHANGED_TEMPLATE &&
+    (data as PayoutAccountChange | null)?.shop
+  ) {
+    return payoutAccountChangedEmail(data as PayoutAccountChange)
   }
   return renderCoreEmail(template, data)
 }

@@ -56,6 +56,8 @@ export async function makeBuyer(
     emailPrefix?: string
     companyName?: string
     status?: "pending" | "approved" | "suspended"
+    /** Same as status "approved" (the name #252 used). */
+    adminApproved?: boolean
   } = {},
 ): Promise<Buyer> {
   const email = `${options.emailPrefix ?? "e2e"}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@b2b.test`
@@ -80,7 +82,9 @@ export async function makeBuyer(
           name: options.companyName ?? "E2E Trading",
           email,
           currency_code: "eur",
-          ...(options.status ? { status: options.status } : {}),
+          ...(options.status || options.adminApproved
+            ? { status: options.status ?? "approved" }
+            : {}),
         },
         admin,
       )
