@@ -17,7 +17,8 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     sellers.listSellerAdjustments({ seller_id }, { order: { created_at: "DESC" }, take: 50 }),
   ])
   res.json({
-    payouts,
+    // Which admin recorded it is the shop's business (F-214).
+    payouts: payouts.map(({ created_by: _by, ...payout }) => payout),
     adjustments,
     next_payout_date: nextPayoutDate(new Date()).toISOString(),
   })

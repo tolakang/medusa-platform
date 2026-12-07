@@ -32,6 +32,13 @@ export const POST = async (
   res: MedusaResponse
 ) => {
   const seller = await sellerById(req, req.params.id)
+  // Who changed a seller's status, rate, hold or domain (F-214): money
+  // settings leave a line in the log with the admin user.
+  req.scope
+    .resolve(ContainerRegistrationKeys.LOGGER)
+    .info(
+      `Admin ${req.auth_context?.actor_id ?? "?"} updated seller ${seller.id}: ${JSON.stringify(req.validatedBody)}`
+    )
   await updateSellerWorkflow(req.scope).run({
     input: { id: seller.id, ...req.validatedBody },
   })

@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { SELLER_MODULE } from "../../src/modules/seller"
 import SellerModuleService from "../../src/modules/seller/service"
 import { sellerPayoutBatchWorkflow } from "../../src/workflows/seller/payout"
+import { DUPLICATE_REFERENCE_MESSAGE } from "../../src/workflows/seller/steps/payout"
 import { adjustSellerCommissionWorkflow } from "../../src/workflows/seller/adjust-commission"
 import sellerPayoutBatch from "../../src/jobs/seller-payout-batch"
 
@@ -14,6 +15,7 @@ medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     describe("seller payouts (TASKS P5-05)", () => {
       let admin: { headers: Record<string, string> }
+      let adminId: string
       const sellers = () => getContainer().resolve<SellerModuleService>(SELLER_MODULE)
       const pause = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -41,6 +43,7 @@ medusaIntegrationTestRunner({
         const container = getContainer()
         const email = "admin@shop.test"
         const user = await container.resolve(Modules.USER).createUsers({ email })
+        adminId = user.id
         await container.resolve(Modules.AUTH).createAuthIdentities({
           provider_identities: [{ provider: "emailpass", entity_id: email }],
           app_metadata: { user_id: user.id },
@@ -207,6 +210,43 @@ medusaIntegrationTestRunner({
         const now = await api.post(`/admin/sellers/${sok.id}/payouts/approve`, {}, admin)
         expect(now.data.approved).toEqual(1)
         expect(await statusOf(sokPending.id)).toEqual("approved")
+      })
+
+      it("F-214: payouts and early approvals record the admin; a reference is used once", async () => {
+        const sok = await seller("sok")
+        const early = await commission(sok.id, 10)
+        const batch = await commission(sok.id, 6)
+        const khr = await commission(sok.id, 3000, { currency_code: "khr" })
+        await pause()
+        // The payout day approves on its own: nobody to record.
+        await sellerPayoutBatchWorkflow(getContainer()).run({ input: { cutoff: new Date() } })
+        expect((await sellers().listSellerCommissions({ id: batch.id }))[0].approved_by).toBeNull()
+        // "Approve now" by an admin.
+        const later = await commission(sok.id, 4)
+        await pause()
+        await api.post(`/admin/sellers/${sok.id}/payouts/approve`, {}, admin)
+        expect((await sellers().listSellerCommissions({ id: later.id }))[0].approved_by).toEqual(adminId)
+        expect(await statusOf(early.id)).toEqual("approved")
+
+        const paid = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: " ABA-1 " }, admin)
+        expect(paid.data.paid).toEqual(4)
+        // Two currencies, one transfer reference.
+        expect(paid.data.payouts).toHaveLength(2)
+        const history = (await api.get("/admin/seller-payouts", admin)).data.history
+        expect(history).toHaveLength(2)
+        for (const row of history) {
+          expect(row).toEqual(expect.objectContaining({ reference: "ABA-1", created_by: adminId }))
+        }
+        expect(await statusOf(khr.id)).toEqual("paid")
+
+        // The same reference again, for new commissions, is refused and changes nothing.
+        const more = await commission(sok.id, 2, { status: "approved" })
+        const again = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: "ABA-1" }, admin).catch((e) => e.response)
+        expect(again.status).toEqual(422)
+        expect(again.data.message).toEqual(DUPLICATE_REFERENCE_MESSAGE)
+        expect(await statusOf(more.id)).toEqual("approved")
+        const ok = await api.post(`/admin/sellers/${sok.id}/payouts`, { reference: "ABA-2" }, admin)
+        expect(ok.data.paid).toEqual(1)
       })
 
       it("refuses an unknown seller, a bad body and non-admins", async () => {
