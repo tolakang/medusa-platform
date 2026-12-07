@@ -68,13 +68,13 @@ test.describe("seller portal pages", () => {
     await page.goto(`${PORTAL}/settings`)
     await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeAttached()
     await page.getByLabel("Phone").fill("012 345 678")
-    // Exact names: the hints ("Such as ABA Bank.", "…the bank, account name or
-    // account number") are part of the labels. A payout account change needs
-    // the seller's password.
-    await page.getByLabel("Bank", { exact: true }).fill("ABA Bank")
-    await page.getByLabel("Account name", { exact: true }).fill("E2E Seller")
-    await page.getByLabel("Account number", { exact: true }).fill("000 123 456")
-    await page.getByLabel("Your password").fill(PASSWORD)
+    // By field name: the hints ("Such as ABA Bank.", "…the bank, account name
+    // or account number") are part of the labels, so label text is ambiguous.
+    // A payout account change needs the seller's password.
+    await page.locator('input[name="payout_bank_name"]').fill("ABA Bank")
+    await page.locator('input[name="payout_account_name"]').fill("E2E Seller")
+    await page.locator('input[name="payout_account_number"]').fill("000 123 456")
+    await page.locator('input[name="current_password"]').first().fill(PASSWORD)
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible()
     await expect(page.getByLabel("Phone")).toHaveValue("+855 12 345 678")
