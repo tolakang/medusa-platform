@@ -410,8 +410,9 @@ MEDUSA_BACKEND_URL=https://<api host>
 COOKIE_SECRET=<a new random value: openssl rand -hex 32>
 SHOPPER_IP_SECRET=<E>
 CLIENT_IP_HEADER=
+NEXT_PUBLIC_BASE_URL=https://<portal host>
 ```
-→ **Save**. `COOKIE_SECRET` is this portal's own, not the backend's.
+→ **Save**. `NEXT_PUBLIC_BASE_URL` is the portal's own public address: it is a runtime variable (not a build argument) and the portal builds its sign-out and sign-in redirects from it. `COOKIE_SECRET` is this portal's own, not the backend's.
 
 ### C. Domain and Swarm settings
 1. **Domains** → **Add Domain**: `<portal host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
@@ -663,7 +664,7 @@ Production is a **separate Dokploy project `booking`**, built with the steps of 
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host, a production Google client if Google sign-in is on. Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/booking-services` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-203), Branch `release/booking-services` on every app.
 2. Set up the backup (Backups A–B, Prefix `booking`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.

@@ -15,7 +15,7 @@ import {
   trackedInventoryItems,
 } from "../../../lib/vendor-stock"
 import type { PostVendorProductCreateType } from "./validators"
-import { vendorIdOf } from "../me/vendor-orders"
+import { parseVendorList, vendorIdOf } from "../me/vendor-orders"
 import { assertSellableCurrencies, sellableCurrencies } from "../../../lib/sellable-currencies"
 
 export const STOCK_QUANTITY_MESSAGE =
@@ -70,7 +70,11 @@ async function withStock(req: AuthenticatedMedusaRequest, products: Record<strin
   })
 }
 
-const vendorProducts = async (req: AuthenticatedMedusaRequest, productIds?: string[]) => {
+const vendorProducts = async (
+  req: AuthenticatedMedusaRequest,
+  productIds?: string[],
+  page?: { limit: number; offset: number }
+) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [admin],
@@ -82,26 +86,33 @@ const vendorProducts = async (req: AuthenticatedMedusaRequest, productIds?: stri
   const own = (admin?.vendor?.products ?? []).map((p) => p!.id)
   const ids = productIds ? own.filter((id) => productIds.includes(id)) : own
   if (!ids.length) {
-    return []
+    return { data: [], count: 0 }
   }
   const { data } = await query.graph({
     entity: "product",
     fields: VENDOR_PRODUCT_FIELDS,
     filters: { id: ids },
-    pagination: { order: { created_at: "DESC" } },
+    pagination: {
+      order: { created_at: "DESC" },
+      ...(page ? { skip: page.offset, take: page.limit } : {}),
+    },
   })
-  return data
+  return { data, count: ids.length }
 }
 
 // GET /vendors/products (TASKS P6-04): the signed-in vendor's products, newest
 // first, any status.
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
-  const products = await withStock(req, await vendorProducts(req))
+  const { limit, offset, id } = parseVendorList(req.query)
+  const { data, count } = await vendorProducts(req, id ? [id] : undefined, { limit, offset })
+  const products = await withStock(req, data)
   // approval_required: whether the vendor portal offers "publish" (F-075).
   // currencies: the ones a region sells in, so the portal offers only those.
   res.json({
     products,
-    count: products.length,
+    count,
+    limit,
+    offset,
     approval_required: productApprovalRequired(),
     currencies: await sellableCurrencies(req.scope),
   })
@@ -140,6 +151,6 @@ export const POST = async (
       stock: { location_id: locationId, quantity: (raw as number | undefined) ?? 0 },
     },
   })
-  const [created] = await withStock(req, await vendorProducts(req, [result.product.id]))
+  const [created] = await withStock(req, (await vendorProducts(req, [result.product.id])).data)
   res.status(201).json({ product: created })
 }

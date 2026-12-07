@@ -52,3 +52,15 @@ export async function vendorGet<T>(token: string, path: string, query?: Record<s
   }
   return result.data
 }
+
+/**
+ * The message for a refused write from a server action. A 401 (expired token,
+ * suspended vendor) signs the vendor out instead of showing the backend's raw
+ * "Unauthorized" (audit B, MB14); anything else shows its message.
+ */
+export function actionFailure(result: { status: number; message: string }): string {
+  if (result.status === 401) {
+    redirect("/logout")
+  }
+  return result.message
+}

@@ -8,7 +8,7 @@
 #   Environment -> Build-time Arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
 #   Domain -> port 8000
-#   Full steps: marketplace/README.md (Dokploy).
+#   Full steps: marketplace/DOKPLOY_STAGING.md (setup from zero) and marketplace/README.md.
 #
 # NEXT_PUBLIC_* values are baked into the JS bundle at build time, so
 # changing one requires a rebuild (Dokploy: Rebuild).
@@ -38,6 +38,9 @@ ARG NEXT_PUBLIC_MANUAL_PAYMENT_LABEL=""
 ENV NEXT_PUBLIC_MANUAL_PAYMENT_LABEL=${NEXT_PUBLIC_MANUAL_PAYMENT_LABEL}
 ARG NEXT_PUBLIC_CONTACT_URL=""
 ENV NEXT_PUBLIC_CONTACT_URL=${NEXT_PUBLIC_CONTACT_URL}
+# The vendor portal's public URL: the footer's "Sell on <shop>" link (optional).
+ARG NEXT_PUBLIC_VENDOR_PORTAL_URL=""
+ENV NEXT_PUBLIC_VENDOR_PORTAL_URL=${NEXT_PUBLIC_VENDOR_PORTAL_URL}
 # This storefront's public URL, e.g. https://shop.example.com
 ARG NEXT_PUBLIC_BASE_URL=""
 ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}

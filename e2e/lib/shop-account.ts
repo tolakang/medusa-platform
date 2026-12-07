@@ -13,7 +13,7 @@ const PK = () => `pk_e2e_${(process.env.CATEGORY ?? "").replace(/-/g, "_")}`
 // A verified customer with a known password, created through the APIs: the
 // register route, the store's customer route, then the admin's "mark email
 // verified" (the same steps the storefront and an admin would take).
-async function verifiedCustomer(request: APIRequestContext) {
+export async function verifiedCustomer(request: APIRequestContext) {
   const email = uniqueEmail("account")
   const headers = { "x-publishable-api-key": PK() }
   const reg = await request.post(`${API}/auth/customer/emailpass/register`, {
