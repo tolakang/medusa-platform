@@ -148,7 +148,8 @@ medusaIntegrationTestRunner({
         expect(invited.data).toEqual({
           invitation: {
             email: recruit.customer.email,
-            join_code: expect.stringMatching(/^comp_[A-Za-z0-9]+\.[A-Z2-9]{10}$/),
+            join_code: expect.stringMatching(/^comp_[A-Za-z0-9]+\.[0-9A-Z]{4}[A-Z2-9]{10}$/),
+            expires_at: expect.any(String),
           },
         });
         expect((await get("/store/companies/me", recruit.token)).status).toEqual(403);
