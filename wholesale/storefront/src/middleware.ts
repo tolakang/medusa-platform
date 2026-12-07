@@ -202,15 +202,17 @@ export async function middleware(request: NextRequest) {
   ) {
     const page = request.nextUrl.pathname.split("/")[2] ?? ""
     if (!PUBLIC_PAGES.includes(page)) {
-      const access = await sessionAccess(
-        request.cookies.get("_medusa_jwt")?.value
-      )
+      const token = request.cookies.get("_medusa_jwt")?.value
+      const access = await sessionAccess(token)
       if (access !== "shop") {
         const toAccount = NextResponse.redirect(
           `${request.nextUrl.origin}/${countryCode}/account`,
           307
         )
-        if (access === "signin") {
+        // Only a token the backend refused is deleted; a request that simply
+        // carried none (a cross-site return) must not touch the cookie
+        // (TASKS F-240).
+        if (access === "signin" && token) {
           toAccount.cookies.delete("_medusa_jwt")
         }
         return toAccount
