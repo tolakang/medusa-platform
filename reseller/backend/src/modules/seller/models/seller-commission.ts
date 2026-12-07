@@ -33,7 +33,11 @@ export const SellerCommission = model
       mappedBy: "commissions",
     }),
   })
-  .indexes([{ on: ["order_id"], unique: true }])
+  .indexes([
+    { on: ["order_id"], unique: true },
+    // The payout scan: pending commissions before a cutoff (F-216).
+    { on: ["status", "created_at"] },
+  ])
   .checks([
     {
       name: "seller_commission_rate_percent",

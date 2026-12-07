@@ -45,7 +45,7 @@ export type NetLine = DueLine & { adjustment: number; net: number }
  * Adjustments in a currency with no commissions to pay wait.
  */
 export function netPayoutLines(
-  commissions: { seller_id: string; currency_code: string; amount: number | string }[],
+  commissions: { seller_id: string; currency_code: string; amount: number | string; count?: number }[],
   adjustments: { seller_id: string; currency_code: string; amount: number | string }[]
 ): NetLine[] {
   const adjusted = new Map(
@@ -63,7 +63,8 @@ export function netPayoutLines(
 
 /** What each seller is owed, per currency, from a list of commissions. */
 export function summarizeBySeller(
-  commissions: { seller_id: string; currency_code: string; amount: number | string }[]
+  // `count` (F-216): a row that is already a sum of that many commissions.
+  commissions: { seller_id: string; currency_code: string; amount: number | string; count?: number }[]
 ): DueLine[] {
   const lines = new Map<string, DueLine>()
   // Summed exactly, rounded once per line (rounding each step drifts).
@@ -79,7 +80,7 @@ export function summarizeBySeller(
     const sum = MathBN.add(sums.get(key) ?? 0, commission.amount)
     sums.set(key, sum)
     line.amount = roundToCurrency(sum, commission.currency_code)
-    line.count += 1
+    line.count += commission.count ?? 1
     lines.set(key, line)
   }
   return [...lines.values()].sort(
