@@ -91,6 +91,23 @@ export function payoutDay(env: Env = process.env) {
 export const isPayoutDay = (now: Date, env: Env = process.env) =>
   now.getUTCDate() === payoutDay(env)
 
+/** Days after the payout day on which a missed run is still made up (F-190). */
+export const PAYOUT_CATCH_UP_DAYS = 2
+
+/**
+ * What the daily job does today: `run` on the payout day and the
+ * PAYOUT_CATCH_UP_DAYS after it (a worker that was down on the day still pays;
+ * the run is safe to repeat), `check` on the next day (tell the staff if the
+ * month got no payout), else `none`.
+ */
+export function payoutPhase(now: Date, env: Env = process.env): "run" | "check" | "none" {
+  const since = now.getUTCDate() - payoutDay(env)
+  if (since >= 0 && since <= PAYOUT_CATCH_UP_DAYS) {
+    return "run"
+  }
+  return since === PAYOUT_CATCH_UP_DAYS + 1 ? "check" : "none"
+}
+
 /** Commissions recorded before this moment (the 1st of now's month, UTC) are due. */
 export const payoutCutoff = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))

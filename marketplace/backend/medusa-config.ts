@@ -60,7 +60,16 @@ const redisModules = REDIS_URL
       },
       {
         resolve: "@medusajs/medusa/event-bus-redis",
-        options: { redisUrl: REDIS_URL },
+        options: {
+          redisUrl: REDIS_URL,
+          // Retries (F-190): the module's default is `attempts: 1`, so a
+          // subscriber that failed once (the vendor split, the cancel cascade,
+          // the refund flag) was never run again. Only the subscribers that
+          // failed are retried; the ones that succeeded are skipped
+          // (event-bus-redis dist/services/event-bus-redis.js, worker_).
+          // `jobOptions` is BullMQ's JobsOptions (types/index.d.ts).
+          jobOptions: { attempts: 5, backoff: { type: "exponential", delay: 2000 } },
+        },
       },
       {
         resolve: "@medusajs/medusa/workflow-engine-redis",

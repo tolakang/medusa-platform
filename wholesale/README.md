@@ -1,6 +1,6 @@
 # Wholesale — `wholesale/`
 
-> **Sellers buy your products in bulk (B2B).** Phase 4, in progress (started 2026-11-10): backend (P4-01 to P4-07) and storefront (P4-08) built and checked end to end in the local stack (P4-10); open: P4-11 to P4-13. Scope: [BUILD_PLAN.md §9.4](../BUILD_PLAN.md).
+> **Sellers buy your products in bulk (B2B).** Phase 4 (started 2026-11-10): backend (P4-01 to P4-07), storefront (P4-08), invoices, PayWay and the Khmer invoice are built and checked end to end in the local stack; open: the owner's Dokploy staging run (P4-11). Scope: [BUILD_PLAN.md §9.4](../BUILD_PLAN.md).
 >
 > `backend/` has app code: the official `b2b-starter` backend (companies, employees, quotes, approvals) on Medusa 2.23.1, see [backend/README.md](backend/README.md) (TASKS P4-01). `storefront/` is the `b2b-starter` storefront, a buyer shop behind sign-in with quick order by SKU / CSV, reorder, invoices, quotes and company users, see [storefront/README.md](storefront/README.md) (TASKS P4-08).
 
@@ -69,7 +69,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. In the admin: create a region (this backend has no Cambodia `seed`). Then run `docker-entrypoint.sh medusa exec ./src/scripts/seed-b2b.js` once in the backend terminal (safe to re-run): it creates the **"Wholesale"** sales channel and its **publishable API key** (printed in the log) and puts the products in it (TASKS P4-03). It also rebuilds the product search index (F-102): re-run it once on a staging seeded before 2026-11-25, and after adding products to the Wholesale channel in the admin, or the shop lists none. Price tiers: create customer groups and price lists in the admin, and add each company to its group.
 5. Deploy `wholesale-worker` (same Build Path, worker overrides).
-6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, set runtime `SHOPPER_IP_SECRET` (the backend's value, `openssl rand -hex 32`), then deploy `wholesale-storefront`.
+6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, set runtime `SHOPPER_IP_SECRET` and `ORDER_ACCESS_SECRET` (the backend's values, `openssl rand -hex 32`), then deploy `wholesale-storefront`.
 7. Set the final domains in the backend CORS variables and redeploy the backend.
 
 After the first deploy, every service can be redeployed, rebuilt or rolled back **independently**.

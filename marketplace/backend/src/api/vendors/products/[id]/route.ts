@@ -78,6 +78,19 @@ export const POST = async (
   if (price) {
     await assertSellableCurrencies(req.scope, [price.currency_code])
   }
+  // Order matters (F-190): the status goes first. A published product goes
+  // back to review (off sale) before its price changes, so a failure in the
+  // price step can never leave a new price on a product that is on sale.
+  const metadata = { ...(product.metadata ?? {}) } as Record<string, unknown>
+  if (status === "proposed" || status === "published") {
+    delete metadata.rejection_note
+  }
+  await updateProductsWorkflow(req.scope).run({
+    input: {
+      selector: { id: product.id },
+      update: { ...fields, ...(status ? { status } : {}), metadata },
+    },
+  })
   const variantIds = (product.variants ?? []).map((v) => v!.id)
   if ((price || sku !== undefined) && variantIds.length) {
     await updateProductVariantsWorkflow(req.scope).run({
@@ -96,16 +109,6 @@ export const POST = async (
       },
     })
   }
-  const metadata = { ...(product.metadata ?? {}) } as Record<string, unknown>
-  if (status === "proposed" || status === "published") {
-    delete metadata.rejection_note
-  }
-  await updateProductsWorkflow(req.scope).run({
-    input: {
-      selector: { id: product.id },
-      update: { ...fields, ...(status ? { status } : {}), metadata },
-    },
-  })
   res.json({ product: { id: product.id, ...fields, status: status ?? product.status } })
 }
 
