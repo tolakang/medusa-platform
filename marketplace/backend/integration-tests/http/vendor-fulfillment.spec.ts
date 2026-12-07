@@ -1,6 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { NOTHING_TO_FULFIL_MESSAGE } from "../../src/api/vendors/me/orders/[id]/fulfillments/route"
+import { MARKETPLACE_MODULE } from "../../src/modules/marketplace"
+import type MarketplaceModuleService from "../../src/modules/marketplace/service"
 import { IP_SECRET, marketplaceTestKit } from "../helpers/marketplace"
 
 jest.setTimeout(240 * 1000)
@@ -164,7 +166,9 @@ medusaIntegrationTestRunner({
         const dara = await kit.signUpVendor(admin, "dara@vendor.test", "Dara Crafts")
         expect((await call(api.get("/vendors/me/orders", admin))).status).toBe(401)
         expect((await call(api.get("/vendors/me/orders"))).status).toBe(401)
-        await api.post(`/admin/vendors/${dara.id}`, { status: "pending" }, admin)
+        await getContainer()
+          .resolve<MarketplaceModuleService>(MARKETPLACE_MODULE)
+          .updateVendors({ id: dara.id, status: "pending" })
         expect((await call(api.get("/vendors/me/orders", dara.auth))).status).toBe(403)
       })
     })
