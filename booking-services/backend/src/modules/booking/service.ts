@@ -35,6 +35,13 @@ export type BookingModuleOptions = {
 export const DEFAULT_HOLD_MINUTES = 15
 export const DEFAULT_CANCEL_HOURS = 24
 
+// A hold can be renewed (when a payment starts) only for so long after it was
+// made (F-169). Without it, creating payment sessions again and again kept a
+// slot for ever. A cart with a payment session open (a customer who is paying
+// now) gets the longer limit. Code constants, not settings.
+export const HOLD_MAX_MINUTES = 60
+export const HOLD_MAX_MINUTES_PAYING = 240
+
 // Statuses that always take a place. `pending` takes one only while its hold
 // hasn't expired; `cancelled` and `expired` never do.
 const BLOCKING_STATUSES = ["pending", "confirmed", "completed", "no_show"]
@@ -228,6 +235,79 @@ class BookingModuleService extends MedusaService({
     return true
   }
 
+  // Gives back the credits a booking took from a pass (F-172), with the pass
+  // row locked and the use re-read under the lock, so two cancels of the same
+  // booking can't both return them. Returns what was returned, or null when
+  // the booking has no unreturned use.
+  @InjectManager()
+  async returnPassCredits(
+    input: { booking_id: string },
+    @MedusaContext() sharedContext: Context<EntityManager> = {}
+  ): Promise<{ use_id: string; pass_id: string; credits: number } | null> {
+    return await this.returnPassCredits_(input, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async returnPassCredits_(
+    input: { booking_id: string },
+    @MedusaContext() sharedContext: Context<EntityManager> = {}
+  ): Promise<{ use_id: string; pass_id: string; credits: number } | null> {
+    const [first] = await this.listBookingPassUses({ booking_id: input.booking_id, status: "used" }, {}, sharedContext)
+    if (!first) {
+      return null
+    }
+    const rows = (await sharedContext.transactionManager!.execute(
+      "SELECT credits_left, credits_total FROM booking_pass WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+      [first.pass_id]
+    )) as { credits_left: number; credits_total: number }[]
+    if (!rows.length) {
+      return null
+    }
+    // Read again with the lock held: a parallel cancel may have returned it.
+    const [use] = await this.listBookingPassUses({ id: first.id, status: "used" }, {}, sharedContext)
+    if (!use) {
+      return null
+    }
+    const credits = use.credits ?? 1
+    await this.updateBookingPasses(
+      { id: use.pass_id, credits_left: Math.min(Number(rows[0].credits_left) + credits, Number(rows[0].credits_total)) },
+      sharedContext
+    )
+    await this.updateBookingPassUses({ id: use.id, status: "returned" }, sharedContext)
+    return { use_id: use.id, pass_id: use.pass_id, credits }
+  }
+
+  // Marks a ticket used, once (F-172): the ticket row is locked and its
+  // status read under the lock, so two scans of the same code at the door
+  // can't both get in. Returns null when it was marked now, else when it was
+  // used before.
+  @InjectManager()
+  async useTicket(
+    input: { id: string },
+    @MedusaContext() sharedContext: Context<EntityManager> = {}
+  ): Promise<{ used_at: Date | null } | null> {
+    return await this.useTicket_(input, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async useTicket_(
+    input: { id: string },
+    @MedusaContext() sharedContext: Context<EntityManager> = {}
+  ): Promise<{ used_at: Date | null } | null> {
+    const rows = (await sharedContext.transactionManager!.execute(
+      "SELECT status, used_at FROM booking_ticket WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+      [input.id]
+    )) as { status: string; used_at: Date | string | null }[]
+    if (!rows.length) {
+      throw new MedusaError(MedusaError.Types.NOT_FOUND, "No ticket with this code.")
+    }
+    if (rows[0].status === "used") {
+      return { used_at: rows[0].used_at ? new Date(rows[0].used_at) : null }
+    }
+    await this.updateBookingTickets({ id: input.id, status: "used", used_at: new Date() }, sharedContext)
+    return null
+  }
+
   // Moves a booking to another time and/or resource (TASKS P3-28), with the
   // same lock and check as a new hold; the booking doesn't count against
   // itself. The 24-hour reminder is sent again for the new time.
@@ -352,7 +432,7 @@ class BookingModuleService extends MedusaService({
   // P3-05). Resource rows are locked in id order, as in createHold.
   @InjectManager()
   async extendCartHolds(
-    input: { cart_id: string; now?: Date },
+    input: { cart_id: string; now?: Date; payment_open?: boolean },
     @MedusaContext() sharedContext: Context<EntityManager> = {}
   ): Promise<ExtendedHold[]> {
     return await this.extendCartHolds_(input, sharedContext)
@@ -360,11 +440,12 @@ class BookingModuleService extends MedusaService({
 
   @InjectTransactionManager()
   protected async extendCartHolds_(
-    input: { cart_id: string; now?: Date },
+    input: { cart_id: string; now?: Date; payment_open?: boolean },
     @MedusaContext() sharedContext: Context<EntityManager> = {}
   ): Promise<ExtendedHold[]> {
     const now = input.now ?? new Date()
-    const until = new Date(now.getTime() + this.options_.holdMinutes * 60_000)
+    const wanted = new Date(now.getTime() + this.options_.holdMinutes * 60_000)
+    const capMinutes = input.payment_open ? HOLD_MAX_MINUTES_PAYING : HOLD_MAX_MINUTES
     const holds = await this.listBookings(
       { cart_id: input.cart_id, status: "pending" },
       { order: { resource_id: "ASC", starts_at: "ASC" } },
@@ -377,6 +458,10 @@ class BookingModuleService extends MedusaService({
         [hold.resource_id]
       )
       const previous = hold.hold_expires_at ? new Date(hold.hold_expires_at) : null
+      // Never past the cap counted from when the hold was made (F-169).
+      const until = new Date(
+        Math.min(wanted.getTime(), new Date(hold.created_at).getTime() + capMinutes * 60_000)
+      )
       if (previous && previous.getTime() >= until.getTime()) {
         continue
       }

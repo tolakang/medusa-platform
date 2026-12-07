@@ -118,21 +118,16 @@ export const returnPassCreditStep = createStep(
   "return-pass-credit",
   async (input: { booking_id: string; within_policy: boolean }, { container }) => {
     if (!input.within_policy) return new StepResponse(false, null)
-    const booking = service(container)
-    const [use] = await booking.listBookingPassUses({ booking_id: input.booking_id, status: "used" })
-    if (!use) return new StepResponse(false, null)
-    const [pass] = await booking.listBookingPasses({ id: use.pass_id })
-    if (!pass) return new StepResponse(false, null)
-    const credits = use.credits ?? 1
-    await booking.updateBookingPasses({ id: pass.id, credits_left: Math.min(pass.credits_left + credits, pass.credits_total) })
-    await booking.updateBookingPassUses({ id: use.id, status: "returned" })
-    return new StepResponse(true, { use_id: use.id, pass_id: pass.id, credits })
+    // Locked, and the use read again under the lock (F-172).
+    const returned = await service(container).returnPassCredits({ booking_id: input.booking_id })
+    if (!returned) return new StepResponse(false, null)
+    return new StepResponse(true, returned)
   },
   async (prev, { container }) => {
     if (!prev) return
     const booking = service(container)
-    const [pass] = await booking.listBookingPasses({ id: prev.pass_id })
-    if (pass) await booking.updateBookingPasses({ id: pass.id, credits_left: Math.max(pass.credits_left - prev.credits, 0) })
+    // Atomic, like taking them (F-172).
+    await booking.takePassCredits({ pass_id: prev.pass_id, credits: prev.credits })
     await booking.updateBookingPassUses({ id: prev.use_id, status: "used" })
   }
 )

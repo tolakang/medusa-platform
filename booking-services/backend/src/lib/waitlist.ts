@@ -1,3 +1,4 @@
+import { isCalendarDate } from "./calendar-date"
 // Waitlist (TASKS P3-29): a customer waits for a full day of a service and is
 // emailed once when a time frees up. Pure parts, unit-tested on their own.
 
@@ -14,7 +15,7 @@ export const localDate = (now: Date, timeZone: string) =>
 export function waitlistDateOk(date: string, now: Date, timeZone: string): boolean {
   const today = localDate(now, timeZone)
   const last = localDate(new Date(now.getTime() + WAITLIST_MAX_DAYS * 86_400_000), timeZone)
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today && date <= last
+  return isCalendarDate(date) && date >= today && date <= last
 }
 
 // A time-slot service: not quote-only (P3-27), not a rental (P3-22) or event

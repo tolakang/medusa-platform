@@ -1,3 +1,4 @@
+import { isCalendarDate } from "./calendar-date"
 import { MathBN } from "@medusajs/framework/utils"
 
 // Rentals by dates (kind E, TASKS P3-22, plan §9.3): a service whose product
@@ -23,7 +24,6 @@ export function rentalUnit(product: { metadata?: Meta } | null | undefined): Ren
   return unit === "day" || unit === "night" ? unit : null
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 const dayNumber = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86_400_000
 
 export function addDays(date: string, days: number): string {
@@ -35,7 +35,7 @@ export function addDays(date: string, days: number): string {
  * valid "YYYY-MM-DD", in the wrong order, or longer than MAX_RENTAL_UNITS.
  */
 export function rentalUnits(unit: RentalUnit, start: unknown, end: unknown): number | null {
-  if (typeof start !== "string" || typeof end !== "string" || !DATE.test(start) || !DATE.test(end)) {
+  if (typeof start !== "string" || typeof end !== "string" || !isCalendarDate(start) || !isCalendarDate(end)) {
     return null
   }
   if (addDays(start, 0) !== start || addDays(end, 0) !== end) {
