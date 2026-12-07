@@ -32,6 +32,8 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
       phone,
       telegram: text("telegram")?.replace(/^@/, "") ?? null,
       payout_account: text("payout_account"),
+      // Only needed when the payout account changes; the backend decides.
+      ...(String(form.get("current_password") ?? "") ? { current_password: String(form.get("current_password")) } : {}),
     },
   })
   if (!result.ok) {

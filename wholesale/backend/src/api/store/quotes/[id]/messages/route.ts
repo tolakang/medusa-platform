@@ -3,7 +3,7 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { requireOwnQuote } from "../../../../../utils/b2b-access";
+import { assertQuoteAcceptsMessage, requireOwnQuote } from "../../../../../utils/b2b-access";
 import { createQuoteMessageWorkflow } from "../../../../../workflows/quote/workflows";
 import { StoreCreateQuoteMessageType } from "../../validators";
 
@@ -16,6 +16,7 @@ export const POST = async (
 
   // P4-07: only the quote's own customer.
   await requireOwnQuote(req.scope, id, req.auth_context.actor_id);
+  await assertQuoteAcceptsMessage(req.scope, id, req.validatedBody.item_id);
 
   await createQuoteMessageWorkflow(req.scope).run({
     input: {

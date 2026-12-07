@@ -6,6 +6,7 @@ import {
   lockAfterFailedSignIns,
   requireStrongPassword,
 } from "@medusa-platform/medusa-core/api/auth-guards";
+import { signUpApprovalWarning } from "../utils/b2b-access";
 import { adminMiddlewares } from "./admin/middlewares";
 import { storeMiddlewares } from "./store/middlewares";
 import { PostAdminCustomerBlock } from "@medusa-platform/medusa-core/api/admin/customers/[id]/block/validators";
@@ -15,6 +16,13 @@ import {
   refuseBlockedSignIn,
   refuseDeletingCustomerWithOrders,
 } from "@medusa-platform/medusa-core/api/customer-block-guards";
+
+// F-232 (audit WA11): sign-ups are approved at once when the variable is
+// unset; say so in the log of a production server.
+const approvalWarning = signUpApprovalWarning();
+if (approvalWarning && process.env.NODE_ENV === "production") {
+  console.warn(`[wholesale] ${approvalWarning}`);
+}
 
 export default defineMiddlewares({
   routes: [

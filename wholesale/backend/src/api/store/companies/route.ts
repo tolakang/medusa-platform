@@ -4,7 +4,7 @@ import type {
 } from "@medusajs/framework";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { ModuleCompanyStatus, ModuleCreateCompany } from "../../../types";
-import { signUpCompanyStatus } from "../../../utils/b2b-access";
+import { assertSoldCurrency, signUpCompanyStatus } from "../../../utils/b2b-access";
 import { loadBuyer } from "../../../utils/load-b2b-buyer";
 import { registerCompanyWorkflow } from "../../../workflows/company/workflows";
 import { storeCompanyFields } from "./query-config";
@@ -33,6 +33,8 @@ export const POST = async (
       "Your account already belongs to a company."
     );
   }
+
+  await assertSoldCurrency(req.scope, req.validatedBody.currency_code);
 
   const { result: created } = await registerCompanyWorkflow(req.scope).run({
     input: {

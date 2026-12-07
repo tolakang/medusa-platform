@@ -64,6 +64,17 @@ const createPayoutsStep = createStep(
       (c) => fulfilled.has(c.order_id) && parents.get(c.order_id)?.captured
     )
     const lines = groupPayouts(pending)
+    // The account each vendor has now, saved on its payout (F-191).
+    const accounts = new Map(
+      (
+        lines.length
+          ? await marketplace.listVendors(
+              { id: [...new Set(lines.map((l) => l.vendor_id))] },
+              { select: ["id", "payout_account"] }
+            )
+          : []
+      ).map((v) => [v.id, v.payout_account ?? null])
+    )
     const existing = await marketplace.listVendorPayouts({ period: input.period })
     const taken = new Set(existing.map((p) => `${p.vendor_id}:${p.currency_code}`))
     const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
@@ -83,6 +94,7 @@ const createPayoutsStep = createStep(
           currency_code: line.currency_code,
           amount: line.amount,
           period: input.period,
+          payout_account: accounts.get(line.vendor_id) ?? null,
         })
         created.payout_ids.push(payout.id)
         await marketplace.updateVendorCommissions(

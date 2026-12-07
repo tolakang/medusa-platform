@@ -9,4 +9,4 @@ export const ApprovalStatus = model.define("approval_status", {
     .primaryKey(),
   cart_id: model.text(),
   status: model.enum(ApprovalStatusType),
-});
+}).indexes([{ on: ["cart_id"] }]);
