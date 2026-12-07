@@ -301,6 +301,7 @@ NEXT_PUBLIC_DEFAULT_REGION=kh
 NEXT_PUBLIC_SHOP_NAME=<your shop's name>
 NEXT_PUBLIC_MANUAL_PAYMENT_LABEL= # empty = "Pay later (cash or bank transfer)"
 NEXT_PUBLIC_CONTACT_URL=          # e.g. https://t.me/<shop>, or empty
+NEXT_PUBLIC_VENDOR_PORTAL_URL=    # https://<portal host> (step 5b), shows "Sell on <shop>" in the footer; empty = no link
 NEXT_PUBLIC_STRIPE_KEY=
 NEXT_PUBLIC_CAPTCHA_PROVIDER=     # P1-21: same as the backend's CAPTCHA_PROVIDER, or empty
 NEXT_PUBLIC_CAPTCHA_SITE_KEY=     # recaptcha: key ID; turnstile: site key

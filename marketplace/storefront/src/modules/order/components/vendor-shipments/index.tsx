@@ -32,8 +32,8 @@ export default function VendorShipments({
               s.fulfillments.map((f) => (
                 <div key={f.id} className="txt-medium text-ui-fg-subtle">
                   {f.delivered_at ? "Delivered" : f.shipped_at ? "Shipped" : "Being packed"}
-                  {f.labels.map((l) => (
-                    <span key={l.tracking_number}>
+                  {f.labels.map((l, n) => (
+                    <span key={`${l.tracking_number}-${n}`}>
                       {" · Tracking "}
                       {webLink(l.tracking_url) ? (
                         <a
