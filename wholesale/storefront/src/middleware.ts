@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+import { isStaticFilePath } from "@/lib/util/static-path"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -198,7 +199,7 @@ export async function middleware(request: NextRequest) {
     REQUIRE_LOGIN &&
     countryCode &&
     (urlHasCountryCode || isRoot) &&
-    !request.nextUrl.pathname.includes(".")
+    !isStaticFilePath(request.nextUrl.pathname)
   ) {
     const page = request.nextUrl.pathname.split("/")[2] ?? ""
     if (!PUBLIC_PAGES.includes(page)) {
@@ -233,7 +234,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // check if the url is a static asset
-  if (request.nextUrl.pathname.includes(".")) {
+  if (isStaticFilePath(request.nextUrl.pathname)) {
     return NextResponse.next()
   }
 

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
+import { API, makeBuyer } from "../lib/wholesale"
 
 // wholesale (B2B starter) storefront (TASKS T-06b). The shop needs a
 // signed-in buyer who is a company employee, so each test makes one through
@@ -7,35 +8,6 @@ import { checkA11y } from "../a11y"
 // backend/integration-tests/utils/b2b.ts): register, admin creates the
 // company and adds the employee. Then in the browser: sign in → quick order
 // by SKU (seed-initial-data's webcam) → request a quote.
-
-const API = process.env.ADMIN_URL ?? "http://backend:9000"
-const PK = "pk_e2e_wholesale"
-
-async function makeBuyer(request: import("@playwright/test").APIRequestContext) {
-  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@b2b.test`
-  const password = "e2e-password"
-  const post = async (path: string, data: object, headers: Record<string, string> = {}) => {
-    const res = await request.post(API + path, { data, headers })
-    expect(res.ok(), `${path}: ${res.status()} ${await res.text()}`).toBeTruthy()
-    return res.json()
-  }
-  const { token: reg } = await post("/auth/customer/emailpass/register", { email, password })
-  const { customer } = await post(
-    "/store/customers",
-    { email, first_name: "E2E", last_name: "Buyer" },
-    { authorization: `Bearer ${reg}`, "x-publishable-api-key": PK },
-  )
-  const { token: adminToken } = await post("/auth/user/emailpass", {
-    email: process.env.ADMIN_EMAIL,
-    password: process.env.ADMIN_PASSWORD,
-  })
-  const admin = { authorization: `Bearer ${adminToken}` }
-  const {
-    companies: [company],
-  } = await post("/admin/companies", { name: "E2E Trading", email, currency_code: "eur" }, admin)
-  await post(`/admin/companies/${company.id}/employees`, { customer_id: customer.id }, admin)
-  return { email, password }
-}
 
 test("@smoke a guest is asked to sign in", async ({ page }) => {
   await page.goto("/de")

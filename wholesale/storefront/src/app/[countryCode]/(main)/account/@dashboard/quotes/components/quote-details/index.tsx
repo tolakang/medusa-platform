@@ -121,7 +121,8 @@ const QuoteDetails: React.FC<QuoteDetailsProps> = ({
                   setIsRejecting(true)
 
                   rejectQuote(quote.id)
-                    .catch((e) => toast.error(e.message))
+                    .then((res) => res.error && toast.error(res.error))
+                    .catch(() => toast.error("Something went wrong. Please try again."))
                     .finally(() => setIsRejecting(false))
                 }}
                 isLoading={isRejecting}
@@ -138,7 +139,8 @@ const QuoteDetails: React.FC<QuoteDetailsProps> = ({
                   setIsAccepting(true)
 
                   acceptQuote(quote.id)
-                    .catch((e) => toast.error(e.message))
+                    .then((res) => res.error && toast.error(res.error))
+                    .catch(() => toast.error("Something went wrong. Please try again."))
                     .finally(() => setIsAccepting(false))
                 }}
                 isLoading={isAccepting}

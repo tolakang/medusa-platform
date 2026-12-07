@@ -2,7 +2,9 @@ import { Metadata } from "next"
 
 import { retrieveCustomer } from "@/lib/data/customer"
 import { listOrders } from "@/lib/data/orders"
+import CreateCompanyCard from "@/modules/account/components/create-company-card"
 import JoinCompanyCard from "@/modules/account/components/join-company-card"
+import { listRegions } from "@/lib/data/regions"
 import Overview from "@/modules/account/components/overview"
 import { retrieveCompany } from "@/lib/data/companies"
 import { Container, Text } from "@medusajs/ui"
@@ -24,9 +26,16 @@ export default async function OverviewTemplate() {
     notFound()
   }
 
+  // Sign-up makes the customer first and the company second; a customer
+  // whose company step failed can join one or create their own here.
+  const regions = customer.employee ? [] : await listRegions().catch(() => [])
+
   return (
     <>
       {!customer.employee && <JoinCompanyCard />}
+      {!customer.employee && (
+        <CreateCompanyCard email={customer.email} regions={regions} />
+      )}
       {company && company.status !== "approved" && (
         // The shop shows products to employees of approved companies only
         // (REVIEW_FIXES X4).
