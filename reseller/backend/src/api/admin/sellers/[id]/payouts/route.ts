@@ -45,6 +45,7 @@ export const POST = async (
       currency_code: req.validatedBody.currency_code,
       reference: req.validatedBody.reference ?? null,
       paid_at: new Date(),
+      created_by: req.auth_context?.actor_id,
     },
   })
   res.json({ seller_id: seller.id, ...result })

@@ -47,6 +47,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
         commission_count: p.commission_count,
         reference: p.reference,
         paid_at: p.paid_at,
+        created_by: p.created_by,
       }))
     ),
     next_payout_date: nextPayoutDate(new Date()).toISOString(),

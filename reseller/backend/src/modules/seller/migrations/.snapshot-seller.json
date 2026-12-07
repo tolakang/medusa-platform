@@ -742,6 +742,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "refunded_total": {
           "name": "refunded_total",
           "type": "numeric",
@@ -1102,6 +1118,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "seller_id": {
           "name": "seller_id",
           "type": "text",
@@ -1235,6 +1267,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_seller_payout_deleted_at\" ON \"seller_payout\" (\"deleted_at\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_seller_payout_seller_id_reference_currency_code_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_seller_payout_seller_id_reference_currency_code_unique\" ON \"seller_payout\" (\"seller_id\", \"reference\", \"currency_code\") WHERE reference IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "seller_payout_pkey",

@@ -22,6 +22,9 @@ export const SellerCommission = model
       .enum(["pending", "approved", "paid", "cancelled"])
       .default("pending"),
     paid_at: model.dateTime().nullable(),
+    // The admin user who approved it before the payout day ("Approve now",
+    // F-214); null when the payout batch approved it.
+    approved_by: model.text().nullable(),
     // After a refund: what the customer got back, and the base the
     // commission was recalculated on. Null = never refunded.
     refunded_total: model.bigNumber().nullable(),
