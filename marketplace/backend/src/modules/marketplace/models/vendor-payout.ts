@@ -20,6 +20,10 @@ export const VendorPayout = model
     paid_at: model.dateTime().nullable(),
     // Bank transfer or payment reference the admin records when paying.
     reference: model.text().nullable(),
+    // The vendor's payout account when this payout was calculated (F-191):
+    // the admin pays into this one, so a later edit by the vendor (or by
+    // someone who took over its session) can't redirect a payout in progress.
+    payout_account: model.text().nullable(),
     vendor: model.belongsTo(() => Vendor, { mappedBy: "payouts" }),
   })
   // One payout per vendor, period and currency, so running the job twice

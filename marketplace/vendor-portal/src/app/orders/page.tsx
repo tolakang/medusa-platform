@@ -9,7 +9,6 @@ export type VendorOrder = {
   display_id: number;
   status: string;
   created_at: string;
-  email: string | null;
   currency_code: string;
   total: number;
   shipping_address: {
@@ -51,8 +50,7 @@ export type VendorOrder = {
 // TASKS P6-09: the vendor's orders (its child orders of each checkout, P6-05)
 // with the delivery address and "Mark fulfilled" (P6-10). Twenty a page
 // (audit B, MB16): "All" asks the backend for one page (limit and offset;
-// `count` is the total) and cuts it locally if the backend sends more;
-// "To fulfil" needs every order to filter, so it reads them all.
+// `count` is the total) and "To fulfil" is filtered by the backend (`open=true`).
 const PAGE_SIZE = 20;
 
 export default async function OrdersPage({
@@ -72,31 +70,16 @@ export default async function OrdersPage({
       </Shell>
     );
   }
-  const isOpen = (o: VendorOrder) =>
-    o.status !== "canceled" && toFulfil(o.remaining) > 0;
-  let orders: VendorOrder[];
-  let total: number;
-  if (open) {
-    const { orders: all } = await vendorGet<{ orders: VendorOrder[] }>(
-      token,
-      "/vendors/me/orders",
-    );
-    const list = all.filter(isOpen);
-    total = list.length;
-    orders = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  } else {
-    const data = await vendorGet<{ orders: VendorOrder[]; count?: number }>(
-      token,
-      "/vendors/me/orders",
-      { limit: String(PAGE_SIZE), offset: String((page - 1) * PAGE_SIZE) },
-    );
-    total = data.count ?? data.orders.length;
-    // A backend that ignores limit and offset sends everything: cut it here.
-    orders =
-      data.orders.length > PAGE_SIZE
-        ? data.orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-        : data.orders;
-  }
+  // One page at a time (F-190); the backend filters "to fulfil" itself
+  // (`open=true`) and `count` is the total of what it filtered.
+  const { orders, count } = await vendorGet<{
+    orders: VendorOrder[];
+    count: number;
+  }>(token, "/vendors/me/orders", {
+    limit: String(PAGE_SIZE),
+    offset: String((page - 1) * PAGE_SIZE),
+    ...(open ? { open: "true" } : {}),
+  });
   return (
     <Shell vendor={vendor} active="/orders">
       <nav className="flex gap-2" aria-label="Show orders">
@@ -105,14 +88,14 @@ export default async function OrdersPage({
           aria-current={open ? "page" : undefined}
           className={open ? "btn-primary" : "btn-secondary"}
         >
-          To fulfil{open ? ` (${total})` : ""}
+          To fulfil{open ? ` (${count})` : ""}
         </Link>
         <Link
           href="/orders"
           aria-current={open ? undefined : "page"}
           className={open ? "btn-secondary" : "btn-primary"}
         >
-          All{open ? "" : ` (${total})`}
+          All{open ? "" : ` (${count})`}
         </Link>
       </nav>
       {orders.length ? (
@@ -196,11 +179,11 @@ export default async function OrdersPage({
           )}
         </p>
       )}
-      {total > PAGE_SIZE && (
+      {count > PAGE_SIZE && (
         <Pager
           path="/orders"
           page={page}
-          count={total}
+          count={count}
           limit={PAGE_SIZE}
           extra={open ? "&show=open" : ""}
         />

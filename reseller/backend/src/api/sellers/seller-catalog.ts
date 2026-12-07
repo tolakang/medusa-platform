@@ -23,8 +23,20 @@ export async function sellerChannelId(container: MedusaContainer, sellerId: stri
   return channelId
 }
 
-/** Your published products, each with whether it is in the seller's channel. */
-export async function sellerCatalog(container: MedusaContainer, channelId: string) {
+export const CATALOG_PAGE_DEFAULT = 500
+export const CATALOG_PAGE_MAX = 1000
+
+/**
+ * Your published products, each with whether it is in the seller's channel
+ * (F-216: one page of the shop's own channel, filtered in the query, not all
+ * products read and cut in memory). `only` limits it to those product IDs
+ * (the POST check). `count` is the total.
+ */
+export async function sellerCatalog(
+  container: MedusaContainer,
+  channelId: string,
+  page: { limit?: number; offset?: number; only?: string[] } = {}
+) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [store],
@@ -40,10 +52,10 @@ export async function sellerCatalog(container: MedusaContainer, channelId: strin
   // Show prices in the shop's own currency, not in whichever comes first.
   const shopCurrency = (store?.supported_currencies ?? []).find((c) => c?.is_default)
     ?.currency_code
-  if (!ownChannel) {
-    return []
+  if (!ownChannel || page.only?.length === 0) {
+    return { products: [], count: 0 }
   }
-  const { data: products } = await query.graph({
+  const { data: products, metadata } = await query.graph({
     entity: "product",
     fields: [
       "id",
@@ -55,13 +67,19 @@ export async function sellerCatalog(container: MedusaContainer, channelId: strin
       "variants.prices.amount",
       "variants.prices.currency_code",
     ],
-    filters: { status: "published" },
+    filters: {
+      status: "published",
+      sales_channels: { id: [ownChannel] },
+      ...(page.only ? { id: page.only } : {}),
+    },
+    pagination: {
+      skip: page.offset ?? 0,
+      take: Math.min(page.limit ?? CATALOG_PAGE_DEFAULT, CATALOG_PAGE_MAX),
+      order: { title: "ASC" },
+    },
   })
-  return products
-    .filter((product) =>
-      (product.sales_channels ?? []).some((channel) => channel?.id === ownChannel)
-    )
-    .map((product) => ({
+  return {
+    products: products.map((product) => ({
       id: product.id,
       title: product.title,
       handle: product.handle,
@@ -71,8 +89,9 @@ export async function sellerCatalog(container: MedusaContainer, channelId: strin
         shopCurrency
       ),
       selected: (product.sales_channels ?? []).some((channel) => channel?.id === channelId),
-    }))
-    .sort((a, b) => a.title.localeCompare(b.title))
+    })),
+    count: metadata?.count ?? products.length,
+  }
 }
 
 type PriceRow = { amount?: unknown; currency_code?: string | null } | null

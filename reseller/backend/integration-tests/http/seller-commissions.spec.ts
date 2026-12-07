@@ -260,6 +260,64 @@ medusaIntegrationTestRunner({
         expect(commission.status).toEqual("cancelled")
       })
 
+      // F-212: the order's events are handled independently, so a cancel or a
+      // refund can be handled before the commission exists. Simulated by
+      // removing the commission, then recording again after the change.
+      it("F-212: no commission is recorded for an order cancelled before the record ran", async () => {
+        const seller = await sellerSelling("late-cancel-shop")
+        const order = await placeOrder(seller.publishable_key.token)
+        const [first] = await eventually(() => commissionsOf(order.id), (list) => list.length > 0)
+        await sellers().deleteSellerCommissions(first.id)
+
+        await api.post(`/admin/orders/${order.id}/cancel`, {}, admin)
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        expect(await commissionsOf(order.id)).toHaveLength(0)
+
+        const { result } = await recordSellerCommissionWorkflow(getContainer()).run({
+          input: { order_id: order.id },
+        })
+        expect(result.commission).toBeNull()
+        expect(await commissionsOf(order.id)).toHaveLength(0)
+      })
+
+      it("F-212: a refund made before the record ran is applied to the new commission", async () => {
+        const seller = await sellerSelling("late-refund-shop")
+        const order = await placeOrder(seller.publishable_key.token)
+        const [first] = await eventually(() => commissionsOf(order.id), (list) => list.length > 0)
+        await sellers().deleteSellerCommissions(first.id)
+
+        const {
+          data: { order: adminOrder },
+        } = await api.get(`/admin/orders/${order.id}?fields=payment_collections.payments.id`, admin)
+        const paymentId = adminOrder.payment_collections[0].payments[0].id
+        await api.post(`/admin/payments/${paymentId}/capture`, {}, admin)
+        const partial = Math.round(order.total * 50) / 100
+        await api.post(`/admin/payments/${paymentId}/refund`, { amount: partial }, admin)
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        expect(await commissionsOf(order.id)).toHaveLength(0)
+
+        await recordSellerCommissionWorkflow(getContainer()).run({ input: { order_id: order.id } })
+        const { base } = await baseOf(order.id)
+        const [recorded] = await commissionsOf(order.id)
+        expect(recorded.status).toEqual("pending")
+        expect(Number(recorded.amount)).toEqual(
+          commissionAmount((base * (order.total - partial)) / order.total, 10)
+        )
+        expect(Number(recorded.refunded_total)).toEqual(partial)
+
+        // Refunded in full before recording: cancelled from the start.
+        await sellers().deleteSellerCommissions(recorded.id)
+        await api.post(
+          `/admin/payments/${paymentId}/refund`,
+          { amount: Math.round((order.total - partial) * 100) / 100 },
+          admin
+        )
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        await recordSellerCommissionWorkflow(getContainer()).run({ input: { order_id: order.id } })
+        const [full] = await commissionsOf(order.id)
+        expect(full.status).toEqual("cancelled")
+      })
+
       it("a partial refund recalculates the commission; a full refund cancels it", async () => {
         const seller = await sellerSelling("refund-shop")
         const order = await placeOrder(seller.publishable_key.token)

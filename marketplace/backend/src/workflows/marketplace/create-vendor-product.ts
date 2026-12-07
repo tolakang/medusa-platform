@@ -97,8 +97,10 @@ export const createVendorProductWorkflow = createWorkflow(
     // The store's default shipping profile (Medusa's own migration makes it,
     // type "default"): without one, a cart with the product can't be
     // shipped ("The cart items require shipping profiles that are not
-    // satisfied…", P6-15 test). The admin's product form asks for it; a
-    // vendor's product gets the default unless the body names another.
+    // satisfied…", P6-15 test). Always the default (F-192): a child order
+    // copies every shipping method of the cart and core fulfils with the
+    // first one, so a vendor product on another profile could not be
+    // fulfilled in a cart with two profiles.
     const { data: profiles } = useQueryGraphStep({
       entity: "shipping_profile",
       fields: ["id"],
@@ -109,7 +111,7 @@ export const createVendorProductWorkflow = createWorkflow(
       products: [
         {
           ...input.product,
-          shipping_profile_id: input.product.shipping_profile_id ?? profiles[0]?.id,
+          shipping_profile_id: profiles[0]?.id,
           sales_channels: stores[0]?.default_sales_channel_id
             ? [{ id: stores[0].default_sales_channel_id }]
             : [],

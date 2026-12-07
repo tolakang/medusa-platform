@@ -120,82 +120,57 @@ export const fetchQuotePreview = async (
   )
 }
 
-export const acceptQuote = async (id: string) => {
+// The three actions answer `{ error }` instead of throwing: production builds
+// hide a thrown server-action message, and the reason a quote can't be
+// accepted (spending limit, credit limit, company status) is what the buyer
+// needs to read (TASKS F-241).
+type QuoteActionResult = { quote?: StoreQuoteResponse["quote"]; error?: string }
+
+const quoteTags = async (id: string) =>
+  Promise.all([
+    getCacheTag("quotes"),
+    getCacheTag(["quote", id].join("-")),
+    getCacheTag(["quotePreview", id].join("-")),
+  ])
+
+const runQuoteAction = async (
+  id: string,
+  path: string,
+  body: object,
+  fallback: string,
+  onDone?: (res: StoreQuoteResponse) => void
+): Promise<QuoteActionResult> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  return sdk.client
-    .fetch<StoreQuoteResponse>(`/store/quotes/${id}/accept`, {
-      method: "POST",
-      body: {},
-      headers,
-    })
-    .then((res) => {
-      track("quote_accepted", {
-        quote_id: res.quote.id,
-      })
-
-      return res
-    })
-    .finally(async () => {
-      const tags = await Promise.all([
-        getCacheTag("quotes"),
-        getCacheTag(["quote", id].join("-")),
-        getCacheTag(["quotePreview", id].join("-")),
-      ])
-      tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
-    })
-}
-
-export const rejectQuote = async (id: string) => {
-  const headers = {
-    ...(await getAuthHeaders()),
+  try {
+    const res = await sdk.client.fetch<StoreQuoteResponse>(
+      `/store/quotes/${id}/${path}`,
+      { method: "POST", body, headers }
+    )
+    onDone?.(res)
+    return { quote: res.quote }
+  } catch (e) {
+    return { error: (e as Error)?.message || fallback }
+  } finally {
+    const tags = await quoteTags(id)
+    tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
   }
-
-  return sdk.client
-    .fetch<StoreQuoteResponse>(`/store/quotes/${id}/reject`, {
-      method: "POST",
-      body: {},
-      headers,
-    })
-    .finally(async () => {
-      const tags = await Promise.all([
-        getCacheTag("quotes"),
-        getCacheTag(["quote", id].join("-")),
-        getCacheTag(["quotePreview", id].join("-")),
-      ])
-      tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
-    })
 }
+
+export const acceptQuote = async (id: string): Promise<QuoteActionResult> =>
+  runQuoteAction(id, "accept", {}, "Couldn't accept the quote.", (res) => {
+    track("quote_accepted", { quote_id: res.quote.id })
+  })
+
+export const rejectQuote = async (id: string): Promise<QuoteActionResult> =>
+  runQuoteAction(id, "reject", {}, "Couldn't reject the quote.")
 
 export const createQuoteMessage = async (
   id: string,
   body: StoreCreateQuoteMessage
-) => {
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  return sdk.client
-    .fetch<StoreQuoteResponse>(`/store/quotes/${id}/messages`, {
-      method: "POST",
-      body,
-      headers,
-    })
-    .then((res) => {
-      track("quote_message_created", {
-        quote_id: res.quote.id,
-      })
-
-      return res
-    })
-    .finally(async () => {
-      const tags = await Promise.all([
-        getCacheTag("quotes"),
-        getCacheTag(["quote", id].join("-")),
-        getCacheTag(["quotePreview", id].join("-")),
-      ])
-      tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
-    })
-}
+): Promise<QuoteActionResult> =>
+  runQuoteAction(id, "messages", body, "Couldn't send the message.", (res) => {
+    track("quote_message_created", { quote_id: res.quote.id })
+  })

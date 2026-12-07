@@ -3,52 +3,68 @@ import { z } from "@medusajs/framework/zod";
 import { ApprovalStatusType } from "../../../types/approval";
 
 /* Company Validators */
+// F-232 (audit WA11): plain, bounded values. A currency is a 3-letter code in
+// lower case (the shop's regions decide which ones are sold, checked in the
+// route), a logo is an http(s) link.
+const text = (max: number) => z.string().trim().max(max);
+export const companyName = z.string().trim().min(1).max(200);
+export const companyEmail = z.string().trim().toLowerCase().email().max(254);
+export const companyCurrency = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z]{3}$/, "Use a 3-letter currency code, e.g. usd");
+export const companyLogoUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((value) => /^https?:\/\//i.test(value), "Use an http(s) link");
 export type StoreGetCompanyParamsType = z.infer<typeof StoreGetCompanyParams>;
 export const StoreGetCompanyParams = createSelectParams();
 
 export type StoreCreateCompanyType = z.infer<typeof StoreCreateCompany>;
 export const StoreCreateCompany = z
   .object({
-    name: z.string(),
-    email: z.string(),
-    currency_code: z.string(),
-    phone: z.string().optional().nullable(),
-    address: z.string().optional().nullable(),
-    city: z.string().optional().nullable(),
-    state: z.string().optional().nullable(),
-    zip: z.string().optional().nullable(),
-    country: z.string().optional().nullable(),
-    logo_url: z.string().optional().nullable(),
+    name: companyName,
+    email: companyEmail,
+    currency_code: companyCurrency,
+    phone: text(200).optional().nullable(),
+    address: text(200).optional().nullable(),
+    city: text(200).optional().nullable(),
+    state: text(200).optional().nullable(),
+    zip: text(200).optional().nullable(),
+    country: text(200).optional().nullable(),
+    logo_url: companyLogoUrl.optional().nullable(),
     spending_limit_reset_frequency: z
       .enum(["never", "daily", "weekly", "monthly", "yearly"])
       .optional()
       .nullable(),
     // P4-02: buyers may give their tax ID; payment_terms, credit_limit and
     // status are admin-only, so `.strict()` rejects them here.
-    tax_id: z.string().optional().nullable(),
+    tax_id: text(200).optional().nullable(),
   })
   .strict();
 
 export type StoreUpdateCompanyType = z.infer<typeof StoreUpdateCompany>;
 export const StoreUpdateCompany = z
   .object({
-    name: z.string().optional(),
-    email: z.string().optional(),
-    currency_code: z.string().optional(),
-    phone: z.string().optional().nullable(),
-    address: z.string().optional().nullable(),
-    city: z.string().optional().nullable(),
-    state: z.string().optional().nullable(),
-    zip: z.string().optional().nullable(),
-    country: z.string().optional().nullable(),
-    logo_url: z.string().optional().nullable(),
+    name: companyName.optional(),
+    email: companyEmail.optional(),
+    currency_code: companyCurrency.optional(),
+    phone: text(200).optional().nullable(),
+    address: text(200).optional().nullable(),
+    city: text(200).optional().nullable(),
+    state: text(200).optional().nullable(),
+    zip: text(200).optional().nullable(),
+    country: text(200).optional().nullable(),
+    logo_url: companyLogoUrl.optional().nullable(),
     spending_limit_reset_frequency: z
       .enum(["never", "daily", "weekly", "monthly", "yearly"])
       .optional()
       .nullable(),
     // P4-02: buyers may give their tax ID; payment_terms, credit_limit and
     // status are admin-only, so `.strict()` rejects them here.
-    tax_id: z.string().optional().nullable(),
+    tax_id: text(200).optional().nullable(),
   })
   .strict();
 

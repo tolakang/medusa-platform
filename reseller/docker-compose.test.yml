@@ -109,6 +109,9 @@ services:
       HOSTNAME: 0.0.0.0
       MEDUSA_BACKEND_URL: http://backend:9000
       ORDER_ACCESS_SECRET: smoke-order-access-secret
+      # A seller's link /api/seller/<handle> picks the seller for a browser
+      # (F-220); with no seller chosen the shop is the owner's own.
+      SELLER_RESOLVE_MODE: path
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 3s
