@@ -40,12 +40,15 @@ export const AcceptQuote = z.object({}).strict();
 export type RejectQuoteType = z.infer<typeof RejectQuote>;
 export const RejectQuote = z.object({}).strict();
 
+export const MAX_QUOTE_MESSAGE_LENGTH = 2000;
+
 export type StoreCreateQuoteMessageType = z.infer<
   typeof StoreCreateQuoteMessage
 >;
 export const StoreCreateQuoteMessage = z
   .object({
-    text: z.string(),
-    item_id: z.string().nullish(),
+    // F-232 (audit WA6): a message is a line or two of text, not a file.
+    text: z.string().trim().min(1).max(MAX_QUOTE_MESSAGE_LENGTH),
+    item_id: z.string().max(100).nullish(),
   })
   .strict();

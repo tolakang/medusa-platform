@@ -135,7 +135,7 @@ The name shown in the shop's header, footer and page titles. It goes into `NEXT_
    RESEND_FROM=My Shop <orders@<verified domain>>
    RESEND_FROM_ACCOUNT=My Shop <verify@<verified domain>>   # empty = RESEND_FROM
    ```
-   - `WHOLESALE_REQUIRE_APPROVAL=true`: a company that signs up waits until you approve it (P4-07).
+   - `WHOLESALE_REQUIRE_APPROVAL=true`: a company that signs up waits until you approve it (P4-07). Unset means every company is approved at once; the backend then logs `[wholesale] WHOLESALE_REQUIRE_APPROVAL is not set` when it starts in production (F-232), and `deploy-check.sh` reminds you. Set `false` to say that open sign-up is intended.
    - `WHOLESALE_REQUIRE_LOGIN=true`: only a signed-in buyer reads products and prices (F-068); keep it equal to the shop's `NEXT_PUBLIC_REQUIRE_LOGIN`.
    - The `INVOICE_*` lines are printed on every invoice, in English and Khmer (D10).
    - `RESEND_*`: a sender on a domain verified in Resend, a separate key from the other shops; `STOREFRONT_URL` is where the reset link points.
