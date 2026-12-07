@@ -5,7 +5,7 @@ import SellerModuleService from "../../src/modules/seller/service"
 import { sellerPayoutBatchWorkflow } from "../../src/workflows/seller/payout"
 import { DUPLICATE_REFERENCE_MESSAGE } from "../../src/workflows/seller/steps/payout"
 import { adjustSellerCommissionWorkflow } from "../../src/workflows/seller/adjust-commission"
-import sellerPayoutBatch from "../../src/jobs/seller-payout-batch"
+import sellerPayoutBatch, { PAYOUT_NOT_RUN_MESSAGE, runSellerPayoutBatch } from "../../src/jobs/seller-payout-batch"
 
 jest.setTimeout(120 * 1000)
 
@@ -280,7 +280,8 @@ medusaIntegrationTestRunner({
 
         const original = process.env.RESELLER_PAYOUT_DAY
         try {
-          process.env.RESELLER_PAYOUT_DAY = String(today === 1 ? 2 : 1)
+          // A day more than the catch-up window away from today (F-213).
+          process.env.RESELLER_PAYOUT_DAY = String(today <= 14 ? today + 10 : today - 10)
           await sellerPayoutBatch(getContainer())
           expect(await statusOf(lastMonth.id)).toEqual("pending")
 
@@ -288,6 +289,48 @@ medusaIntegrationTestRunner({
           await sellerPayoutBatch(getContainer())
           expect(await statusOf(lastMonth.id)).toEqual("approved")
           expect(await statusOf(thisMonth.id)).toEqual("pending")
+        } finally {
+          process.env.RESELLER_PAYOUT_DAY = original
+        }
+      })
+
+      it("F-213: a missed payout day is made up on the next two days, and the day after alerts if commissions are still pending", async () => {
+        const sok = await seller("sok")
+        const held = await sellers().createSellers({
+          handle: "held",
+          name: "held",
+          email: "held@seller.test",
+          status: "active",
+          payout_hold: true,
+        })
+        const due = await commission(sok.id, 10)
+        const onHold = await commission(held.id, 5)
+        const db = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+        for (const id of [due.id, onHold.id]) {
+          await db.raw("update seller_commission set created_at = ? where id = ?", ["2000-01-15T00:00:00Z", id])
+        }
+        const original = process.env.RESELLER_PAYOUT_DAY
+        process.env.RESELLER_PAYOUT_DAY = "10"
+        const at = (day: number) => new Date(Date.UTC(2026, 11, day, 2))
+        try {
+          // Before the payout day: nothing.
+          expect(await runSellerPayoutBatch(getContainer(), at(9))).toEqual("none")
+          expect(await statusOf(due.id)).toEqual("pending")
+          // The worker was down on the 10th and the 11th; the 12th makes it up.
+          expect(await runSellerPayoutBatch(getContainer(), at(12))).toEqual("run")
+          expect(await statusOf(due.id)).toEqual("approved")
+          expect(await statusOf(onHold.id)).toEqual("pending")
+          // Again: nothing changes.
+          await runSellerPayoutBatch(getContainer(), at(12))
+          expect(await statusOf(due.id)).toEqual("approved")
+          // The 13th: only a held seller's commission is pending, so no alert.
+          expect(await runSellerPayoutBatch(getContainer(), at(13))).toEqual("check")
+          // Another due commission left pending (as if the batch never ran) alerts.
+          const missed = await commission(sok.id, 3)
+          await db.raw("update seller_commission set created_at = ? where id = ?", ["2000-01-16T00:00:00Z", missed.id])
+          await expect(runSellerPayoutBatch(getContainer(), at(13))).rejects.toThrow(PAYOUT_NOT_RUN_MESSAGE(1))
+          // Two days past the window nothing runs.
+          expect(await runSellerPayoutBatch(getContainer(), at(14))).toEqual("none")
         } finally {
           process.env.RESELLER_PAYOUT_DAY = original
         }

@@ -14,6 +14,27 @@ export const isPayoutDay = (
   env: Record<string, string | undefined> = process.env
 ) => now.getUTCDate() === payoutDay(env)
 
+/** Days after the payout day on which the batch still runs (F-213). */
+export const PAYOUT_CATCH_UP_DAYS = 2
+
+/**
+ * What the daily job does at `now` (same shape as Marketplace's, F-190):
+ * `run` on the payout day and the two days after it, so a worker that was
+ * down on the day still approves the month (the run is safe to repeat: an
+ * approved commission is not approved again), `check` on the day after that
+ * (tell the staff if due commissions are still pending), else `none`.
+ */
+export function payoutPhase(
+  now: Date,
+  env: Record<string, string | undefined> = process.env
+): "run" | "check" | "none" {
+  const since = now.getUTCDate() - payoutDay(env)
+  if (since >= 0 && since <= PAYOUT_CATCH_UP_DAYS) {
+    return "run"
+  }
+  return since === PAYOUT_CATCH_UP_DAYS + 1 ? "check" : "none"
+}
+
 /** Commissions recorded before this moment (the 1st of now's month, UTC) are due. */
 export const payoutCutoff = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))

@@ -20,6 +20,9 @@ type Vendor = {
   status: "pending" | "active" | "suspended"
   commission_rate: number | null
   created_at: string
+  phone?: string | null
+  telegram?: string | null
+  payout_account?: string | null
   admins: { id: string; email: string; first_name: string | null; last_name: string | null }[]
 }
 
@@ -130,6 +133,11 @@ const VendorsPage = () => {
                   <div className="flex flex-col">
                     <Text size="small" weight="plus">{v.name}</Text>
                     <Text size="small" className="text-ui-fg-subtle">{v.email} · shop address: {v.handle}</Text>
+                    <Text size="small" className="text-ui-fg-subtle">
+                      Payout account: {v.payout_account ?? "none yet"}
+                      {v.phone ? ` · ${v.phone}` : ""}
+                      {v.telegram ? ` · @${v.telegram}` : ""}
+                    </Text>
                   </div>
                 </Table.Cell>
                 <Table.Cell>

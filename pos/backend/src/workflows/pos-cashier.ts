@@ -54,6 +54,8 @@ export const createPosCashierWorkflow = createWorkflow(
 
 export const WRONG_INVITE_CODE_MESSAGE =
   "This invite code isn't right. Ask the shop admin for the code of your invitation."
+export const ALREADY_ACCEPTED_MESSAGE =
+  "This invitation was already accepted. Sign in, or ask the shop admin for a password reset link."
 export const NO_INVITATION_MESSAGE =
   "There is no active cashier invitation for this email. Ask the shop admin to add you."
 
@@ -76,6 +78,17 @@ const findInvitedPosCashierStep = createStep(
     // code the admin gave with the invitation is needed too (REVIEW_FIXES B11).
     if (!inviteCodeMatches("cashier", cashier.id, input.invite_code)) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, WRONG_INVITE_CODE_MESSAGE)
+    }
+    // The code is spent once the cashier's own sign-in is linked (F-210): a
+    // second identity (another case of the email, an older capitalised one)
+    // must not be linked to the same cashier. Same lookup as the admin list's
+    // `password_set`.
+    const linked = await auth.listProviderIdentities(
+      { entity_id: [cashier.email] as unknown as string, provider: "emailpass" },
+      { relations: ["auth_identity"] }
+    )
+    if (linked.some((p) => p.auth_identity?.app_metadata?.cashier_id === cashier.id)) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, ALREADY_ACCEPTED_MESSAGE)
     }
     return new StepResponse(cashier)
   }
