@@ -152,7 +152,13 @@ medusaIntegrationTestRunner({
         const details = await call(
           api.post(
             "/vendors/me",
-            { phone: "012 345 678", telegram: "darasilk", payout_account: "ABA 000 123 456", description: "Silk" },
+            {
+              phone: "012 345 678",
+              telegram: "darasilk",
+              payout_account: "ABA 000 123 456",
+              description: "Silk",
+              current_password: "vendor-pass-1",
+            },
             dara.auth
           )
         )
