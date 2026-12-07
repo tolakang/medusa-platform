@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { Shell } from "@/components/shell"
 import { day, money, toFulfil } from "@/lib/format"
 import { requireVendor } from "@/lib/server/vendor"
@@ -19,8 +19,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (vendor.status !== "active") {
     return <Shell vendor={vendor} active="/orders">{null}</Shell>
   }
+  if (!/^order_[A-Za-z0-9]+$/.test(id)) notFound()
   const result = await backendFetch<{ order: Detail }>(`/vendors/me/orders/${id}`, { token })
-  if (!result.ok) notFound()
+  if (!result.ok) {
+    // Only a missing order is a 404; an expired session signs out and an
+    // outage shows the error page (audit B, MB14).
+    if (result.status === 401) redirect("/logout")
+    if (result.status === 404) notFound()
+    throw new Error(result.message)
+  }
   const o = result.data.order
   const a = o.shipping_address
   const left = toFulfil(o.remaining)

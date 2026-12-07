@@ -80,6 +80,25 @@ export const Booking = model
       name: "IDX_booking_package_id",
       on: ["package_id"],
     },
+    // The jobs that run every minute or 15 minutes read these (F-174): the
+    // hold release (`pending` and `hold_expires_at` past), the 24 h reminder
+    // (`confirmed`, not yet reminded, `starts_at` in the next day) and the
+    // review requests (`ends_at`). Partial, so they stay small.
+    {
+      name: "IDX_booking_pending_hold_expires_at",
+      on: ["hold_expires_at"],
+      where: "status = 'pending' AND deleted_at IS NULL",
+    },
+    {
+      name: "IDX_booking_reminder_due",
+      on: ["starts_at"],
+      where: "status = 'confirmed' AND reminder_sent_at IS NULL AND deleted_at IS NULL",
+    },
+    {
+      name: "IDX_booking_ends_at",
+      on: ["ends_at"],
+      where: "deleted_at IS NULL",
+    },
   ])
   .checks([
     {

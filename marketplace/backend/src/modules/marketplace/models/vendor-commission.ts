@@ -38,7 +38,13 @@ export const VendorCommission = model
     refund_review: model.enum(["none", "to_review", "settled"]).default("none"),
     vendor: model.belongsTo(() => Vendor, { mappedBy: "commissions" }),
   })
-  .indexes([{ on: ["order_id"], unique: true }])
+  .indexes([
+    { on: ["order_id"], unique: true },
+    // The payout screens read a payout's commissions; the monthly run reads
+    // pending ones older than the cutoff (F-190).
+    { on: ["payout_id"] },
+    { on: ["status", "created_at"] },
+  ])
   .checks([
     {
       name: "vendor_commission_rate_percent",

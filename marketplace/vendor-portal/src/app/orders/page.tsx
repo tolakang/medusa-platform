@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell } from "@/components/shell";
+import { Pager, Shell } from "@/components/shell";
 import { day, money, toFulfil } from "@/lib/format";
 import { requireVendor, vendorGet } from "@/lib/server/vendor";
 import { FulfilButton } from "./fulfil-button";
@@ -49,13 +49,19 @@ export type VendorOrder = {
 };
 
 // TASKS P6-09: the vendor's orders (its child orders of each checkout, P6-05)
-// with the delivery address and "Mark fulfilled" (P6-10).
+// with the delivery address and "Mark fulfilled" (P6-10). Twenty a page
+// (audit B, MB16): "All" asks the backend for one page (limit and offset;
+// `count` is the total) and "To fulfil" is filtered by the backend (`open=true`).
+const PAGE_SIZE = 20;
+
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ show?: string }>;
+  searchParams: Promise<{ show?: string; page?: string }>;
 }) {
-  const open = (await searchParams).show === "open";
+  const query = await searchParams;
+  const open = query.show === "open";
+  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
   const { token, vendor } = await requireVendor();
   if (vendor.status !== "active") {
     // Shell shows the review / paused screen (no data to load).
@@ -65,14 +71,16 @@ export default async function OrdersPage({
       </Shell>
     );
   }
-  const { orders: all } = await vendorGet<{ orders: VendorOrder[] }>(
-    token,
-    "/vendors/me/orders",
-  );
-  const isOpen = (o: VendorOrder) =>
-    o.status !== "canceled" && toFulfil(o.remaining) > 0;
-  const openCount = all.filter(isOpen).length;
-  const orders = open ? all.filter(isOpen) : all;
+  // One page at a time (F-190); the backend filters "to fulfil" itself
+  // (`open=true`) and `count` is the total of what it filtered.
+  const { orders, count } = await vendorGet<{
+    orders: VendorOrder[];
+    count: number;
+  }>(token, "/vendors/me/orders", {
+    limit: String(PAGE_SIZE),
+    offset: String((page - 1) * PAGE_SIZE),
+    ...(open ? { open: "true" } : {}),
+  });
   return (
     <Shell vendor={vendor} active="/orders">
       <nav className="flex gap-2" aria-label="Show orders">
@@ -81,14 +89,14 @@ export default async function OrdersPage({
           aria-current={open ? "page" : undefined}
           className={open ? "btn-primary" : "btn-secondary"}
         >
-          To fulfil ({openCount})
+          To fulfil{open ? ` (${count})` : ""}
         </Link>
         <Link
           href="/orders"
           aria-current={open ? undefined : "page"}
           className={open ? "btn-secondary" : "btn-primary"}
         >
-          All ({all.length})
+          All{open ? "" : ` (${count})`}
         </Link>
       </nav>
       {orders.length ? (
@@ -171,6 +179,15 @@ export default async function OrdersPage({
             </>
           )}
         </p>
+      )}
+      {count > PAGE_SIZE && (
+        <Pager
+          path="/orders"
+          page={page}
+          count={count}
+          limit={PAGE_SIZE}
+          extra={open ? "&show=open" : ""}
+        />
       )}
     </Shell>
   );
