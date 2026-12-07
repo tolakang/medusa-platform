@@ -109,6 +109,9 @@ export async function suspendedVariantIds(container: MedusaContainer, variantIds
     .map((v) => v.id)
 }
 
+const refuse = (next: MedusaNextFunction) =>
+  next(new MedusaError(MedusaError.Types.NOT_ALLOWED, SUSPENDED_VENDOR_ITEM_MESSAGE))
+
 /**
  * Store middleware: POST /store/carts/:id/line-items refuses a suspended
  * vendor's variant; checkout (/complete, /complete-vendor) refuses a cart
@@ -135,7 +138,59 @@ export async function refuseSuspendedVendorItems(
       variantIds = (cart?.items ?? []).map((i) => i?.variant_id).filter(Boolean) as string[]
     }
     if ((await suspendedVariantIds(req.scope, variantIds)).length) {
-      return next(new MedusaError(MedusaError.Types.NOT_ALLOWED, SUSPENDED_VENDOR_ITEM_MESSAGE))
+      return refuse(next)
+    }
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * POST /store/payment-collections/:id/payment-sessions (F-192): the same
+ * check before a payment starts. PayWay completes the cart from its own
+ * callback (/hooks/payment/payway_payway), which no store middleware sees, so
+ * the guard has to sit before the customer can pay. The cart comes from the
+ * core cart ↔ payment collection link (field alias `cart`).
+ */
+export async function refuseSuspendedVendorItemsAtPayment(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  try {
+    const {
+      data: [collection],
+    } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+      entity: "payment_collection",
+      fields: ["id", "cart.items.variant_id"],
+      filters: { id: req.params.id },
+    })
+    const items = (collection as { cart?: { items?: ({ variant_id?: string | null } | null)[] } } | undefined)
+      ?.cart?.items
+    const variantIds = (items ?? []).map((i) => i?.variant_id).filter(Boolean) as string[]
+    if ((await suspendedVariantIds(req.scope, variantIds)).length) {
+      return refuse(next)
+    }
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+/** POST /store/carts with `items`: the same check as adding one line (F-192). */
+export async function refuseSuspendedVendorItemsAtCartCreate(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  try {
+    const items = (req.body as { items?: { variant_id?: unknown }[] } | undefined)?.items
+    const variantIds = (Array.isArray(items) ? items : [])
+      .map((i) => i?.variant_id)
+      .filter((v): v is string => typeof v === "string")
+    if ((await suspendedVariantIds(req.scope, variantIds)).length) {
+      return refuse(next)
     }
     next()
   } catch (error) {

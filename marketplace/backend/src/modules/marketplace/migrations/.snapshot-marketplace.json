@@ -992,6 +992,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "payout_account": {
+          "name": "payout_account",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "vendor_id": {
           "name": "vendor_id",
           "type": "text",

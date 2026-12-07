@@ -13,7 +13,7 @@ export const VENDOR_ORDER_FIELDS = [
   "display_id",
   "status",
   "created_at",
-  "email",
+  // No customer email (F-192): the phone and address are what delivery needs.
   "currency_code",
   "total",
   "item_total",

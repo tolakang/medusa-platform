@@ -8,7 +8,7 @@ Next.js B2B buyer shop for the wholesale category. Standard: `BUILD_PLAN.md` §7
 
 - **Sign-in first.** With `NEXT_PUBLIC_REQUIRE_LOGIN` on (the default), a visitor without a session sees only the sign-in / sign-up page and the legal pages (`terms`, `privacy`, `contact`); every other page sends them to sign-in (`src/middleware.ts`).
 - **Company sign-up.** One form creates the customer, the company and the customer as its first admin (backend `POST /store/companies`, TASKS P4-07). A colleague ticks "I have a join code" instead and joins the company that invited them.
-- **Inviting colleagues** (company admins, Company page): enter an email, get a **join code**, give it to the colleague. Nobody is added without using the code (REVIEW_FIXES B14). A signed-in customer without a company can also enter a code on their account page.
+- **Inviting colleagues** (company admins, Company page): enter an email, get a **join code**, give it to the colleague. A code works for 14 days (F-231); the backend answers `expires_at`. Nobody is added without using the code (REVIEW_FIXES B14). A signed-in customer without a company can also enter a code on their account page.
 - **Approved companies only:** the backend shows products and prices only to employees of an approved company; anyone else lands on their account page, which says why (REVIEW_FIXES X4).
 - **Company page:** details, approval settings, employees with spending limits (`/store/companies/me…`).
 - **Their own prices:** product and home pages render per request, so a buyer in a price tier (customer group) sees that tier's prices.
@@ -61,10 +61,10 @@ Keep the two switches the same: `NEXT_PUBLIC_REQUIRE_LOGIN` here and `WHOLESALE_
 
 ## Env
 
-- **Build-time** (Dokploy Build-time Arguments): `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (public), `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` (required, or the build aborts; use the "Wholesale storefront" key from `pnpm seed:b2b`), `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_DEFAULT_REGION`, `NEXT_PUBLIC_SHOP_NAME` (header, footer, titles; empty = "Wholesale"), `NEXT_PUBLIC_REQUIRE_LOGIN`, `NEXT_PUBLIC_STRIPE_KEY` (unused), `S3_IMAGE_HOSTNAME`, `S3_IMAGE_PATHNAME`.
+- **Build-time** (Dokploy Build-time Arguments): `NEXT_PUBLIC_MEDUSA_BACKEND_URL` (public), `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` (required, or the build aborts; use the "Wholesale storefront" key from `pnpm seed:b2b`), `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_DEFAULT_REGION`, `NEXT_PUBLIC_SHOP_NAME` (header, footer, titles; empty = "Wholesale"), `NEXT_PUBLIC_REQUIRE_LOGIN`, `S3_IMAGE_HOSTNAME`, `S3_IMAGE_PATHNAME`.
 - **Runtime:** `MEDUSA_BACKEND_URL` (internal Dokploy hostname, optional), `PORT=8000`, `ORDER_ACCESS_SECRET` (the backend's value: guest order details), `SHOPPER_IP_SECRET` (the backend's value: per-buyer sign-in limits), `CLIENT_IP_HEADER` (only behind another proxy).
 
-The starter's Adyen, PayPal and Medusa Payments code is unused here; their `NEXT_PUBLIC_*` keys are not build args.
+The starter's Stripe, Adyen, PayPal and Medusa Payments code and packages were removed (TASKS F-245): checkout offers pay by invoice and ABA PayWay only. A leftover `NEXT_PUBLIC_STRIPE_KEY` build argument in Dokploy is ignored; delete it when convenient.
 
 ## Deploy (Dokploy)
 

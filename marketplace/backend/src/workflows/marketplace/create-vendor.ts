@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -19,6 +20,24 @@ export const handleFromName = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
+
+/**
+ * A free handle for a shop whose handle the sign-up form doesn't ask for
+ * (F-192): `base` from the name, or `shop-<6 hex>` when the name has no
+ * Latin letters or digits (a Khmer name); `-2`, `-3`... when taken.
+ */
+export function freeHandle(base: string, taken: (handle: string) => boolean) {
+  const root = base || `shop-${randomBytes(3).toString("hex")}`
+  if (!taken(root)) {
+    return root
+  }
+  for (let n = 2; ; n++) {
+    const candidate = `${root}-${n}`
+    if (!taken(candidate)) {
+      return candidate
+    }
+  }
+}
 
 export const VENDOR_HANDLE_TAKEN_MESSAGE =
   "This shop handle is taken. Choose another one."
@@ -58,6 +77,8 @@ const registeredEmailStep = createStep(
 type CreateVendorStepInput = {
   name: string
   handle: string
+  // The handle came from the name, not from the body: a taken one gets a suffix.
+  auto_handle: boolean
   email: string
   logo?: string | null
   admin: { email: string; first_name?: string | null; last_name?: string | null }
@@ -70,9 +91,19 @@ const createVendorWithAdminStep = createStep(
   "create-vendor-with-admin",
   async (input: CreateVendorStepInput, { container }) => {
     const marketplace = container.resolve<MarketplaceModuleService>(MARKETPLACE_MODULE)
-    const [takenHandle] = await marketplace.listVendors({ handle: input.handle })
-    if (takenHandle) {
-      throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, VENDOR_HANDLE_TAKEN_MESSAGE)
+    let handle = input.handle
+    if (input.auto_handle) {
+      const used = new Set(
+        (await marketplace.listVendors({}, { select: ["handle"], take: null }))
+          .map((v) => v.handle)
+          .filter((h) => h.startsWith(handle || "shop"))
+      )
+      handle = freeHandle(handle, (h) => used.has(h))
+    } else {
+      const [takenHandle] = await marketplace.listVendors({ handle })
+      if (takenHandle) {
+        throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, VENDOR_HANDLE_TAKEN_MESSAGE)
+      }
     }
     const [takenEmail] = await marketplace.listVendorAdmins({ email: input.admin.email })
     if (takenEmail) {
@@ -80,7 +111,7 @@ const createVendorWithAdminStep = createStep(
     }
     const vendor = await marketplace.createVendors({
       name: input.name,
-      handle: input.handle,
+      handle,
       email: input.email,
       logo: input.logo ?? null,
       status: "pending",
@@ -115,6 +146,7 @@ export const createVendorWorkflow = createWorkflow(
     const data = transform({ input, email }, ({ input, email }) => ({
       name: input.name.trim(),
       handle: input.handle ?? handleFromName(input.name),
+      auto_handle: input.handle === undefined,
       // The shop's contact email; the admin's sign-in email unless given.
       email: input.email ? normalizeEmail(input.email) : email,
       logo: input.logo ?? null,
