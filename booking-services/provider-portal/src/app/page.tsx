@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Shell } from "@/components/shell"
 import { customerContact, customerLabel, STATUS_LABEL } from "@/lib/format"
 import { providerGet, requireProvider } from "@/lib/server/provider"
-import { addDays, dayLabel, dayWindow, isDate, timeRange, todayIn, zoneLabel } from "@/lib/time"
+import { addDays, bookingWhen, dayLabel, dayWindow, isDate, todayIn, zoneLabel } from "@/lib/time"
 import { CancelButton, MoveButton, WalkInForm } from "./calendar-forms"
 
 type Booking = {
@@ -93,7 +93,7 @@ export default async function CalendarPage({
                 >
                   <div>
                     <p className="font-medium">
-                      {timeRange(b, calendar.timezone)} · {customerLabel(b)}
+                      {bookingWhen(b, calendar.timezone)} · {customerLabel(b)}
                       {(b.seats ?? 1) > 1 ? ` · ${b.seats} seats` : ""}
                     </p>
                     <p className="text-sm text-ui-fg-subtle">

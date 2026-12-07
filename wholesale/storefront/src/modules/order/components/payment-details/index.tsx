@@ -1,7 +1,7 @@
 import { formatDateTime } from "@/lib/util/format-date"
 import { Container, Heading, Text } from "@medusajs/ui"
 
-import { getPaymentInfo, isStripeLike } from "@/lib/constants"
+import { getPaymentInfo } from "@/lib/constants"
 import Divider from "@/modules/common/components/divider"
 import { convertToLocale } from "@/lib/util/money"
 import { HttpTypes } from "@medusajs/types"
@@ -41,12 +41,10 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                   {getPaymentInfo(payment.provider_id)?.icon}
                 </Container>
                 <Text data-testid="payment-amount">
-                  {isStripeLike(payment.provider_id) && payment.data?.card_last4
-                    ? `**** **** **** ${payment.data.card_last4}`
-                    : `${convertToLocale({
-                        amount: payment.amount,
-                        currency_code: order.currency_code,
-                      })} ${payment.captured_at ? `paid at ${formatDateTime(payment.captured_at as unknown as string)}` : "to pay, not received yet"}`}
+                  {`${convertToLocale({
+                    amount: payment.amount,
+                    currency_code: order.currency_code,
+                  })} ${payment.captured_at ? `paid at ${formatDateTime(payment.captured_at as unknown as string)}` : "to pay, not received yet"}`}
                 </Text>
               </div>
             </div>

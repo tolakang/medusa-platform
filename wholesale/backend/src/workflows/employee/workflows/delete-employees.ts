@@ -7,7 +7,7 @@ import { deleteEmployeesStep } from "../steps";
 
 export const deleteEmployeesWorkflow = createWorkflow(
   "delete-employees",
-  (input: WorkflowData<string | string[]>): WorkflowResponse<string> => {
+  (input: WorkflowData<string | string[] | { id: string }>): WorkflowResponse<string> => {
     deleteEmployeesStep(input);
 
     return new WorkflowResponse("Company customers deleted");

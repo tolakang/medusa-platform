@@ -70,6 +70,22 @@ export const createCompany = async (data: StoreCreateCompany) => {
   return company
 }
 
+// For a signed-in customer without a company (sign-up created the customer but
+// the company step failed, TASKS F-241): the same call as sign-up, answering
+// `{ error }` because a server action's thrown message is hidden in production.
+export const createMyCompany = async (
+  data: StoreCreateCompany
+): Promise<{ company?: QueryCompany; error?: string }> => {
+  try {
+    const company = await createCompany(data)
+    const customerTag = await getCacheTag("customers")
+    revalidateTag(customerTag, { expire: 0 })
+    return { company: company as unknown as QueryCompany }
+  } catch (e) {
+    return { error: (e as Error)?.message || "Couldn't create the company." }
+  }
+}
+
 export const updateCompany = async (data: StoreUpdateCompany) => {
   // The backend takes the company from the signed-in employee, not from an id.
   const { id: _id, ...companyData } = data
@@ -135,7 +151,12 @@ export const joinCompany = async (
   }
 }
 
-export const updateEmployee = async (data: StoreUpdateEmployee) => {
+// Both answer `{ error }` instead of throwing: production builds hide a
+// server action's thrown message, and the backend's reasons ("the last admin
+// can't be removed") are the point (TASKS F-241).
+export const updateEmployee = async (
+  data: StoreUpdateEmployee
+): Promise<{ employee?: StoreEmployeeResponse; error?: string }> => {
   // Strict schema on the backend: only these two fields may be sent.
   const { id, spending_limit, is_admin } = data
 
@@ -143,39 +164,46 @@ export const updateEmployee = async (data: StoreUpdateEmployee) => {
     ...(await getAuthHeaders()),
   }
 
-  const employee = await sdk.client.fetch<StoreEmployeeResponse>(
-    `/store/companies/me/employees/${id}`,
-    {
-      method: "POST",
-      body: { spending_limit, is_admin },
-      headers,
-    }
-  )
+  try {
+    const employee = await sdk.client.fetch<StoreEmployeeResponse>(
+      `/store/companies/me/employees/${id}`,
+      {
+        method: "POST",
+        body: { spending_limit, is_admin },
+        headers,
+      }
+    )
 
-  const cacheTag = await getCacheTag("companies")
-  revalidateTag(cacheTag, { expire: 0 })
+    const cacheTag = await getCacheTag("companies")
+    revalidateTag(cacheTag, { expire: 0 })
 
-  return employee
+    return { employee }
+  } catch (e) {
+    return { error: (e as Error)?.message || "Couldn't update the employee." }
+  }
 }
 
 export const deleteEmployee = async (
   _companyId: string,
   employeeId: string
-) => {
+): Promise<{ error?: string }> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  await sdk.client.fetch(
-    `/store/companies/me/employees/${employeeId}`,
-    {
+  try {
+    await sdk.client.fetch(`/store/companies/me/employees/${employeeId}`, {
       method: "DELETE",
       headers,
-    }
-  )
+    })
 
-  const cacheTag = await getCacheTag("companies")
-  revalidateTag(cacheTag, { expire: 0 })
+    const cacheTag = await getCacheTag("companies")
+    revalidateTag(cacheTag, { expire: 0 })
+
+    return {}
+  } catch (e) {
+    return { error: (e as Error)?.message || "Couldn't remove the employee." }
+  }
 }
 
 export const updateApprovalSettings = async (

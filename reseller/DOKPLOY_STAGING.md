@@ -189,7 +189,7 @@ UNVERIFIED_ACCOUNT_RETENTION_DAYS=
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
    After the next deploy, confirm on the server that the update settings were stored:
    ```bash
@@ -332,7 +332,7 @@ DEFAULT_SELLER_HANDLE=            # seller when none is chosen; empty = your own
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### E. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -361,15 +361,16 @@ MEDUSA_BACKEND_URL=https://<api host>
 COOKIE_SECRET=<G>
 SHOPPER_IP_SECRET=<E>
 CLIENT_IP_HEADER=
+NEXT_PUBLIC_BASE_URL=https://<portal host>
 ```
-→ **Save**. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the seller portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each seller's own IP.
+→ **Save**. `NEXT_PUBLIC_BASE_URL` is the portal's own public address: it is a runtime variable (not a build argument) and the portal builds its sign-out and sign-in redirects from it. `COOKIE_SECRET` is this portal's own, not the backend's: it seals the seller portal's session cookie. `SHOPPER_IP_SECRET` is the backend's, so the sign-in limits count each seller's own IP.
 
 ### C. Domain and Swarm settings
 1. **Domains** → **Add Domain**: `<portal host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
 2. **Advanced** → **Cluster Settings** → **Swarm Settings**:
    - **Health Check**, **Test Commands** in exactly **two boxes**: box 1 `CMD-SHELL`, box 2 `node -e "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`. Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. One box, or `CMD` instead of `CMD-SHELL`, leaves the app stuck in "Starting" (F-021).
    - **Update Config:** Parallelism `1`, Delay `10000000000`, Failure Action **Rollback**, Monitor `10000000000`, Max Failure Ratio `0`, Order **Start First** → **Save Update Config**. The two dropdowns show "Select…" again after saving: a display quirk, the values are stored (F-020).
-   - **Replicas:** `1` (the sign-in limits are counted in memory, F-117).
+   - **Replicas:** `1` (the sign-in limits are counted in memory, F-203).
 
 ### D. Tell the backend about it
 In **reseller-backend** and **reseller-worker** → **Environment** (the worker sends the emails, so it needs them too):
@@ -544,7 +545,7 @@ Production is a **separate Dokploy project `reseller`**, built with the steps of
 - [ ] **Services:** Resend, Telegram (staff and customer bots), CAPTCHA keys for the shop host; every seller domain in `STORE_CORS` (F-082). Each with its own production key or bot.
 
 ### 3. Deploy
-1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-117), Branch `release/reseller` on every app.
+1. Build the project with this runbook's steps, **Replicas = 1** on the backend and worker (plan R-h; the sign-in limits are in memory, F-203), Branch `release/reseller` on every app.
 2. Set up the backup (Backups A–B, Prefix `reseller`) and do the restore test (C) **before** taking real orders.
 3. Check: `scripts/test/deploy-check.sh https://<api host> https://<shop host> <pk_…>` passes; at checkout press **Cancel** on the PayWay page (pay for real only on purpose, then refund it).
 4. Record the date, commit and ✅ in `docs/TASKS.md`.
