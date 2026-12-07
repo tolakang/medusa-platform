@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
 import { adminJourneys } from "../lib/admin"
+import { chooseFreeTime } from "../lib/booking"
 
 // booking-services storefront (TASKS T-06b). Data: the stack's seeds,
 // including seed-booking-demo (Haircut, kind A appointment, 30 / 60 min).
@@ -19,14 +20,8 @@ test("@smoke a guest books a haircut and gets a confirmation", async ({ page }) 
   await expect(picker).toBeVisible()
   await picker.getByTestId("booking-length").filter({ hasText: "30 min" }).click()
 
-  // First free slot; move to the next day while the shown day has none.
-  const slot = picker.getByTestId("booking-slot").first()
-  for (let i = 0; i < 7 && !(await slot.isVisible().catch(() => false)); i++) {
-    const next = picker.getByTestId("booking-next-day")
-    if (await next.isVisible().catch(() => false)) await next.click()
-    else await page.waitForTimeout(1000)
-  }
-  await slot.click()
+  // A free time (the next day while the shown day has none).
+  await chooseFreeTime(picker)
   await checkA11y(page, "service")
   await picker.getByTestId("booking-submit").click()
 
