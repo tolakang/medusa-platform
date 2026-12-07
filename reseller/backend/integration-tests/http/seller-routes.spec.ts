@@ -76,6 +76,16 @@ medusaIntegrationTestRunner({
         expect(list.count).toBeGreaterThan(1)
         expect(list.products.every((p) => p.selected === false)).toBe(true)
 
+        // F-216: the list is a page of your products; `count` is the total, and
+        // the pages are ordered by title.
+        const page = (await api.get("/sellers/me/products?limit=1&offset=1", seller.auth)).data
+        expect(page.products).toHaveLength(1)
+        expect(page.count).toEqual(list.count)
+        expect(page.products[0].id).toEqual(list.products[1].id)
+        expect(page.limit).toEqual(1)
+        expect((await call(api.get("/sellers/me/products?limit=5000", seller.auth))).status).toEqual(400)
+        expect((await call(api.get("/sellers/me/products?price=1", seller.auth))).status).toEqual(400)
+
         const [first, second] = list.products
         const added = await api.post(
           "/sellers/me/products",
