@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { productBody, stockQuantity } from "@/lib/format"
 import { backendFetch } from "@/lib/server/medusa"
-import { requireVendor } from "@/lib/server/vendor"
+import { actionFailure, requireVendor } from "@/lib/server/vendor"
 
 export type ProductFormState = { error?: string; info?: string }
 
@@ -27,7 +27,7 @@ export async function addProduct(_: ProductFormState, form: FormData): Promise<P
   }
   const result = await backendFetch("/vendors/products", { token, method: "POST", body })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/products")
   return {
@@ -58,7 +58,7 @@ export async function setProductStock(_: StockState, form: FormData): Promise<St
     body: { quantity },
   })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/products")
   return { saved: quantity }
@@ -104,7 +104,7 @@ export async function editProduct(_: EditState, form: FormData): Promise<EditSta
     },
   })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/products")
   return {
@@ -127,7 +127,7 @@ export async function deleteProduct(_: EditState, form: FormData): Promise<EditS
   // list as if it had worked.
   const result = await backendFetch(`/vendors/products/${id}`, { token, method: "DELETE" })
   if (!result.ok) {
-    return { error: result.message }
+    return { error: actionFailure(result) }
   }
   revalidatePath("/products")
   redirect("/products")
