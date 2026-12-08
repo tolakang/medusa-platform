@@ -287,10 +287,10 @@ CLIENT_IP_HEADER=                 # only behind another proxy (Cloudflare: cf-co
 ### A. A company signs up
 1. Shop → **Sign up**: a company name, your name, an email (not the admin email), a password.
 2. Sign in: the shop says the company waits for approval and you can't order.
-3. Admin → **Companies** → the company → set it to **approved**. Optionally add it to a customer group with a price list.
+3. Admin → **Companies** → the company → **Edit details** → **Status** **Approved** (and **Payment terms**: see the next step) → **Save**. Optionally add it to a customer group with a price list.
 
 ### B. An order
-1. Shop, signed in: add products (or **Quick order** by SKU), **Checkout** → address → delivery → pay with the manual payment (net terms), or **ABA PayWay** sandbox **Mastercard 5156 8399 3770 6777**, exp **01/30**, CVV **993**.
+1. Shop, signed in: add products (or **Quick order** by SKU), **Checkout** → address → delivery → pay. **Which payment is offered depends on the company's Payment terms (default `prepaid`, F-249):** with ABA PayWay set up, a **prepaid** company can pay only with **ABA PayWay** (sandbox **Mastercard 5156 8399 3770 6777**, exp **01/30**, CVV **993**) and a company on **Net 15/30/60** only **Pay by invoice** (the manual payment); without PayWay everyone pays by invoice. To try the invoice, first set the company's **Payment terms** to **Net 30** (admin → the company → **Edit details**).
 2. Note the **order number**.
 
 **Check:**

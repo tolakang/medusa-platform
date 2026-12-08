@@ -106,5 +106,6 @@ All test layers are in `docs/TEST_STRATEGY.md`; the commands in `docs/DEV_FLOW.m
 
 - Everything for this category on your machine (Kiri): `scripts/test/run.sh wholesale` (`--upgrade` adds the upgrade test).
 - One layer: `scripts/test/stack-smoke.sh wholesale`, `scripts/test/e2e.sh wholesale` (browser tests in `e2e/wholesale/`), `scripts/test/upgrade.sh wholesale`, `scripts/test/resilience.sh wholesale`, `scripts/test/load.sh wholesale`. The test stack is `docker-compose.test.yml` in this folder.
+- A local copy of this category's Dokploy staging (Traefik with HTTPS, Mailpit, PayWay and Resend stand-ins, the runbook's env lists and seed): `scripts/staging-local.sh wholesale up`, then `... e2e`; what it shows and cannot show: `docs/STAGING_LOCAL.md`.
 - CI tests this category when a PR touches it; the nightly run tests it every night.
 - After a deploy: `scripts/test/deploy-check.sh <api-url> <shop-url> [publishable-key]` (read-only). GitHub runs it on staging every 30 minutes (`STAGING_TARGETS` variable) and on production when the owner starts `release-check`.
