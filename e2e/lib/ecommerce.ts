@@ -7,7 +7,8 @@ import { addTShirt, fillCambodianAddress, finishCheckout } from "./shop"
 // on the CI stack and on the local staging; staging-local.spec.ts only on the
 // local staging, docs/STAGING_LOCAL.md).
 export { API, PASSWORD, adminGet, adminPost, uniqueEmail, verifiedCustomer, CAPTCHA_HEADERS, testIp }
-export const PK = () => process.env.PK ?? `pk_e2e_ecommerce`
+// The seeded key on the local staging (PK), or the test stack's pk_e2e_<category> (the POS shop reuses these helpers).
+export const PK = () => process.env.PK ?? `pk_e2e_${(process.env.CATEGORY ?? "ecommerce").replace(/-/g, "_")}`
 export const storeHeaders = (token?: string) => ({
   "x-publishable-api-key": PK(),
   ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -38,6 +39,9 @@ export async function signInCustomer(page: Page, who: { email: string; password?
   await page.getByTestId("sign-in-button").click()
   // account-page also wraps the sign-in form: wait for the signed-in overview.
   await expect(page.getByTestId("welcome-message")).toBeAttached()
+  // Next.js swaps the <title> after the signed-in render streams in; an
+  // accessibility scan right after sign-in can land in between (CI, phone).
+  await expect(page).toHaveTitle(/Account/)
 }
 
 /** A customer's Bearer token from the API (sign-in route). */

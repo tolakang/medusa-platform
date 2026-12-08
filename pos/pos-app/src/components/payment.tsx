@@ -122,7 +122,7 @@ export function Payment({
             disabled={busy}
           >
             {m.label}
-            <kbd className="ml-1 hidden text-xs opacity-60 lg:inline">F{i + 1}</kbd>
+            <kbd className="ml-1 hidden text-xs opacity-80 lg:inline">F{i + 1}</kbd>
           </button>
         ))}
       </div>
@@ -169,11 +169,11 @@ export function Payment({
       )}
       <div className="flex gap-2">
         <button type="button" data-no-enter className="btn-secondary" onClick={onCancel} disabled={busy} aria-keyshortcuts="Escape">
-          Back <kbd className="ml-1 hidden text-xs opacity-60 lg:inline">Esc</kbd>
+          Back <kbd className="ml-1 hidden text-xs opacity-80 lg:inline">Esc</kbd>
         </button>
         <button type="submit" className="btn-primary flex-1" disabled={!ready || busy} aria-keyshortcuts="Enter">
           {busy ? "Recording sale…" : "Complete sale"}
-          {!busy && <kbd className="ml-2 hidden text-xs opacity-70 lg:inline">Enter</kbd>}
+          {!busy && <kbd className="ml-2 hidden text-xs opacity-80 lg:inline">Enter</kbd>}
         </button>
       </div>
     </form>

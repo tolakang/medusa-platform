@@ -9,7 +9,7 @@
 #   scripts/staging-local.sh <category> down               stop, keep volumes and env files
 #   scripts/staging-local.sh <category> reset              stop and delete volumes, env files, certs
 #
-# Services: postgres redis backend worker storefront traefik mailpit
+# Services: postgres redis backend worker storefront (pos-app) traefik mailpit
 # resend-stub payway-stub. Wholesale is the first category (staging-local/wholesale).
 # Plain bash (macOS bash 3.2). Every wait has a deadline. Kiri only.
 set -euo pipefail
@@ -25,6 +25,7 @@ DIR="staging-local/$CAT"
 # shellcheck disable=SC1090
 . "$DIR/category.sh"
 STUBS="${STUBS:-resend-stub payway-stub}"
+CLIENTS="${CLIENTS:-storefront}"   # client apps, each its own service (POS has two: storefront, pos-app)
 
 if [ -z "${CONTAINER_CLI:-}" ]; then
   if [ -x "$HOME/.kiri/bin/docker" ]; then CONTAINER_CLI="$HOME/.kiri/bin/docker --context kiri"
@@ -141,16 +142,19 @@ do_up() {
   dc up -d --wait --wait-timeout 300 worker
   step "seed (runbook Step 3)"
   cat_seed
-  step "storefront (build args carry the publishable key)"
+  step "clients: $CLIENTS (the shop's build args carry the publishable key)"
   do_storefront
   step "done"
   do_creds
 }
 
 do_storefront() {
-  kiri_retry dc build storefront
-  dc up -d --no-deps --force-recreate storefront
-  wait_healthy storefront 240
+  local c
+  for c in $CLIENTS; do
+    kiri_retry dc build "$c"
+    dc up -d --no-deps --force-recreate "$c"
+    wait_healthy "$c" 240
+  done
 }
 
 do_redeploy() {
@@ -159,12 +163,13 @@ do_redeploy() {
   step "redeploy $svc alone"
   local before after
   before=$(ids)
-  case "$svc" in
-    backend|worker) kiri_retry dc build backend ;;  # one image for both, like the runbook's two apps
-    storefront) kiri_retry dc build storefront ;;
+  case " $CLIENTS " in
+    *" $svc "*) kiri_retry dc build "$svc"; dc up -d --no-deps --force-recreate "$svc"; wait_healthy "$svc" 600 ;;
+    *)
+      case "$svc" in backend|worker) kiri_retry dc build backend ;; esac  # one image for both, like the runbook's two apps
+      dc up -d --no-deps --force-recreate "$svc"
+      case "$svc" in backend) wait_healthy "$svc" 600 ;; esac ;;
   esac
-  dc up -d --no-deps --force-recreate "$svc"
-  case "$svc" in backend|storefront) wait_healthy "$svc" 600 ;; esac
   after=$(ids)
   echo "$before" | while read -r s id; do
     now=$(echo "$after" | awk -v s="$s" '$1==s{print $2}')
@@ -189,6 +194,13 @@ do_shop_before_backend() {
     echo "  shop $p -> $code (backend not deployed)"
     [ "$code" = "000" ] && bad=1
   done
+  case " $CLIENTS " in *" pos-app "*)
+    for p in /api/health /login /forgot-password /; do
+      code=$(curl -sk -m 25 -o /dev/null -w '%{http_code}' "https://till.$CAT.localhost$p" || true)
+      echo "  till $p -> $code (backend not deployed)"
+      [ "$code" = "000" ] && bad=1
+    done ;;
+  esac
   [ "$bad" = 0 ] || { echo "the shop hung or refused while the backend was missing"; exit 1; }
   step "now the backend: migrations, worker, seed, and the shop rebuilt with the key"
   do_up
@@ -208,10 +220,13 @@ do_reset() {
 }
 
 do_creds() {
+  local till=""
+  case " $CLIENTS " in *" pos-app "*) till="Till      https://till.$CAT.localhost  (cashiers are invited in the admin: Cashiers page)" ;; esac
   cat <<EOF
 
 Shop      https://shop.$CAT.localhost
-Admin     https://api.$CAT.localhost/app   ($ADMIN_EMAIL, password in $SECRETS: ADMIN_PASSWORD)
+${till:+$till
+}Admin     https://api.$CAT.localhost/app   ($ADMIN_EMAIL, password in $SECRETS: ADMIN_PASSWORD)
 Mailpit   https://mail.$CAT.localhost
 PayWay    https://payway.$CAT.localhost (stand-in)
 The certificate is not trusted by this Mac (see docs/STAGING_LOCAL.md): accept the warning.

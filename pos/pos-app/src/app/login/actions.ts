@@ -37,7 +37,17 @@ export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   // A token that isn't linked to an active cashier can't use the till.
   const me = await backendFetch<{ cashier: { id: string } }>("/pos/cashiers/me", { token })
   if (!me.ok) {
-    return { error: me.status === 401 ? "This cashier account isn't active. Ask the shop admin." : me.message }
+    if (me.status === 401) {
+      // Only a deactivated cashier is "not active" (the backend says so). Any other
+      // 401 is a login that isn't a cashier at all, e.g. an admin's: the sign-in's
+      // own wording, not a hint that an account exists (F-256).
+      return {
+        error: /not active/i.test(me.message)
+          ? "This cashier account isn't active. Ask the shop admin."
+          : "Wrong email or password, or this account isn't a cashier. First time? Set your password with your invite code.",
+      }
+    }
+    return { error: me.message }
   }
   await setToken(token)
   redirect("/")

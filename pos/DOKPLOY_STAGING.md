@@ -2,6 +2,8 @@
 
 A click-by-click setup of the POS category on a Dokploy **staging** project. You don't need any other runbook. Do the steps **in order**. Each step ends with **Check** (what you should see) and **Reply with** (what to send so I can verify from here). Field names are Dokploy's own. They were verified on the Ecommerce staging, findings F-011, F-012, F-016, F-017, F-019, F-020 and F-021 (`../ecommerce/DOKPLOY_STAGING.md`).
 
+A copy of this setup runs on your Mac, so most steps and checks can be tried first: `docs/STAGING_LOCAL.md` (POS section), `scripts/staging-local.sh pos up`. It found F-255 (the two additions below: `POS_APP_URL` and the PayWay region step).
+
 **Never paste secret values** in chat: keys, passwords, connection URLs, tokens. When a check needs one, the command prints only its length.
 
 When you're done you have one Dokploy project, `pos-staging`, with **6 services**:
@@ -128,6 +130,7 @@ Save each result in your password manager under these names:
    ADMIN_CORS=https://<api host>
    AUTH_CORS=https://<api host>,https://<shop host>,https://<till host>
    POS_CORS=https://<till host>
+   POS_APP_URL=https://<till host>   # where the cashier's reset link opens (email and the admin's "Reset link"); empty = the first POS_CORS origin
    MEDUSA_BACKEND_URL=
    DISABLE_MEDUSA_ADMIN=false
    MEDUSA_WORKER_MODE=server
@@ -143,7 +146,7 @@ Save each result in your password manager under these names:
    - `REDIS_URL` starts with `redis`.
 
    Swapping them was the main mistake on the Ecommerce staging (F-012).
-3. Generated domains: use `http://` in the six URLs.
+3. Generated domains: use `http://` in every URL above.
 4. Leave **Build Time Arguments** empty → **Save**.
 
 **Optional extras** (only if you said "extras now"). Add these lines below the block, with the meaning of each in `pos/backend/.env.example`:
@@ -188,6 +191,7 @@ PAYWAY_RETURN_URL=https://<api host>/hooks/payment/payway_payway
 # ABA's RSA public key for automatic refunds (one line, "\n" for new lines)
 PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
 ```
+**Then add PayWay to the region (F-255).** The settings above only register the provider; a region lists its own payment providers, and `seed.js` gives Cambodia only the system one, so the shop's checkout would still offer just "Pay later". Admin → **Settings** → **Regions** → **Cambodia** → **⋯** → **Edit** → **Payment providers**: tick **ABA PayWay** (`pp_payway_payway`) next to the system provider → **Save**. Check: the shop's checkout lists **ABA PayWay** next to the pay-later option. Do it again for any region you add. The till never uses it (it records cash, card and QR with the system provider).
 
 ### C. Domain and Swarm settings
 1. **Domains** tab → **Add Domain**:
@@ -514,7 +518,7 @@ With your three hosts, the `pk_…` key and the order number, I check:
 |---|---|
 | `https://<api host>/health` | 200 `OK` |
 | `https://<api host>/app/` | 200 |
-| `/store/products` with your key, T-shirt L / Black | `inventory_quantity` **8**: 10 minus the 2 sold at the till, so the till took stock from the shop's location only (plan §9.2 acceptance) |
+| `/store/products` with your key, T-shirt L / Black | `inventory_quantity` **8**: 10 minus the 2 sold at the till, so the till took stock from the shop's location only (plan §9.2 acceptance). The shop's count follows the sale about 2 seconds later (cache): ask again if it still shows 10 |
 | `https://<shop host>/kh` and a product page | render |
 | Shop checkout delivery options | "Phnom Penh Delivery" shown, "In store (POS)" **not** shown |
 | `https://<till host>/login` | 200 |
@@ -602,6 +606,9 @@ Known causes:
 | Till: "Not enough stock at Phnom Penh" | step 7.A not done | give Phnom Penh stock |
 | Till: "This register has no stock location" | register created without `stock_location_id` | step 7.B.3 |
 | `curl` answers `401` | admin token missing or expired | step 7.B.1 again |
+| Cashier's reset email never arrives, or the admin's **Reset link** answers "Set POS_APP_URL (or POS_CORS)" | neither `POS_APP_URL` nor `POS_CORS` is set, or only the backend has it: the worker sends the email | step 2.B; set it on the backend **and** the worker, redeploy both (F-255) |
+| Shop checkout offers only "Pay later" although PayWay is set | the Cambodia region does not list ABA PayWay | the region step after 2.B (F-255) |
+| Till sign-in: "This cashier account isn't active" | the admin deactivated the cashier (**Cashiers** page, **Activate**) | turn the cashier back on; any other wrong login says "Wrong email or password" (F-256) |
 | Till sign-in: "Enter the invited email…" | the email isn't invited, or the password is shorter than 8 characters | step 7.B.4, or a longer password |
 | Till sign-in: "This invite code isn't right…" | the code doesn't belong to this cashier's invitation | read it again with `GET $API/admin/pos/cashiers` |
 

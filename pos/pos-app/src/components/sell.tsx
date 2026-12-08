@@ -442,7 +442,7 @@ export function Sell({
           ) : (
             <>
               <button className="btn-primary w-full" onClick={openPayment} disabled={!canPay} aria-keyshortcuts="F9">
-                {pricing ? "Pricing…" : "Pay"} <kbd className="ml-2 hidden text-xs opacity-70 lg:inline">F9</kbd>
+                {pricing ? "Pricing…" : "Pay"} <kbd className="ml-2 hidden text-xs opacity-80 lg:inline">F9</kbd>
               </button>
               <button className="self-start py-2 text-sm text-ui-fg-error" onClick={clearSale} disabled={!cart.length}>
                 Clear sale
