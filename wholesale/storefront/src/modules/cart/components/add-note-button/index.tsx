@@ -95,6 +95,7 @@ const AddNoteButton = ({
           ref={inputRef}
           className="w-fit small:max-w-40 max-w-32 h-6 flex items-center justify-center text-neutral-950 text-xs rounded-full"
           type="text"
+          aria-label="Note for this item"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => handleKeyDown(e)}

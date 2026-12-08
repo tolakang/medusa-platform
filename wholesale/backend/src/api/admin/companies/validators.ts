@@ -43,12 +43,15 @@ export const AdminUpdateCompany = z
     name: companyName.optional(),
     email: companyEmail.optional(),
     currency_code: companyCurrency.optional(),
-    phone: z.string().optional(),
-    address: z.string().optional(),
-    city: z.string().optional(),
-    state: z.string().optional(),
-    zip: z.string().optional(),
-    country: z.string().optional(),
+    // The columns are nullable and the dashboard's Edit form sends the stored
+    // null back for a field nobody filled in (a sign-up without a phone), so
+    // null must pass or no company without a phone can be approved (F-249).
+    phone: z.string().optional().nullable(),
+    address: z.string().optional().nullable(),
+    city: z.string().optional().nullable(),
+    state: z.string().optional().nullable(),
+    zip: z.string().optional().nullable(),
+    country: z.string().optional().nullable(),
     logo_url: companyLogoUrl.optional().nullable(),
     payment_terms: z.enum(["prepaid", "net_15", "net_30", "net_60"]).optional(),
     credit_limit: z.number().nonnegative().optional().nullable(),

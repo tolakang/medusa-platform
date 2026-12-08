@@ -17,6 +17,7 @@ const SearchStoreTemplate = ({ currencyCode }: { currencyCode: string }) => (
       data-testid="category-container"
     >
       <StoreBreadcrumb />
+      <h1 className="text-2xl-semi text-neutral-950">All products</h1>
 
       <InstantSearch
         indexName={PRODUCT_INDEX_NAME}

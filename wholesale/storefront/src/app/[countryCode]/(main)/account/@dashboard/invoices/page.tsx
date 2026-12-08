@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/util/format-date"
+import { SHOP_NAME } from "@/lib/shop"
 import { listInvoices } from "@/lib/data/invoices"
 import { convertToLocale } from "@/lib/util/money"
 import LocalizedClientLink from "@/modules/common/components/localized-client-link"
@@ -6,7 +7,7 @@ import { Container, Heading, Text } from "@medusajs/ui"
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Invoices",
+  title: { absolute: `Invoices | ${SHOP_NAME}` },
   description: "Your company's invoices and what is due.",
 }
 

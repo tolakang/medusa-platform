@@ -8,7 +8,7 @@ const StoreBreadcrumbItem = ({
   handle?: string
 }) => {
   return (
-    <li className="text-neutral-500">
+    <li className="text-neutral-600">
       <LocalizedClientLink
         className="hover:text-neutral-900"
         href={handle ? `${handle}` : "/store"}
@@ -23,7 +23,7 @@ const StoreBreadcrumb = () => {
   return (
     <ul className="flex items-center gap-x-3 text-sm">
       <StoreBreadcrumbItem title="Products" key="base" />
-      <span className="text-neutral-500">{">"}</span>
+      <li className="text-neutral-600" aria-hidden="true">{">"}</li>
       <StoreBreadcrumbItem title="All products" handle="/store" />
     </ul>
   )

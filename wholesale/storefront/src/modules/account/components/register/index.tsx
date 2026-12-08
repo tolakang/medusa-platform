@@ -255,7 +255,7 @@ const Register = ({ setCurrentView, regions }: Props) => {
             value={formData.company_country}
             onValueChange={handleSelectChange("company_country")}
           >
-            <Select.Trigger className="rounded-full h-10 px-4">
+            <Select.Trigger className="rounded-full h-10 px-4" aria-label="Company country">
               <Select.Value
                 placeholder={placeholder({
                   placeholder: "Select a country",
@@ -279,7 +279,7 @@ const Register = ({ setCurrentView, regions }: Props) => {
             value={formData.currency_code}
             onValueChange={handleSelectChange("currency_code")}
           >
-            <Select.Trigger className="rounded-full h-10 px-4">
+            <Select.Trigger className="rounded-full h-10 px-4" aria-label="Currency">
               <Select.Value
                 placeholder={placeholder({
                   placeholder: "Select a currency",

@@ -1,4 +1,5 @@
 import { Metadata } from "next"
+import { SHOP_NAME } from "@/lib/shop"
 
 import { retrieveCustomer } from "@/lib/data/customer"
 import { listOrders } from "@/lib/data/orders"
@@ -11,7 +12,7 @@ import { Container, Text } from "@medusajs/ui"
 import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
-  title: "Account",
+  title: { absolute: `Account | ${SHOP_NAME}` },
   description: "Overview of your account activity.",
 }
 

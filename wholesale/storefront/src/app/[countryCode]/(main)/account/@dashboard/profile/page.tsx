@@ -1,4 +1,5 @@
 import { retrieveCustomer } from "@/lib/data/customer"
+import { SHOP_NAME } from "@/lib/shop"
 import { listRegions } from "@/lib/data/regions"
 import ProfileCard from "@/modules/account/components/profile-card"
 import SecurityCard from "@/modules/account/components/security-card"
@@ -7,7 +8,7 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
-  title: "Profile",
+  title: { absolute: `Profile | ${SHOP_NAME}` },
   description: "View and edit your profile.",
 }
 

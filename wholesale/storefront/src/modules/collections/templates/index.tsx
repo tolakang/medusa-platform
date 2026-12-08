@@ -24,6 +24,7 @@ export default function CollectionTemplate({
     <div className="bg-neutral-100">
       <div className="flex flex-col py-6 content-container gap-4">
         <CollectionBreadcrumb collection={collection} />
+        <h1 className="text-2xl-semi text-neutral-950">{collection.title}</h1>
         <div className="flex flex-col small:flex-row small:items-start gap-3">
           <RefinementList
             sortBy={sort}

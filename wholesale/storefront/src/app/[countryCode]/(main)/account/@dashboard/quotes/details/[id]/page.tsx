@@ -1,10 +1,11 @@
 import type { Metadata } from "next"
+import { SHOP_NAME } from "@/lib/shop"
 import { fetchQuote, fetchQuotePreview } from "@/lib/data/quotes"
 import { notFound } from "next/navigation"
 import QuoteDetails from "../../components/quote-details"
 
 export const metadata: Metadata = {
-  title: "Quote",
+  title: { absolute: `Quote | ${SHOP_NAME}` },
 }
 
 type Props = {

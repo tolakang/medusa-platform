@@ -39,6 +39,9 @@ export default function CategoryTemplate({
           categories={categories}
           category={currentCategory}
         />
+        <h1 className="text-2xl-semi text-neutral-950" data-testid="category-title">
+          {currentCategory.name}
+        </h1>
         <div className="flex flex-col small:flex-row small:items-start gap-3">
           <RefinementList
             sortBy={sort}
@@ -50,7 +53,7 @@ export default function CategoryTemplate({
           />
           <div className="w-full">
             {currentCategory.products?.length === 0 ? (
-              <Container className="flex flex-col gap-2 justify-center text-center items-center text-sm text-neutral-500">
+              <Container className="flex flex-col gap-2 justify-center text-center items-center text-sm text-neutral-600">
                 <Text className="font-medium">
                   No products found for this category.
                 </Text>

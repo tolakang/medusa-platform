@@ -81,6 +81,7 @@ const PromotionCode: React.FC<PromotionCodeProps> = ({ cart }) => {
                   <Input
                     className="w-full"
                     id="promotion-input"
+                    aria-label="Promotion code"
                     name="code"
                     type="text"
                     autoFocus={false}

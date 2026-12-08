@@ -42,12 +42,12 @@ const SearchResults = ({ currencyCode }: { currencyCode: string }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <Text className="text-sm text-neutral-500" data-testid="product-count">
+      <Text className="text-sm text-neutral-600" data-testid="product-count">
         {nbHits} {nbHits === 1 ? "product" : "products"}
       </Text>
 
       {items.length === 0 ? (
-        <Container className="text-center text-sm text-neutral-500">
+        <Container className="text-center text-sm text-neutral-600">
           No products match these filters.
         </Container>
       ) : (
