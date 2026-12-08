@@ -7,6 +7,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { setAuthAppMetadataStep } from "@medusajs/medusa/core-flows"
 import { inviteCodeMatches } from "@medusa-platform/medusa-core/lib/invite-code"
+import { identitiesForEmail, lowercaseCashierIdentity } from "../lib/cashier-identity-case"
 import { POS_MODULE } from "../modules/pos"
 import type PosModuleService from "../modules/pos/service"
 
@@ -83,13 +84,16 @@ const findInvitedPosCashierStep = createStep(
     // second identity (another case of the email, an older capitalised one)
     // must not be linked to the same cashier. Same lookup as the admin list's
     // `password_set`.
-    const linked = await auth.listProviderIdentities(
-      { entity_id: [cashier.email] as unknown as string, provider: "emailpass" },
-      { relations: ["auth_identity"] }
-    )
+    // Any case of the email counts (an identity made with capitals before the
+    // core middleware is stored as typed).
+    const linked = await identitiesForEmail(auth, cashier.email)
     if (linked.some((p) => p.auth_identity?.app_metadata?.cashier_id === cashier.id)) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, ALREADY_ACCEPTED_MESSAGE)
     }
+    // An identity registered with capitals (F-210 residual) is stored as
+    // `Lina@x.com`, but sign-in looks up the lower-case email: lower-case it,
+    // so the cashier signs in with the email on the invitation.
+    await lowercaseCashierIdentity(auth, cashier)
     return new StepResponse(cashier)
   }
 )
