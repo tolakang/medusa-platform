@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test"
-import { OPENING_CASH, createRegister, openShift, receiptTotal, scan, signInNewCashier } from "../lib/pos"
+import { expect } from "@playwright/test"
+import { test } from "../lib/pos-session"
+import { OPENING_CASH, createRegister, gotoRegisters, openShift, receiptTotal, scan } from "../lib/pos"
 
 // The till's money flows in a browser (TASKS F-162, audit B PB5): open a
 // shift, sell for cash, close with the right variance, retry a sale whose
@@ -7,7 +8,7 @@ import { OPENING_CASH, createRegister, openShift, receiptTotal, scan, signInNewC
 
 test("a cashier opens a shift, sells for cash and closes it with the right count", async ({ page, request }) => {
   const register = await createRegister(request)
-  await signInNewCashier(page, request)
+  await gotoRegisters(page)
   await openShift(page, register)
 
   await scan(page)
@@ -29,7 +30,7 @@ test("a cashier opens a shift, sells for cash and closes it with the right count
 
 test("a sale whose answer was lost is retried once, never abandoned by accident", async ({ page, request }) => {
   const register = await createRegister(request)
-  await signInNewCashier(page, request)
+  await gotoRegisters(page)
   await openShift(page, register)
   await scan(page)
 
@@ -66,7 +67,7 @@ test("a sale whose answer was lost is retried once, never abandoned by accident"
 
 test("while paying, the sale is locked and Enter on Back goes back instead of selling", async ({ page, request }) => {
   const register = await createRegister(request)
-  await signInNewCashier(page, request)
+  await gotoRegisters(page)
   await openShift(page, register)
   await scan(page)
   await page.getByRole("button", { name: /^Pay/ }).click()

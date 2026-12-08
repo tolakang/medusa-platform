@@ -50,6 +50,12 @@ services:
       COOKIE_SECRET: smoke-cookie-secret
       ORDER_ACCESS_SECRET: smoke-order-access-secret
       SESSION_COOKIE_SECURE: "false"
+      # The browser tests make many cashiers from one address: each worker names its own
+      # IP in this header (e2e/playwright.config.ts, E2E_WORKER_IP), so the per-IP limits
+      # (cashier sign-up 10 a minute, sign-in 20) don't count them as one visitor. The
+      # till forwards the header's address with the shared secret, as in production.
+      CLIENT_IP_HEADER: x-test-ip
+      SHOPPER_IP_SECRET: smoke-shopper-ip-secret
       STOREFRONT_URL: http://localhost:8000
       STORE_CORS: http://localhost:8000,http://storefront:8000
       POS_CORS: http://localhost:3000
@@ -134,6 +140,8 @@ services:
       HOSTNAME: 0.0.0.0
       MEDUSA_BACKEND_URL: http://backend:9000
       COOKIE_SECRET: e2e-portal-cookie-secret
+      CLIENT_IP_HEADER: x-test-ip
+      SHOPPER_IP_SECRET: smoke-shopper-ip-secret
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 3s
@@ -149,6 +157,7 @@ services:
     environment:
       STOREFRONT_URL: http://localhost:8000
       PORTAL_URL: http://localhost:3000
+      E2E_WORKER_IP: "1"
       CI: ${CI:-}
     depends_on:
       storefront: { condition: service_healthy }

@@ -7,7 +7,8 @@ import { addTShirt, fillCambodianAddress, finishCheckout } from "./shop"
 // on the CI stack and on the local staging; staging-local.spec.ts only on the
 // local staging, docs/STAGING_LOCAL.md).
 export { API, PASSWORD, adminGet, adminPost, uniqueEmail, verifiedCustomer, CAPTCHA_HEADERS, testIp }
-export const PK = () => process.env.PK ?? `pk_e2e_ecommerce`
+// The seeded key on the local staging (PK), or the test stack's pk_e2e_<category> (the POS shop reuses these helpers).
+export const PK = () => process.env.PK ?? `pk_e2e_${(process.env.CATEGORY ?? "ecommerce").replace(/-/g, "_")}`
 export const storeHeaders = (token?: string) => ({
   "x-publishable-api-key": PK(),
   ...(token ? { authorization: `Bearer ${token}` } : {}),

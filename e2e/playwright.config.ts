@@ -13,15 +13,17 @@ const stagingLocal = process.env.E2E_TARGET === "staging-local"
 const stagingLocalUse = stagingLocal
   ? {
       ignoreHTTPSErrors: true,
-      // Each worker is its own "visitor" for the per-IP sign-in limits (the stack's
-      // CLIENT_IP_HEADER=x-test-ip); the CI stack ignores the header.
-      // Only when E2E_WORKER_IP=1 (a stack whose shop and backend read x-test-ip).
-      ...(process.env.E2E_WORKER_IP === "1"
-        ? { extraHTTPHeaders: { "x-test-ip": `10.9.${Number(process.env.TEST_PARALLEL_INDEX ?? 0) % 250}.${Number(process.env.TEST_WORKER_INDEX ?? 0) % 250}` } }
-        : {}),
       launchOptions: { args: ["--host-resolver-rules=MAP *.localhost traefik, MAP api.resend.com traefik"] },
     }
   : {}
+
+// Each worker is its own "visitor" for the per-IP sign-in and sign-up limits, on a
+// stack whose backend (and till or shop) read x-test-ip (CLIENT_IP_HEADER=x-test-ip):
+// the local staging and the POS test stack. Only when E2E_WORKER_IP=1; other stacks ignore it.
+const workerIp =
+  process.env.E2E_WORKER_IP === "1"
+    ? { extraHTTPHeaders: { "x-test-ip": `10.9.${Number(process.env.TEST_PARALLEL_INDEX ?? 0) % 250}.${Number(process.env.TEST_WORKER_INDEX ?? 0) % 250}` } }
+    : {}
 
 export default defineConfig({
   testDir: ".",
@@ -40,6 +42,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
+    ...workerIp,
     ...stagingLocalUse,
   },
   projects: [

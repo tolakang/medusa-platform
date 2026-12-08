@@ -1,6 +1,6 @@
 # Local staging (Dokploy staging on your Mac)
 
-A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale (`wholesale/DOKPLOY_STAGING.md`) and Ecommerce (`ecommerce/DOKPLOY_STAGING.md`) are done; other categories follow one at a time by adding `staging-local/<category>/`.
+A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale (`wholesale/DOKPLOY_STAGING.md`), Ecommerce (`ecommerce/DOKPLOY_STAGING.md`) and POS (`pos/DOKPLOY_STAGING.md`) are done; other categories follow one at a time by adding `staging-local/<category>/`.
 
 It is a **tool for finding problems early**, not a replacement for the real staging: see *What it cannot show* below.
 
@@ -17,6 +17,8 @@ scripts/staging-local.sh wholesale shop-before-backend  # the shop deployed firs
 scripts/staging-local.sh wholesale down               # stop, keep the data (volumes) and env files
 scripts/staging-local.sh wholesale reset              # stop and delete data, env files, certificates
 ```
+
+A stack's database and Redis live in named volumes, and its env files and secrets in `staging-local/<category>/`. Starting a stack from a second checkout (a worktree) whose env files are not made yet, while the volumes of the first still exist, makes a new random database password that does not match the old volume: the backend stops with `password authentication failed`. Run `scripts/staging-local.sh <category> reset` first (or copy the first checkout's `*.env`, `secrets.env` and `certs/`).
 
 Docker is **Kiri only** (`~/.kiri/bin/docker --context kiri`); one stack at a time (the script lists other running containers). If an image can't be unpacked, the script restarts the Kiri daemon once (`launchctl kickstart -k gui/$(id -u)/dev.kiri.daemon`).
 
@@ -106,6 +108,34 @@ Same layout (`staging-local/ecommerce/`, hosts `shop`, `api`, `mail`, `payway` u
 
 **Cannot show (Ecommerce):** real Google, Telegram, Turnstile / reCAPTCHA accounts, domains and score behaviour; PayWay's real hashes, whitelist and RSA refund; Resend deliverability; S3 uploads (the runbook's 8.5; the stack has local file storage); the public callbacks (PayWay to `/hooks/payment/payway_payway`, Telegram to `/telegram/webhook`, Google's redirect URI); admin two-factor (8.10: needs an authenticator app); Khmer product content needs `add-khmer-locale.js` only on databases older than 2026-12-02. Plus everything under *What it cannot show* above.
 
+## POS
+
+Same layout (`staging-local/pos/`, hosts `shop`, `till`, `api`, `mail`, `payway` under `pos.localhost`), `scripts/staging-local.sh pos up|redeploy <backend|worker|storefront|pos-app>|e2e|shop-before-backend|down|reset|creds|status|logs <service>`. Runbook: `pos/DOKPLOY_STAGING.md`. Six services as in the runbook: `postgres`, `redis`, `backend`, `worker`, `storefront` (the online shop) and **`pos-app`** (the till; its health check is `/api/health`, Step 6.C). Differences from Ecommerce and Wholesale:
+
+- **Seed** is the runbook's own (Step 3): admin user, `seed.js`, `seed-initial-data.js`, `seed-demo-products.js`; then ABA PayWay is added to the Cambodia region through the admin API (the runbook did not say so before F-255), the customer bot's webhook is set, and the publishable key goes into the shop's build args. The demo data already holds stock of `SHIRT-L-BLACK` at Phnom Penh (Step 7.A), so no stock is added by hand. `up` on a stack that kept its volumes skips the three seed scripts (`seed-initial-data.js` stops on a second run: its Europe countries are taken) and repeats only the idempotent steps.
+- **The till** has its own env file (`pos-app.env`: `MEDUSA_BACKEND_URL`, its own `COOKIE_SECRET`, `SHOPPER_IP_SECRET`) and no build arguments. Runtime variables only, as Step 6.B says. `check-env.sh pos` checks the till's list against runbook Step 6.B.
+- **Stand-ins** as Ecommerce: Resend, PayWay, Telegram, Turnstile (Google is not used by POS). CAPTCHA and both bots are ON, as in the runbook's go-live: scripted calls to the *customer* routes send `x-captcha-token`; the *cashier* routes have no CAPTCHA (shop tablets).
+- **Deliberate differences** from the runbook, for the browser tests: `CLIENT_IP_HEADER=x-test-ip` on the backend, worker, shop **and till** (the runbook leaves it empty), so each Playwright worker is its own visitor for the per-address limits (cashier sign-up 10 a minute, sign-in 20). The limits themselves are tested with that header. `POS_APP_URL` is set (Step 2.B now lists it).
+- **Browser tests** keep one signed-in cashier per worker (`e2e/lib/pos-session.ts`): the sign-up limit would stop a run that made a new cashier for every test. Tests about signing in use their own cashiers.
+
+| Scenario | Spec |
+|---|---|
+| Invite and accept at the till, sign-in with the email typed in capitals (F-210), the spent code is no second login, refused sign-ins (wrong password, unknown email, an admin's login, empty fields), setup refusals (not invited, another's code, mismatch) | `till-flows.spec.ts` |
+| Deactivated cashier: old token refused, sign-in refused, open till sent to sign-in; reactivation | `till-flows.spec.ts` |
+| Admin "Reset link": set a new password once, link spent after use | `till-flows.spec.ts` |
+| Forgot-password email in Mailpit (link host = till, once; unknown address same answer, no mail) | `staging-local.spec.ts` |
+| Open shift in the browser, cart (quantity, stock limit at the scan, remove, clear and undo, unknown code), cash sale with change, card and QR not in the drawer, close with variance | `till-flows.spec.ts`, `till.spec.ts` |
+| Promotion code (valid, unknown); price changes while paying (`expected_total`), UI and API; customer found or created at the till, linked to the order; offline at the scan and at the sale, retry records once | `till-flows.spec.ts` |
+| API refusals: no token, an admin's or a customer's token on `/pos`, a cashier's on `/admin` and the shop; another sales channel's product, stock held elsewhere, closed shift, one open shift per register, inactive register, bad bodies; admin closes a forgotten shift | `till-flows.spec.ts`, `staging-local.spec.ts` |
+| Stock (exact quantity, beyond stock refused, a retried sale counts once), refund (payment refunded, drawer expects the cash back), refund email and staff alert, order email for a sale with an email | `till-flows.spec.ts`, `staging-local.spec.ts` |
+| Online shop: browse, cart, promotion, checkout, owner's order page (F-254), other customers (IDOR), account pages, wishlist, accessibility; PayWay approve and decline, "In store (POS)" not offered, Telegram button (F-252) | `shop-flows.spec.ts`, `shop.spec.ts`, `staging-local.spec.ts` |
+| HTTPS: till headers, health, manifest, session cookie (Secure, HttpOnly, SameSite=Strict, sealed), `/pos` CORS, `/admin` 401, lockout and per-address limit | `staging-local.spec.ts` |
+| Accessibility and layout of the till (sign-in, setup, forgot, reset, registers, sale, payment, close shift) on phone, tablet and desktop | `till-flows.spec.ts` |
+| Runbook Steps 7 and 8: admin Registers, Cashiers (invite code) and Shift report pages, a till sale takes stock from the shop's location | `staging-local.spec.ts` |
+| Each service redeployed alone; the shop and the till before the backend exists | `redeploy`, `shop-before-backend` (shop pages answer `500`, `/favicon.ico` `200`; the till answers `/login` and `/api/health` with `200`, because its health does not call the backend; both recover) |
+
+**Cannot show (POS):** real PayWay (QR, cards, hashes, whitelist, the RSA refund), real Resend, Telegram and Turnstile accounts; a receipt printer, a camera barcode scanner and installing the till as an app on a real tablet; admin two-factor; the public callbacks. The shop's stock count in `/store/products` follows a till sale about 2 seconds later (cache), so a check right after the sale may need a second try. Plus everything under *What it cannot show* above.
+
 ## Adding a category
 
-Copy `staging-local/wholesale/` to `staging-local/<category>/`, adapt `compose.yml` (services, ports), `*.env.example`, `category.sh` (`SERVICES`, `HOSTS`, `cat_seed`, `cat_e2e_env`) and the traefik routes; `scripts/staging-local/check-env.sh <category>` reads that category's runbook.
+Copy `staging-local/wholesale/` (or `staging-local/pos/` for a category with a client app of its own) to `staging-local/<category>/`, adapt `compose.yml` (services, ports), `*.env.example`, `category.sh` (`SERVICES`, `HOSTS`, `cat_seed`, `cat_e2e_env`) and the traefik routes; `scripts/staging-local/check-env.sh <category>` reads that category's runbook.

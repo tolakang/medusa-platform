@@ -99,6 +99,8 @@ Cashiers are **not** admin users: they are the custom actor type `cashier` and c
 3. The cashier accepts with that token and the code: `POST /pos/cashiers/accept` `{ "invite_code" }` (`Authorization: Bearer <token>`). An email without an active invitation is refused, and so is a wrong code: knowing the invited email isn't enough to take the account.
 4. From then on: `POST /auth/cashier/emailpass` → token for `/pos/*` (e.g. `GET /pos/cashiers/me`).
 
+Forgot password: the till's **Forgot password?** page emails a link (works 15 minutes, once) that opens the till's `/reset-password` page, or the admin copies a one-time link with **Reset link** on the Cashiers page (`POST /admin/pos/cashiers/:id/reset-link`). Both build the link from **`POS_APP_URL`**, or the first `POS_CORS` origin when it is empty, and the worker sends the email, so set it on the backend **and** the worker (F-255). An email typed with capitals signs in as the lower-case invitation (F-210).
+
 Deactivating a cashier (**Cashiers** page, or `POST /admin/pos/cashiers/:id` `{ "is_active": false }`) locks them out at once, including tokens already issued. Sign-up, sign-in, accepting and password reset have per-IP limits like customers; the till app passes each cashier's own IP (`SHOPPER_IP_SECRET` in the backend and the till app).
 
 ## Shop setup and selling (API, TASKS P2-06)
@@ -147,6 +149,7 @@ Stock that only the online shop should sell (a warehouse) goes in a location tha
 All test layers are in `docs/TEST_STRATEGY.md`; the commands in `docs/DEV_FLOW.md` (quick reference).
 
 - Everything for this category on your machine (Kiri): `scripts/test/run.sh pos` (`--upgrade` adds the upgrade test).
-- One layer: `scripts/test/stack-smoke.sh pos`, `scripts/test/e2e.sh pos` (browser tests in `e2e/pos/`: first sign-in, and `till.spec.ts` for shift, cash sale, close, lost-answer retry and the payment guards), `scripts/test/upgrade.sh pos`, `scripts/test/resilience.sh pos`, `scripts/test/load.sh pos`. The test stack is `docker-compose.test.yml` in this folder.
+- One layer: `scripts/test/stack-smoke.sh pos`, `scripts/test/e2e.sh pos` (browser tests in `e2e/pos/`: first sign-in; `till.spec.ts` for shift, cash sale, close, lost-answer retry and the payment guards; `till-flows.spec.ts` for cashier accounts and refusals, the sale in a browser (cart, promotion, card and QR, price change, customer, offline), API refusals, stock and refund, accessibility on phone, tablet and desktop; `shop-flows.spec.ts` for the online shop), `scripts/test/upgrade.sh pos`, `scripts/test/resilience.sh pos`, `scripts/test/load.sh pos`. The test stack is `docker-compose.test.yml` in this folder.
+- **A copy of the Dokploy staging on your Mac** (all six services, HTTPS, mail, PayWay stand-in, the runbook's seed and checks): `scripts/staging-local.sh pos up`, then `... pos e2e` (adds `staging-local.spec.ts`); `docs/STAGING_LOCAL.md`, POS section.
 - CI tests this category when a PR touches it; the nightly run tests it every night.
 - After a deploy: `scripts/test/deploy-check.sh <api-url> <shop-url> [publishable-key]` (read-only). GitHub runs it on staging every 30 minutes (`STAGING_TARGETS` variable) and on production when the owner starts `release-check`.
