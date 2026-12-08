@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import jwt from "jsonwebtoken"
+import lowercaseCashierIdentities from "../../src/scripts/lowercase-cashier-identities"
 import { POS_MODULE } from "../../src/modules/pos"
 import type PosModuleService from "../../src/modules/pos/service"
 import { openPosShiftWorkflow } from "../../src/workflows/pos-shift"
@@ -123,6 +124,79 @@ medusaIntegrationTestRunner({
         const replay = await fail(api.post("/pos/cashiers/accept", code(cashier), bearer(stray.data.token)))
         expect(replay.status).toEqual(400)
         expect(replay.data?.message).toContain("already accepted")
+      })
+
+      // An identity made with capitals before the core email middleware: stored as typed.
+      const capitalIdentity = async (typed: string) => {
+        const auth = getContainer().resolve(Modules.AUTH)
+        await auth.createAuthIdentities({ provider_identities: [{ provider: "emailpass", entity_id: typed }] })
+        await auth.updateProvider("emailpass", { entity_id: typed, password: PASSWORD })
+      }
+
+      it("F-210: a pending cashier whose identity has capitals accepts and then signs in with the lower-case email", async () => {
+        const cashier = await invite("pending.caps@example.com")
+        await capitalIdentity("Pending.Caps@Example.com")
+        // The capitalised identity still signs in as typed (no lock-out) and accepts.
+        const { data } = await api.post("/auth/cashier/emailpass", {
+          email: "Pending.Caps@Example.com",
+          password: PASSWORD,
+        })
+        const { data: accepted } = await api.post("/pos/cashiers/accept", code(cashier), bearer(data.token))
+        expect(accepted.cashier.id).toEqual(cashier.id)
+        // Accepting lower-cased the identity: the email on the invitation signs in.
+        const token = await signIn("pending.caps@example.com")
+        const { data: me } = await api.get("/pos/cashiers/me", bearer(token))
+        expect(me.cashier.id).toEqual(cashier.id)
+        const { data: list } = await api.get("/admin/pos/cashiers", await adminAuth())
+        expect(list.cashiers.find((c: { id: string }) => c.id === cashier.id)).toEqual(
+          expect.objectContaining({ password_set: true, invite_code: null })
+        )
+      })
+
+      it("F-210: an accepted capitalised identity blocks a second accept with the spent code", async () => {
+        const cashier = await invite("spent.caps@example.com")
+        await capitalIdentity("Spent.Caps@Example.com")
+        // Link it as an account accepted before this fix (still capitalised).
+        const auth = getContainer().resolve(Modules.AUTH)
+        const [pi] = await auth.listProviderIdentities({ entity_id: "Spent.Caps@Example.com", provider: "emailpass" })
+        await auth.updateAuthIdentities({ id: pi.auth_identity_id as string, app_metadata: { cashier_id: cashier.id } })
+        // A second, lower-case registration token (signed here: the register route is rate limited per IP).
+        const second = await auth.createAuthIdentities({
+          provider_identities: [{ provider: "emailpass", entity_id: "spent.caps@example.com" }],
+        })
+        const other = jwt.sign({ actor_id: "", actor_type: "cashier", auth_identity_id: second.id }, SECRET, {
+          expiresIn: "1d",
+        })
+        const replay = await fail(api.post("/pos/cashiers/accept", code(cashier), bearer(other)))
+        expect(replay.status).toEqual(400)
+        expect(replay.data?.message).toContain("already accepted")
+      })
+
+      it("F-210: the one-off script lower-cases pending capitalised identities and leaves two-login cases alone", async () => {
+        const pending = await invite("script.pending@example.com")
+        await capitalIdentity("Script.Pending@EXAMPLE.com")
+        await invite("script.twin@example.com", "Twin")
+        await capitalIdentity("Script.Twin@example.com")
+        await capitalIdentity("script.twin@example.com")
+        // Before the fix-up the lower-case email finds no identity.
+        const before = await fail(
+          api.post("/auth/cashier/emailpass", { email: "script.pending@example.com", password: PASSWORD })
+        )
+        expect(before.status).toEqual(401)
+
+        await lowercaseCashierIdentities({ container: getContainer(), args: [] } as never)
+
+        const token = await signIn("script.pending@example.com")
+        const { data } = await api.post("/pos/cashiers/accept", code(pending), bearer(token))
+        expect(data.cashier.id).toEqual(pending.id)
+        const auth = getContainer().resolve(Modules.AUTH)
+        const twins = await auth.listProviderIdentities({
+          provider: "emailpass",
+          entity_id: { $ilike: "script.twin@example.com" } as never,
+        })
+        expect(twins.map((p) => p.entity_id).sort()).toEqual(["Script.Twin@example.com", "script.twin@example.com"])
+        // A second run changes nothing.
+        await lowercaseCashierIdentities({ container: getContainer(), args: [] } as never)
       })
 
       it("refuses a registration without an invitation", async () => {
