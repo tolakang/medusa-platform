@@ -90,7 +90,7 @@ export function CompanyForm({
           <Input
             type="text"
             name="phone"
-            value={formData.phone}
+            value={formData.phone || ""}
             onChange={handleChange}
             placeholder="Phone number"
           />

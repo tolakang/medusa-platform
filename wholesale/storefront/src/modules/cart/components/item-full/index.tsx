@@ -97,7 +97,10 @@ const ItemFull = ({
       })}
     >
       <div className="flex gap-x-4 items-start">
-        <LocalizedClientLink href={`/products/${item.product_handle}`}>
+        <LocalizedClientLink
+          href={`/products/${item.product_handle}`}
+          aria-label={item.product?.title ?? "Product"}
+        >
           <Thumbnail
             thumbnail={item.thumbnail}
             size="square"
@@ -129,6 +132,7 @@ const ItemFull = ({
                   )}
                   onClick={() => changeQuantity(item.quantity - 1)}
                   disabled={item.quantity <= 1 || disabled}
+                  aria-label="Decrease quantity"
                 >
                   -
                 </button>
@@ -144,6 +148,7 @@ const ItemFull = ({
                           : "opacity-100"
                       )}
                       type="number"
+                      aria-label={`Quantity of ${item.product?.title ?? "item"}`}
                       value={quantity}
                       onChange={(e) => {
                         setQuantity(e.target.value)
@@ -163,6 +168,7 @@ const ItemFull = ({
                   )}
                   onClick={() => changeQuantity(item.quantity + 1)}
                   disabled={item.quantity >= maxQuantity || disabled}
+                  aria-label="Increase quantity"
                 >
                   +
                 </button>

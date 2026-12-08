@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Fails if a variable the runbook lists is missing from the local staging's env
+# files (docs/STAGING_LOCAL.md). Reads the variable names from the category's
+# DOKPLOY_STAGING.md (the first code block of each env section) and compares
+# them with staging-local/<category>/<service>.env, or the committed
+# <service>.env.example when the env file isn't made yet. No values are printed.
+#
+#   scripts/staging-local/check-env.sh wholesale
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+CAT="${1:-wholesale}"
+RUNBOOK="$CAT/DOKPLOY_STAGING.md"
+DIR="staging-local/$CAT"
+[ -f "$RUNBOOK" ] || { echo "no runbook $RUNBOOK"; exit 2; }
+
+# names_in <start regex> <end regex>: variable names of the first fenced block
+# between the line matching start and the line matching end.
+names_in() {
+  awk -v s="$1" -v e="$2" '
+    $0 ~ s { on = 1; next }
+    on && $0 ~ e { exit }
+    on && index($0, "```") > 0 { if (inblock) exit; inblock = 1; next }
+    on && inblock && /^ *[A-Z][A-Z0-9_]*=/ { sub(/=.*/, ""); gsub(/ /, ""); print }
+  ' "$RUNBOOK"
+}
+
+envfile() { if [ -f "$DIR/$1.env" ]; then echo "$DIR/$1.env"; else echo "$DIR/$1.env.example"; fi; }
+
+FAIL=0
+check() { # check <service> <names...>
+  local svc="$1" f n; shift
+  f=$(envfile "$svc")
+  [ -f "$f" ] || { echo "MISSING FILE for $svc: $f"; FAIL=1; return; }
+  for n in "$@"; do
+    grep -q "^$n=" "$f" || { echo "MISSING in $f: $n (the runbook lists it)"; FAIL=1; }
+  done
+  echo "$svc: $# runbook variables checked in $f"
+}
+
+# Step 2.B (backend), Step 4.B (worker: the backend's list plus its three lines).
+BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain')
+[ -n "$BACKEND" ] || { echo "could not read the backend variables from $RUNBOOK"; exit 2; }
+WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
+# shellcheck disable=SC2086
+check backend $BACKEND
+# shellcheck disable=SC2086
+check worker $BACKEND $WORKER_EXTRA
+# Step 5.B (build args) and 5.C (runtime) of the shop.
+BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
+RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
+[ -n "$BUILD" ] && [ -n "$RUNTIME" ] || { echo "could not read the storefront variables from $RUNBOOK"; exit 2; }
+# shellcheck disable=SC2086
+check storefront $BUILD $RUNTIME
+
+# An env file must not hold a placeholder that was never filled in.
+for f in "$DIR"/*.env; do
+  [ -f "$f" ] || continue
+  if grep -q '{{' "$f"; then echo "UNFILLED placeholder in $f"; FAIL=1; fi
+done
+[ "$FAIL" = 0 ] && echo "env check: OK" || { echo "env check: FAILED"; exit 1; }

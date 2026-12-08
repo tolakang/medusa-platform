@@ -20,7 +20,7 @@ export async function generateMetadata(props: {
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
 
   return {
-    title: SHOP_NAME,
+    title: { absolute: SHOP_NAME },
     description: "Wholesale prices for business buyers. Order online, ask for a quote.",
     alternates: {
       canonical: `${origin}/${countryCode}`,

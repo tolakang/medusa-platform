@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { SHOP_NAME } from "@/lib/shop"
 import { retrieveCompany } from "@/lib/data/companies"
 import { retrieveCustomer } from "@/lib/data/customer"
 import { listRegions } from "@/lib/data/regions"
@@ -10,7 +11,7 @@ import { Heading } from "@medusajs/ui"
 import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
-  title: "Company",
+  title: { absolute: `Company | ${SHOP_NAME}` },
 }
 
 export default async function Company() {

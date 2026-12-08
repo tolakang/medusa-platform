@@ -1,11 +1,12 @@
 import { retrieveCustomer } from "@/lib/data/customer"
+import { SHOP_NAME } from "@/lib/shop"
 import { getRegion } from "@/lib/data/regions"
 import AddressBook from "@/modules/account/components/address-book"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 export const metadata: Metadata = {
-  title: "Addresses",
+  title: { absolute: `Addresses | ${SHOP_NAME}` },
   description: "View your addresses",
 }
 

@@ -1,4 +1,5 @@
 import { listApprovals } from "@/lib/data/approvals"
+import { SHOP_NAME } from "@/lib/shop"
 import { retrieveCompany } from "@/lib/data/companies"
 import { retrieveCustomer } from "@/lib/data/customer"
 import { listOrders } from "@/lib/data/orders"
@@ -9,7 +10,7 @@ import { Heading } from "@medusajs/ui"
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Orders",
+  title: { absolute: `Orders | ${SHOP_NAME}` },
   description: "Overview of your previous orders.",
 }
 

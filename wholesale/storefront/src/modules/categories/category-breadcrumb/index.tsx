@@ -10,7 +10,7 @@ const CategoryBreadcrumbItem = ({
   handle?: string
 }) => {
   return (
-    <li className="text-neutral-500" key={handle}>
+    <li className="text-neutral-600" key={handle}>
       <LocalizedClientLink
         className="hover:text-neutral-900"
         href={handle ? `/categories/${handle}` : "/store"}
@@ -49,7 +49,7 @@ const CategoryBreadcrumb = ({
     while (currentCategory) {
       breadcrumbs.unshift(
         <li
-          className="text-neutral-500"
+          className="text-neutral-600"
           key={`separator-parent-${currentCategory.id}`}
         >
           {">"}
@@ -70,7 +70,7 @@ const CategoryBreadcrumb = ({
     }
 
     breadcrumbs.unshift(
-      <li className="text-neutral-500" key={`separator-parent-base`}>
+      <li className="text-neutral-600" key={`separator-parent-base`}>
         {">"}
       </li>
     )

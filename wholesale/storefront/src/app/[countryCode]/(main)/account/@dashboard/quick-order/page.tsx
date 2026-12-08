@@ -1,9 +1,10 @@
 import QuickOrderForm from "@/modules/account/components/quick-order-form"
+import { SHOP_NAME } from "@/lib/shop"
 import { Heading, Text } from "@medusajs/ui"
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Quick order",
+  title: { absolute: `Quick order | ${SHOP_NAME}` },
   description: "Add many items to your cart by SKU.",
 }
 

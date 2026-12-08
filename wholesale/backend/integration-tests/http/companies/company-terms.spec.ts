@@ -90,6 +90,47 @@ medusaIntegrationTestRunner({
       expect(cleared.company.credit_limit).toBeNull();
     });
 
+    // F-249: a company that signed up without a phone has null in its empty
+    // columns, and the dashboard's Edit form sends the whole record back, nulls
+    // included. Saving it (to approve the company) answered 400.
+    it("F-249: the dashboard's edit, which sends null for empty fields, approves a company", async () => {
+      const {
+        data: {
+          companies: [company],
+        },
+      } = await api.post(
+        "/admin/companies",
+        { ...companyInput, status: "pending" },
+        adminHeaders
+      );
+      expect(company.phone).toBeNull();
+
+      const { data } = await api.post(
+        `/admin/companies/${company.id}`,
+        {
+          name: company.name,
+          logo_url: null,
+          email: company.email,
+          phone: null,
+          address: null,
+          city: null,
+          state: null,
+          zip: null,
+          country: null,
+          currency_code: "usd",
+          payment_terms: "prepaid",
+          credit_limit: null,
+          tax_id: null,
+          spending_limit_reset_frequency: "monthly",
+          status: "approved",
+        },
+        adminHeaders
+      );
+      expect(data.company).toEqual(
+        expect.objectContaining({ status: "approved", phone: null, address: null })
+      );
+    });
+
     it("P4-02: unknown payment terms, an unknown status or a negative credit limit are refused", async () => {
       const {
         data: {

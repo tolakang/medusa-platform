@@ -1,10 +1,11 @@
 import type { Metadata } from "next"
+import { SHOP_NAME } from "@/lib/shop"
 import { fetchQuotes } from "@/lib/data/quotes"
 import { Heading } from "@medusajs/ui"
 import QuotesOverview from "./components/quotes-overview"
 
 export const metadata: Metadata = {
-  title: "Quotes",
+  title: { absolute: `Quotes | ${SHOP_NAME}` },
 }
 
 export default async function Quotes() {

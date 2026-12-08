@@ -1,4 +1,5 @@
 import ApprovedApprovalRequestsAdminList from "@/modules/account/components/approval-requests-admin-list/approved-list"
+import { SHOP_NAME } from "@/lib/shop"
 import PendingApprovalRequestsAdminList from "@/modules/account/components/approval-requests-admin-list/pending-list"
 import RejectedApprovalRequestsAdminList from "@/modules/account/components/approval-requests-admin-list/rejected-list"
 import { retrieveCustomer } from "@/lib/data/customer"
@@ -7,7 +8,7 @@ import { Metadata } from "next"
 import { Suspense } from "react"
 
 export const metadata: Metadata = {
-  title: "Approvals",
+  title: { absolute: `Approvals | ${SHOP_NAME}` },
   description: "Overview of your pending approvals.",
 }
 
