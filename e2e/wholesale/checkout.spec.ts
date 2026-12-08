@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
 import { expectNoHorizontalScroll } from "../lib/layout"
-import { makeBuyer, signIn } from "../lib/wholesale"
+import { CC, CITY, SKU, makeBuyer, signIn } from "../lib/wholesale"
 
 // Checkout of the wholesale storefront (TASKS F-245): the starter's Stripe,
 // PayPal and Adyen code is gone, so the whole checkout (address, delivery,
@@ -11,12 +11,12 @@ test("a buyer checks out by invoice (F-245)", async ({ page, request }) => {
   const buyer = await makeBuyer(request)
   await signIn(page, buyer)
 
-  await page.goto("/de/account/quick-order")
-  await page.getByTestId("quick-order-input").fill("WEBCAM-BLACK, 1")
+  await page.goto(`/${CC}/account/quick-order`)
+  await page.getByTestId("quick-order-input").fill(`${SKU}, 1`)
   await page.getByTestId("quick-order-submit").click()
   await expect(page.getByTestId("quick-order-added")).toBeVisible()
 
-  await page.goto("/de/cart")
+  await page.goto(`/${CC}/cart`)
   await page.getByTestId("checkout-button").click()
 
   // Shipping address (the billing address is the same).
@@ -25,8 +25,8 @@ test("a buyer checks out by invoice (F-245)", async ({ page, request }) => {
   await page.getByTestId("shipping-phone-input").fill("+4930123456")
   await page.getByTestId("shipping-address-input").fill("1 Trade Street")
   await page.getByTestId("shipping-postal-code-input").fill("10115")
-  await page.getByTestId("shipping-city-input").fill("Berlin")
-  await page.getByTestId("shipping-country-select").selectOption("de")
+  await page.getByTestId("shipping-city-input").fill(CITY)
+  await page.getByTestId("shipping-country-select").selectOption(CC)
   await expectNoHorizontalScroll(page, "checkout address")
   // Named country select, readable pending step headings (F-247).
   await checkA11y(page, "checkout address")

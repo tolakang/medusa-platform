@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
-import { API, makeBuyer } from "../lib/wholesale"
+import { API, CC, SKU, makeBuyer } from "../lib/wholesale"
 
 // wholesale (B2B starter) storefront (TASKS T-06b). The shop needs a
 // signed-in buyer who is a company employee, so each test makes one through
@@ -10,7 +10,7 @@ import { API, makeBuyer } from "../lib/wholesale"
 // by SKU (seed-initial-data's webcam) → request a quote.
 
 test("@smoke a guest is asked to sign in", async ({ page }) => {
-  await page.goto("/de")
+  await page.goto(`/${CC}`)
   await expect(page.getByTestId("login-page")).toBeVisible()
   await checkA11y(page, "sign-in")
 })
@@ -18,19 +18,19 @@ test("@smoke a guest is asked to sign in", async ({ page }) => {
 test("@smoke a buyer quick-orders by SKU and requests a quote", async ({ page, request }) => {
   const buyer = await makeBuyer(request)
 
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await page.getByTestId("email-input").fill(buyer.email)
   await page.getByTestId("password-input").fill(buyer.password)
   await page.getByTestId("sign-in-button").click()
   await expect(page.getByTestId("login-page")).toHaveCount(0)
 
-  await page.goto("/de/account/quick-order")
-  await page.getByTestId("quick-order-input").fill("WEBCAM-BLACK, 3")
+  await page.goto(`/${CC}/account/quick-order`)
+  await page.getByTestId("quick-order-input").fill(`${SKU}, 3`)
   await checkA11y(page, "quick order")
   await page.getByTestId("quick-order-submit").click()
   await expect(page.getByTestId("quick-order-added")).toBeVisible()
 
-  await page.goto("/de/cart")
+  await page.goto(`/${CC}/cart`)
   await expect(page.getByRole("heading", { name: "You have 3 items in your cart" })).toBeVisible()
   await page.getByRole("button", { name: "Request Quote" }).click()
   await page.getByTestId("quote-note-input").fill("E2E: price for 3 webcams")
@@ -46,9 +46,9 @@ test("@smoke a buyer quick-orders by SKU and requests a quote", async ({ page, r
 test("a buyer resets a forgotten password through the emailed link", async ({ page, request }) => {
   const buyer = await makeBuyer(request)
 
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await page.getByTestId("forgot-password-link").click()
-  await expect(page).toHaveURL(/\/de\/forgot-password$/)
+  await expect(page).toHaveURL(new RegExp(`/${CC}/forgot-password$`))
   await checkA11y(page, "forgot password")
   await page.getByTestId("forgot-password-email-input").fill(buyer.email)
   await page.getByTestId("forgot-password-submit").click()
@@ -72,7 +72,7 @@ test("a buyer resets a forgotten password through the emailed link", async ({ pa
   }
   expect(link, "reset email stored").not.toBeNull()
 
-  const resetPath = `/de/reset-password${link!.search}`
+  const resetPath = `/${CC}/reset-password${link!.search}`
   await page.goto(resetPath)
   await expect(page.getByTestId("reset-password-page")).toBeVisible()
   await checkA11y(page, "reset password")
@@ -83,7 +83,7 @@ test("a buyer resets a forgotten password through the emailed link", async ({ pa
   await expect(page.getByTestId("reset-password-done")).toBeVisible()
 
   // The new password signs in.
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await page.getByTestId("email-input").fill(buyer.email)
   await page.getByTestId("password-input").fill(newPassword)
   await page.getByTestId("sign-in-button").click()

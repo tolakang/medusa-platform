@@ -8,3 +8,8 @@
 /node_modules/
 packages/*/node_modules/
 packages/*/.medusa/
+
+# Local staging (docs/STAGING_LOCAL.md): generated env files, secrets and certificates
+staging-local/**/*.env
+staging-local/**/certs/
+staging-local/**/.seeded

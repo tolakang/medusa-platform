@@ -5,7 +5,12 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test"
 // API first, as scripts/test/smoke/wholesale.mjs does: register, create the
 // customer, then the admin creates the company and adds the employee.
 export const API = process.env.ADMIN_URL ?? "http://backend:9000"
-export const PK = "pk_e2e_wholesale"
+// The country, currency, city and a product SKU of the target shop: the test stack seeds Europe (de, EUR, WEBCAM-BLACK), the local staging seeds Cambodia (scripts/staging-local.sh).
+export const CC = process.env.E2E_COUNTRY ?? "de"
+export const CUR = process.env.E2E_CURRENCY ?? "eur"
+export const CITY = CC === "kh" ? "Phnom Penh" : "Berlin"
+export const SKU = process.env.E2E_SKU ?? (CC === "kh" ? "DRK-COCO-24" : "WEBCAM-BLACK")
+export const PK = process.env.PK ?? "pk_e2e_wholesale"
 
 export type Buyer = {
   email: string
@@ -55,6 +60,7 @@ export async function makeBuyer(
     isAdmin?: boolean
     emailPrefix?: string
     companyName?: string
+    paymentTerms?: "prepaid" | "net_15" | "net_30" | "net_60"
     status?: "pending" | "approved" | "suspended"
     /** Same as status "approved" (the name #252 used). */
     adminApproved?: boolean
@@ -81,7 +87,10 @@ export async function makeBuyer(
         {
           name: options.companyName ?? "E2E Trading",
           email,
-          currency_code: "eur",
+          currency_code: CUR,
+          // A company is prepaid by default, and then pays only with PayWay when
+          // PayWay is set up (payment-terms-provider.ts); the journeys pay by invoice.
+          payment_terms: options.paymentTerms ?? "net_30",
           ...(options.status || options.adminApproved
             ? { status: options.status ?? "approved" }
             : {}),
@@ -112,7 +121,7 @@ export async function signIn(page: Page, buyer: Pick<Buyer, "email" | "password"
   await page.context().addCookies([
     { name: "_medusa_jwt", value: token, url: process.env.STOREFRONT_URL ?? "http://localhost:8000" },
   ])
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await expect(page.getByTestId("login-page")).toHaveCount(0)
 }
 
@@ -158,8 +167,8 @@ export async function readyCart(request: APIRequestContext, buyer: Buyer, token:
         first_name: "E2E",
         last_name: "Buyer",
         address_1: "1 Trade St",
-        city: "Berlin",
-        country_code: "de",
+        city: CITY,
+        country_code: CC,
         postal_code: "10115",
       },
       items: [{ variant_id: variantId, quantity }],

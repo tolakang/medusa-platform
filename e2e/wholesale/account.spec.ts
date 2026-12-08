@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
 import { expectNoHorizontalScroll } from "../lib/layout"
-import { makeBuyer, signIn } from "../lib/wholesale"
+import { CC, CITY, SKU, makeBuyer, signIn } from "../lib/wholesale"
 
 // Account pages of the wholesale storefront (TASKS F-241, F-242): sign-up that
 // failed halfway, the company page, quick order and the pages a buyer reads on
@@ -19,7 +19,7 @@ test("a customer without a company creates one on the account page (F-241)", asy
 
   await page.getByTestId("create-company-name").fill("Retry Trading")
   await page.getByLabel("Company address").fill("1 Test Street")
-  await page.getByLabel("Company city").fill("Berlin")
+  await page.getByLabel("Company city").fill(CITY)
   await page.getByLabel("Company zip").fill("10115")
   await page.getByTestId("create-company-country").selectOption({ index: 1 })
   await page.getByTestId("create-company-currency").selectOption({ index: 1 })
@@ -27,7 +27,7 @@ test("a customer without a company creates one on the account page (F-241)", asy
 
   // The company exists: the cards are gone and the company page lists the buyer.
   await expect(page.getByTestId("create-company-card")).toHaveCount(0)
-  await page.goto("/de/account/company")
+  await page.goto(`/${CC}/account/company`)
   await expect(page.getByText("Retry Trading").first()).toBeVisible()
 })
 
@@ -40,7 +40,7 @@ test("company page: employee editor, one honest toast, phone width (F-241, F-242
   })
   await signIn(page, admin)
 
-  await page.goto("/de/account/company")
+  await page.goto(`/${CC}/account/company`)
   await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible()
   await expectNoHorizontalScroll(page, "company page")
   await checkA11y(page, "company page")
@@ -68,7 +68,7 @@ test("company page: employee editor, one honest toast, phone width (F-241, F-242
 test("quick order: the CSV upload is a button and reads a file (F-242)", async ({ page, request }) => {
   const buyer = await makeBuyer(request)
   await signIn(page, buyer)
-  await page.goto("/de/account/quick-order")
+  await page.goto(`/${CC}/account/quick-order`)
 
   const upload = page.getByTestId("quick-order-upload")
   await upload.focus()
@@ -76,9 +76,9 @@ test("quick order: the CSV upload is a button and reads a file (F-242)", async (
   await page.getByTestId("quick-order-file").setInputFiles({
     name: "order.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("sku,quantity\nWEBCAM-BLACK,2\n"),
+    buffer: Buffer.from(`sku,quantity\n${SKU},2\n`),
   })
-  await expect(page.getByTestId("quick-order-input")).toHaveValue(/WEBCAM-BLACK,2/)
+  await expect(page.getByTestId("quick-order-input")).toHaveValue(new RegExp(`${SKU},2`))
   await expectNoHorizontalScroll(page, "quick order")
 })
 
@@ -86,15 +86,15 @@ test("the buyer's pages do not scroll sideways (F-242)", async ({ page, request 
   const buyer = await makeBuyer(request, { isAdmin: true })
   await signIn(page, buyer)
   for (const path of [
-    "/de/account",
-    "/de/account/orders",
-    "/de/account/quotes",
-    "/de/account/approvals",
-    "/de/account/invoices",
-    "/de/account/profile",
-    "/de/account/addresses",
-    "/de/cart",
-    "/de/store",
+    `/${CC}/account`,
+    `/${CC}/account/orders`,
+    `/${CC}/account/quotes`,
+    `/${CC}/account/approvals`,
+    `/${CC}/account/invoices`,
+    `/${CC}/account/profile`,
+    `/${CC}/account/addresses`,
+    `/${CC}/cart`,
+    `/${CC}/store`,
   ]) {
     await page.goto(path)
     await expect(page.locator("main, [data-testid]").first()).toBeVisible()

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { checkA11y } from "../a11y"
 import { expectNoHorizontalScroll } from "../lib/layout"
-import { API, buyerToken, makeBuyer, placeOrder, readyCart, signIn, store, storeGet, storePost } from "../lib/wholesale"
+import { API, CC, CITY, SKU, buyerToken, makeBuyer, placeOrder, readyCart, signIn, store, storeGet, storePost } from "../lib/wholesale"
 
 // The wholesale buyer's journeys (TASKS F-246): sign-up with and without a
 // company, a company waiting for approval, the spending limit, the admin's
@@ -16,8 +16,8 @@ test("a company waiting for approval sees a notice and no shop (F-246)", async (
   await checkA11y(page, "pending company")
 
   // The shop stays closed until the owner approves the company.
-  await page.goto("/de/store")
-  await expect(page).toHaveURL(/\/de\/account/)
+  await page.goto(`/${CC}/store`)
+  await expect(page).toHaveURL(new RegExp(`/${CC}/account`))
   const token = await buyerToken(request, buyer)
   const products = await request.get(`${API}/store/products`, { headers: store(token) })
   expect(products.status()).toBe(403)
@@ -25,7 +25,7 @@ test("a company waiting for approval sees a notice and no shop (F-246)", async (
 
 test("sign-up creates the account and the company (F-246)", async ({ page }) => {
   const email = `e2e-signup-${Date.now()}@b2b.test`
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await page.getByTestId("register-button").click()
   await page.getByTestId("email-input").fill(email)
   await page.getByTestId("first-name-input").fill("Sign")
@@ -33,7 +33,7 @@ test("sign-up creates the account and the company (F-246)", async ({ page }) => 
   await page.getByTestId("password-input").fill("e2e-password")
   await page.getByTestId("company-name-input").fill("Sign-up Trading")
   await page.getByTestId("company-address-input").fill("1 Test Street")
-  await page.getByTestId("company-city-input").fill("Berlin")
+  await page.getByTestId("company-city-input").fill(CITY)
   await page.getByTestId("company-zip-input").fill("10115")
   for (const index of [0, 1]) {
     await page.getByRole("combobox").nth(index).click()
@@ -43,7 +43,7 @@ test("sign-up creates the account and the company (F-246)", async ({ page }) => 
   await page.getByTestId("register-button").click()
 
   await expect(page.getByTestId("register-page")).toHaveCount(0, { timeout: 30_000 })
-  await page.goto("/de/account/company")
+  await page.goto(`/${CC}/account/company`)
   await expect(page.getByText("Sign-up Trading").first()).toBeVisible()
 })
 
@@ -55,7 +55,7 @@ test("sign-up with a join code joins the company (F-246)", async ({ page, reques
   const code = JSON.stringify(invite).match(/"(?:join_code|code|token)":"([^"]+)"/)?.[1]
   expect(code, `an invitation code in ${JSON.stringify(invite)}`).toBeTruthy()
 
-  await page.goto("/de/account")
+  await page.goto(`/${CC}/account`)
   await page.getByTestId("register-button").click()
   await page.getByTestId("email-input").fill(email)
   await page.getByTestId("first-name-input").fill("Join")
@@ -67,7 +67,7 @@ test("sign-up with a join code joins the company (F-246)", async ({ page, reques
   await page.getByTestId("register-button").click()
 
   await expect(page.getByTestId("register-page")).toHaveCount(0, { timeout: 30_000 })
-  await page.goto("/de/account/company")
+  await page.goto(`/${CC}/account/company`)
   await expect(page.getByText("E2E Trading").first()).toBeVisible()
 })
 
@@ -81,12 +81,12 @@ test("an employee over the spending limit is told so (F-246)", async ({ page, re
   await storePost(request, `/store/companies/me/employees/${mine.id}`, { spending_limit: 1 }, store(adminToken))
 
   await signIn(page, employee)
-  await page.goto("/de/account/quick-order")
-  await page.getByTestId("quick-order-input").fill("WEBCAM-BLACK, 1")
+  await page.goto(`/${CC}/account/quick-order`)
+  await page.getByTestId("quick-order-input").fill(`${SKU}, 1`)
   await page.getByTestId("quick-order-submit").click()
   await expect(page.getByTestId("quick-order-added")).toBeVisible()
 
-  await page.goto("/de/cart")
+  await page.goto(`/${CC}/cart`)
   await expect(page.getByText("This order exceeds your spending limit.")).toBeVisible()
   await expectNoHorizontalScroll(page, "cart over the limit")
 })
@@ -102,7 +102,7 @@ test("the admin approves a cart an employee asked approval for (F-246)", async (
   await storePost(request, `/store/carts/${cartId}/approvals`, {}, store(token))
 
   await signIn(page, admin)
-  await page.goto("/de/account/approvals")
+  await page.goto(`/${CC}/account/approvals`)
   const approve = page.getByRole("button", { name: "Approve" })
   await expect(approve).toBeVisible()
   await expectNoHorizontalScroll(page, "approvals")
@@ -117,7 +117,7 @@ test("an order has an invoice PDF and can be reordered (F-246)", async ({ page, 
   const { orderId } = await placeOrder(request, buyer)
   await signIn(page, buyer)
 
-  await page.goto("/de/account/invoices")
+  await page.goto(`/${CC}/account/invoices`)
   await expect(page.getByTestId("invoice-row").first()).toBeVisible()
   await expectNoHorizontalScroll(page, "invoices")
   await checkA11y(page, "invoices")
@@ -128,10 +128,10 @@ test("an order has an invoice PDF and can be reordered (F-246)", async ({ page, 
   expect(pdf.headers()["content-type"]).toContain("application/pdf")
   expect((await pdf.body()).subarray(0, 4).toString()).toBe("%PDF")
 
-  await page.goto(`/de/account/orders/details/${orderId}`)
+  await page.goto(`/${CC}/account/orders/details/${orderId}`)
   await expect(page.getByTestId("order-invoice-link")).toBeVisible()
   await expectNoHorizontalScroll(page, "order details")
   await page.getByTestId("reorder-button").click()
-  await expect(page).toHaveURL(/\/de\/cart/, { timeout: 30_000 })
+  await expect(page).toHaveURL(new RegExp(`/${CC}/cart`), { timeout: 30_000 })
   await expect(page.getByRole("heading", { name: /You have \d+ items? in your cart/ })).toBeVisible()
 })
