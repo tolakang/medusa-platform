@@ -303,7 +303,8 @@ The seeds come from `packages/medusa-core/src/scripts` (the app's `src/scripts/*
    docker-entrypoint.sh medusa exec ./src/scripts/seed-demo-products.js
    ```
 4. **Currency check:** Admin → **Settings → Store**: USD is the default and KHR is listed. A database seeded before the F-101 fix may show EUR as the default and no KHR: set USD as the default and add KHR back.
-3. **Publishable key:**
+3. **Payment provider on the region** (step 8.2.2), so the checkout lists ABA PayWay: Admin → **Settings → Regions → Cambodia → Payment providers**: add `pp_payway_payway`, keep `pp_system_default` (pay later). `seed.js` cannot do it because PayWay is registered only when its keys are set. The local staging does the same through the admin API after the seeds.
+4. **Publishable key:**
    1. Log in at `https://<api host>/app` → **Settings** → **Publishable API Keys**.
    2. Copy the token (`pk_…`) of the one key there.
    3. Databases seeded before the F-017 fix have two keys and two "Default Sales Channel"s: pick the key whose channel shows products.
@@ -638,7 +639,7 @@ Once per project; repeat for production. Do these after the backend, worker and 
    ```
    Dokploy's terminal opens in `/`, so `cd /app` first; `npx medusa …` there fails with `could not determine executable to run`.
    **Not set?** Open `https://api.telegram.org/bot<customer bot token>/getWebhookInfo` (then close the tab): `"url":""` means no webhook, so pressing Start links nothing and the customer bot never sends updates or refund notices.
-   **Check:** the log ends with `Telegram webhook set to https://<api host>/telegram/webhook`.
+   **Check:** the log ends with `Telegram webhook set to https://<api host>/telegram/webhook`. The webhook only answers with the secret: `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<api host>/telegram/webhook` must print `401` (no secret), and `404` means the customer bot variables are not set on the backend.
 
    **Test:** place an order → tap **Get order updates on Telegram** on the confirmation page → press Start in the bot → the "order confirmed" message arrives.
 4. **Notifications check.** One test order must send:
@@ -671,7 +672,7 @@ Once per project; repeat for production. Do these after the backend, worker and 
      3. Storefront: `NEXT_PUBLIC_CAPTCHA_PROVIDER=turnstile`, `NEXT_PUBLIC_CAPTCHA_SITE_KEY=<site key>`.
    - **Check:**
      - sign-in, sign-up and Forgot password still work in the shop;
-     - this answers `Please complete the security check and try again.`:
+     - this answers `Please complete the security check and try again.` (scripted checks and the browser tests send a token in the `x-captcha-token` header or a `captcha_token` body field; without one every guarded route, including `/register` and `/reset-password`, answers the same):
        ```bash
        curl -s -X POST https://<api host>/auth/customer/emailpass -H 'content-type: application/json' -d '{"email":"x@example.com","password":"x"}'
        ```
@@ -729,6 +730,8 @@ curl -s -o /dev/null -w 'shop %{http_code}\n' -L https://<shop host>/
 curl -s -o /dev/null -w 'revalidate %{http_code}\n' -X POST https://<shop host>/api/revalidate
 ```
 ✅ `health 200`, `admin 200`, `shop 200`, `revalidate 401` (the route is there and wants the secret).
+
+With the secret the same call answers `200 {"revalidated":true}` (header `x-revalidate-secret: <REVALIDATE_SECRET>`, from your own terminal; never paste the secret in chat). A `401` there means the storefront's `REVALIDATE_SECRET` differs from the one on the backend and worker. Checked on the local staging, 2026-12-08 (`docs/STAGING_LOCAL.md`).
 
 ### 9.2 On the server
 This proves the new version really runs: the Dokploy Deployments tab can show "Done" for a rolled-back deploy (P0-19).
@@ -932,3 +935,6 @@ Kiri builds with Forge and falls back to BuildKit by itself (`kiri builder check
 5. **Deploy** each one, then run the smoke test (§9).
 
 Every later change: build → push → **Deploy** in Dokploy. To go back to server builds, set the Provider to GitHub again with the values in §2–§4.
+
+### 12.1 Rehearse the whole staging on your Mac first
+`scripts/staging-local.sh ecommerce up` builds this runbook's five services from the same Dockerfiles on Kiri, behind HTTPS, with Mailpit, PayWay, Telegram, Turnstile and Google sign-in stand-ins, the env files checked against §2.5, §3.2, §4.2 and §4.3, and the seeds of §2.9–§2.10; `scripts/staging-local.sh ecommerce e2e` then runs the browser scenarios (sign-up, verification and reset emails, Google, CAPTCHA, PayWay approve and decline, refund, order emails and Telegram, security headers and cookies, IDOR). It found F-251 to F-254 before they reached the server. It cannot show what needs the real server: Dokploy's auto-deploy and watch paths, Swarm `start-first` and rollback (F-019, F-020), real Resend, PayWay, Google and Telegram accounts and their public callbacks, DNS and Let's Encrypt, backups to S3. See `docs/STAGING_LOCAL.md`.

@@ -1,5 +1,6 @@
 # Wholesale parts of scripts/staging-local.sh (sourced; plain bash 3.2).
 SERVICES="postgres redis backend worker storefront traefik mailpit resend-stub payway-stub"
+STUBS="resend-stub payway-stub"
 HOSTS="api.wholesale.localhost shop.wholesale.localhost mail.wholesale.localhost payway.wholesale.localhost api.resend.com"
 ADMIN_EMAIL="admin@staging-local.test"
 SHOP_CC="kh"

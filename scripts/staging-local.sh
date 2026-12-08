@@ -24,6 +24,7 @@ DIR="staging-local/$CAT"
 [ -f "$DIR/compose.yml" ] || { echo "no local staging for '$CAT' yet ($DIR/compose.yml)"; exit 2; }
 # shellcheck disable=SC1090
 . "$DIR/category.sh"
+STUBS="${STUBS:-resend-stub payway-stub}"
 
 if [ -z "${CONTAINER_CLI:-}" ]; then
   if [ -x "$HOME/.kiri/bin/docker" ]; then CONTAINER_CLI="$HOME/.kiri/bin/docker --context kiri"
@@ -131,7 +132,7 @@ do_up() {
   step "other stacks running (one at a time)"
   $CONTAINER_CLI ps --format '{{.Names}}' | grep -v "^$PROJECT-" || echo "none"
   step "start postgres, redis, mailpit, stand-ins, traefik"
-  kiri_retry dc up -d --wait --wait-timeout 180 postgres redis mailpit resend-stub payway-stub traefik
+  kiri_retry dc up -d --wait --wait-timeout 180 postgres redis mailpit $STUBS traefik
   step "build the backend image (first build 5-10 minutes)"
   kiri_retry dc build backend
   step "start backend (migrations) and worker (deadline 600 s)"

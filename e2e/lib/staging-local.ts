@@ -1,15 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
-import { API } from "./wholesale"
+import { API } from "./portal"
 
 // Helpers for the tests that need the local staging's extras: Mailpit (the
 // reset email), the PayWay stand-in and HTTPS (docs/STAGING_LOCAL.md). They
 // run only with E2E_TARGET=staging-local (scripts/staging-local.sh <category> e2e).
 export const isStagingLocal = process.env.E2E_TARGET === "staging-local"
 export const MAILPIT = process.env.MAILPIT_URL ?? "http://mailpit:8025"
-export const PAYWAY = process.env.PAYWAY_URL ?? "https://payway.wholesale.localhost"
+export const PAYWAY = process.env.PAYWAY_URL ?? "https://payway.ecommerce.localhost"
 
 export function onlyStagingLocal() {
-  test.skip(!isStagingLocal, "needs the local staging (scripts/staging-local.sh wholesale e2e)")
+  test.skip(!isStagingLocal, "needs the local staging (scripts/staging-local.sh <category> e2e)")
 }
 
 type MailpitMessage = { ID: string; Subject: string; To: { Address: string }[] }
