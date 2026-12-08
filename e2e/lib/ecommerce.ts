@@ -39,6 +39,9 @@ export async function signInCustomer(page: Page, who: { email: string; password?
   await page.getByTestId("sign-in-button").click()
   // account-page also wraps the sign-in form: wait for the signed-in overview.
   await expect(page.getByTestId("welcome-message")).toBeAttached()
+  // Next.js swaps the <title> after the signed-in render streams in; an
+  // accessibility scan right after sign-in can land in between (CI, phone).
+  await expect(page).toHaveTitle(/Account/)
 }
 
 /** A customer's Bearer token from the API (sign-in route). */
