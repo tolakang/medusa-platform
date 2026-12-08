@@ -16,6 +16,10 @@ module.exports = {
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
   setupFiles: ["./integration-tests/setup.js"],
+  // Each spec leaves ~100-300 MB behind in its process (vm modules keep the module
+  // registry of a finished file alive, F-248). A worker above this limit is replaced
+  // after its current spec. Only applies when specs run in workers (not --runInBand).
+  workerIdleMemoryLimit: "1500MB",
 };
 
 if (process.env.TEST_TYPE === "integration:http") {
