@@ -76,7 +76,7 @@ const BillingAddress = ({ cart }: { cart: B2BCart | null }) => {
               className={clx(
                 "flex flex-row text-xl gap-x-2 items-center font-medium",
                 {
-                  "opacity-50 pointer-events-none select-none":
+                  "text-neutral-600 pointer-events-none select-none":
                     !isOpen && !cart?.billing_address?.address_1,
                 }
               )}

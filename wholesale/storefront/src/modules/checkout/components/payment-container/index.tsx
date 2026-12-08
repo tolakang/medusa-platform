@@ -26,6 +26,7 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
         key={paymentProviderId}
         value={paymentProviderId}
         disabled={disabled}
+        aria-label={paymentInfo?.title || paymentProviderId}
         className={clx(
           "flex flex-col gap-y-2 text-small-regular cursor-pointer py-2",
           {

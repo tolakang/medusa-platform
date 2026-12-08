@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { checkA11y } from "../a11y"
 import { expectNoHorizontalScroll } from "../lib/layout"
 import { makeBuyer, signIn } from "../lib/wholesale"
 
@@ -27,9 +28,13 @@ test("a buyer checks out by invoice (F-245)", async ({ page, request }) => {
   await page.getByTestId("shipping-city-input").fill("Berlin")
   await page.getByTestId("shipping-country-select").selectOption("de")
   await expectNoHorizontalScroll(page, "checkout address")
+  // Named country select, readable pending step headings (F-247).
+  await checkA11y(page, "checkout address")
   await page.getByTestId("submit-address-button").click()
 
   // Delivery.
+  await expect(page.getByTestId("delivery-option-radio").first()).toBeVisible()
+  await checkA11y(page, "checkout delivery")
   await page.getByTestId("delivery-option-radio").first().click()
   await page.getByTestId("submit-delivery-option-button").click()
 
@@ -40,6 +45,10 @@ test("a buyer checks out by invoice (F-245)", async ({ page, request }) => {
   await page.getByText("Pay by invoice").click()
   await expect(page.getByText("ABA PayWay")).toHaveCount(0)
   await expectNoHorizontalScroll(page, "checkout payment")
+  // Enabled, and its colour transition done, before axe samples the button.
+  await expect(page.getByTestId("submit-payment-button")).toBeEnabled()
+  await page.waitForTimeout(500)
+  await checkA11y(page, "checkout payment")
   await page.getByTestId("submit-payment-button").click()
 
   // Review and place the order.

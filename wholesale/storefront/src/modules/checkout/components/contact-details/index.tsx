@@ -73,7 +73,7 @@ const ContactDetails = ({
             className={clx(
               "flex flex-row text-xl gap-x-2 items-center font-medium",
               {
-                "opacity-50 pointer-events-none select-none":
+                "text-neutral-600 pointer-events-none select-none":
                   !isOpen && !isCompleted,
               }
             )}
@@ -89,7 +89,7 @@ const ContactDetails = ({
               <Text>
                 <button
                   onClick={handleEdit}
-                  className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+                  className="text-blue-700 hover:text-blue-900"
                   data-testid="edit-contact-details-button"
                 >
                   Edit

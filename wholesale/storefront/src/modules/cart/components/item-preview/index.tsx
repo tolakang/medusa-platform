@@ -31,7 +31,10 @@ const ItemPreview = ({ item, showBorders = true, currencyCode }: ItemProps) => {
       )}
     >
       <div className="flex gap-x-4 items-start">
-        <LocalizedClientLink href={`/products/${handle}`}>
+        <LocalizedClientLink
+          href={`/products/${handle}`}
+          aria-label={item.product?.title ?? item.title}
+        >
           <Thumbnail
             thumbnail={item.thumbnail}
             size="square"

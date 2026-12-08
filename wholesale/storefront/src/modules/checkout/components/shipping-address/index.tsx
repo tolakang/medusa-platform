@@ -82,7 +82,7 @@ const ShippingAddress = ({
               <Text>
                 <button
                   onClick={handleEdit}
-                  className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+                  className="text-blue-700 hover:text-blue-900"
                   data-testid="edit-address-button"
                 >
                   Edit

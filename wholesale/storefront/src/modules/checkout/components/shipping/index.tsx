@@ -70,7 +70,7 @@ const Shipping: React.FC<ShippingProps> = ({
           <Heading
             level="h2"
             className={clx("flex flex-row text-xl gap-x-2 items-center", {
-              "opacity-50 pointer-events-none select-none":
+              "text-neutral-600 pointer-events-none select-none":
                 !isOpen && cart.shipping_methods?.length === 0,
             })}
           >
@@ -87,7 +87,7 @@ const Shipping: React.FC<ShippingProps> = ({
               <Text>
                 <button
                   onClick={handleEdit}
-                  className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+                  className="text-blue-700 hover:text-blue-900"
                   data-testid="edit-delivery-button"
                 >
                   Edit
@@ -107,6 +107,7 @@ const Shipping: React.FC<ShippingProps> = ({
                 <div key={option.id}>
                   <RadioGroupOption
                     value={option.id}
+                    aria-label={option.name}
                     data-testid="delivery-option-radio"
                     className={clx(
                       "flex items-center justify-between text-small-regular cursor-pointer py-2",
