@@ -6,6 +6,11 @@
    WCAG AA 4.5:1 contrast on white; blue-700 passes (5.9:1). */
 :root {
   --fg-interactive: rgba(29, 78, 216, 1);
+  /* F-257: Medusa UI's muted grey (zinc-400, "N left in stock") and error red
+     (rose-600, the Remove button on the card background) are below 4.5:1; zinc-600
+     and rose-700 pass (7.7:1 and 6.4:1 on white, 5.7:1 on the page grey). */
+  --fg-muted: rgba(82, 82, 91, 1);
+  --fg-error: rgba(190, 18, 60, 1);
 }
 
 html,
