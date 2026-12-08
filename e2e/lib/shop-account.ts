@@ -8,7 +8,16 @@ import { addTShirt, fillCambodianAddress, finishCheckout } from "./shop"
 // Data: the stack's seeds; the test stack has no CAPTCHA and no email
 // provider, so an account is verified by an admin (TASKS P1-26).
 
-const PK = () => `pk_e2e_${(process.env.CATEGORY ?? "").replace(/-/g, "_")}`
+// PK: the seeded key on the local staging (scripts/staging-local.sh); the test stack sets pk_e2e_<category>.
+const PK = () => process.env.PK ?? `pk_e2e_${(process.env.CATEGORY ?? "").replace(/-/g, "_")}`
+
+// The local staging has CAPTCHA on (Turnstile stand-in): API calls to the
+// guarded auth routes send a token it accepts. The test stack has CAPTCHA off.
+export const CAPTCHA_HEADERS: Record<string, string> = process.env.E2E_TARGET === "staging-local" ? { "x-captcha-token": "e2e-token" } : {}
+
+// Each auth call names its own address (the local staging's CLIENT_IP_HEADER=x-test-ip): the per-IP limits
+// (sign-up, sign-in) would otherwise count every test as one visitor. The CI stack ignores the header.
+export const testIp = () => ({ "x-test-ip": `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}` })
 
 // A verified customer with a known password, created through the APIs: the
 // register route, the store's customer route, then the admin's "mark email
@@ -18,6 +27,7 @@ export async function verifiedCustomer(request: APIRequestContext) {
   const headers = { "x-publishable-api-key": PK() }
   const reg = await request.post(`${API}/auth/customer/emailpass/register`, {
     data: { email, password: PASSWORD },
+    headers: { ...CAPTCHA_HEADERS, ...testIp() },
   })
   expect(reg.ok(), `register: ${reg.status()}`).toBeTruthy()
   const { token } = await reg.json()
@@ -94,6 +104,7 @@ export function shopAccountJourneys() {
     await expect(page.getByTestId("login-error-message")).toBeVisible()
     await page.getByTestId("password-input").fill(PASSWORD)
     await page.getByTestId("sign-in-button").click()
-    await expect(page.getByTestId("account-page")).toBeVisible()
+    // account-page also wraps the sign-in form: the overview proves the sign-in.
+    await expect(page.getByTestId("welcome-message")).toBeAttached()
   })
 }

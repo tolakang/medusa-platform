@@ -8,7 +8,8 @@ import { API, adminPost } from "./portal"
 // widgets share backend/src/admin/components/kh-address-editor.tsx.
 // Accessibility is not checked here: the dashboard is Medusa's own UI.
 
-const PK = () => `pk_e2e_${(process.env.CATEGORY ?? "").replace(/-/g, "_")}`
+// PK: the seeded key on the local staging (scripts/staging-local.sh); the test stack sets pk_e2e_<category>.
+const PK = () => process.env.PK ?? `pk_e2e_${(process.env.CATEGORY ?? "").replace(/-/g, "_")}`
 const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
 
 async function signIn(page: Page) {

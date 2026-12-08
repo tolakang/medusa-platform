@@ -5,7 +5,7 @@
 # them with staging-local/<category>/<service>.env, or the committed
 # <service>.env.example when the env file isn't made yet. No values are printed.
 #
-#   scripts/staging-local/check-env.sh wholesale
+#   scripts/staging-local/check-env.sh wholesale|ecommerce
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 CAT="${1:-wholesale}"
@@ -13,13 +13,15 @@ RUNBOOK="$CAT/DOKPLOY_STAGING.md"
 DIR="staging-local/$CAT"
 [ -f "$RUNBOOK" ] || { echo "no runbook $RUNBOOK"; exit 2; }
 
-# names_in <start regex> <end regex>: variable names of the first fenced block
-# between the line matching start and the line matching end.
+# names_in <start regex> <end regex> [all]: variable names of the first fenced
+# block between the line matching start and the line matching end (all blocks
+# when the third argument is "all": ecommerce lists the Phase 1 variables in a
+# second block).
 names_in() {
-  awk -v s="$1" -v e="$2" '
+  awk -v s="$1" -v e="$2" -v all="${3:-}" '
     $0 ~ s { on = 1; next }
     on && $0 ~ e { exit }
-    on && index($0, "```") > 0 { if (inblock) exit; inblock = 1; next }
+    on && index($0, "```") > 0 { if (inblock) { if (all == "all") { inblock = 0; next } exit } inblock = 1; next }
     on && inblock && /^ *[A-Z][A-Z0-9_]*=/ { sub(/=.*/, ""); gsub(/ /, ""); print }
   ' "$RUNBOOK"
 }
@@ -37,18 +39,29 @@ check() { # check <service> <names...>
   echo "$svc: $# runbook variables checked in $f"
 }
 
-# Step 2.B (backend), Step 4.B (worker: the backend's list plus its three lines).
-BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain')
+case "$CAT" in
+  ecommerce)
+    # 2.5 (backend, all blocks), 3.2 (worker: the backend's list plus 3 lines), 4.2 / 4.3 (shop).
+    BACKEND=$(names_in '^### 2[.]5 Environment variables' '^### 2[.]6 Domain' all)
+    WORKER_EXTRA=$(names_in '^### 3[.]2 Environment' '^### 3[.]3 Swarm')
+    BUILD=$(names_in '^### 4[.]2 Build Time Arguments' '^### 4[.]3 Environment Variables')
+    RUNTIME=$(names_in '^### 4[.]3 Environment Variables' '^### 4[.]4 Domain')
+    ;;
+  *)
+    # Step 2.B (backend), Step 4.B (worker: the backend's list plus its three lines).
+    BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain')
+    WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
+    # Step 5.B (build args) and 5.C (runtime) of the shop.
+    BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
+    RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
+    ;;
+esac
 [ -n "$BACKEND" ] || { echo "could not read the backend variables from $RUNBOOK"; exit 2; }
-WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
+[ -n "$BUILD" ] && [ -n "$RUNTIME" ] || { echo "could not read the storefront variables from $RUNBOOK"; exit 2; }
 # shellcheck disable=SC2086
 check backend $BACKEND
 # shellcheck disable=SC2086
 check worker $BACKEND $WORKER_EXTRA
-# Step 5.B (build args) and 5.C (runtime) of the shop.
-BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
-RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
-[ -n "$BUILD" ] && [ -n "$RUNTIME" ] || { echo "could not read the storefront variables from $RUNBOOK"; exit 2; }
 # shellcheck disable=SC2086
 check storefront $BUILD $RUNTIME
 

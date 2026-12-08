@@ -1,6 +1,6 @@
 # Local staging (Dokploy staging on your Mac)
 
-A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale is first (`wholesale/DOKPLOY_STAGING.md`); other categories follow one at a time by adding `staging-local/<category>/`.
+A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale (`wholesale/DOKPLOY_STAGING.md`) and Ecommerce (`ecommerce/DOKPLOY_STAGING.md`) are done; other categories follow one at a time by adding `staging-local/<category>/`.
 
 It is a **tool for finding problems early**, not a replacement for the real staging: see *What it cannot show* below.
 
@@ -13,6 +13,7 @@ scripts/staging-local.sh wholesale e2e                # all of e2e/wholesale, de
 scripts/staging-local.sh wholesale e2e wholesale/admin.spec.ts --project=desktop   # a part of it
 scripts/staging-local.sh wholesale redeploy storefront   # one service rebuilt; the others stay up
 scripts/staging-local.sh wholesale status | logs backend | check
+scripts/staging-local.sh wholesale shop-before-backend  # the shop deployed first, then the backend (resets the data)
 scripts/staging-local.sh wholesale down               # stop, keep the data (volumes) and env files
 scripts/staging-local.sh wholesale reset              # stop and delete data, env files, certificates
 ```
@@ -76,6 +77,34 @@ Services as in the runbook: `postgres`, `redis` (named volumes), `backend` (the 
 - **Real secrets and accounts**: a real Resend domain (SPF/DKIM, deliverability, the 10 s timeout under load), real PayWay sandbox rules ("wrong domain", IP allow list, QR, real hashes, the RSA refund payload), S3 storage.
 - **Public callbacks**: PayWay reaching the backend from the internet, Let's Encrypt certificates, DNS, a trusted certificate chain, HSTS, Cloudflare or another proxy in front (`CLIENT_IP_HEADER`).
 - **Dokploy itself**: terminal tab, env UI quirks (F-020, F-021), backups to S3 and the restore test, notifications.
+
+## Ecommerce
+
+Same layout (`staging-local/ecommerce/`, hosts `shop`, `api`, `mail`, `payway` under `ecommerce.localhost`), `scripts/staging-local.sh ecommerce up|redeploy <backend|worker|storefront>|e2e|shop-before-backend|down|reset|creds|status|logs <service>`. Runbook: `ecommerce/DOKPLOY_STAGING.md`. Differences from Wholesale:
+
+- **Seed** is the runbook's own: admin user, `seed.js`, `seed-initial-data.js`, `seed-demo-products.js` (the data the CI stack uses), then ABA PayWay added to the Cambodia region (runbook 8.2.2, done through the admin API), the customer bot's webhook (8.3), and the publishable key of the seed's Default Sales Channel into the shop's build args.
+- **More outside services**, all in one stand-in (`staging-local/stubs/outside-stub.mjs`, Traefik aliases for the real names; none has a base-URL option, F-251): **Telegram** (`api.telegram.org`: keeps every message; `GET https://api.telegram.org/__telegram/messages` lists them), **Cloudflare Turnstile** (`challenges.cloudflare.com`: a widget that solves at once, and `siteverify`), **Sign in with Google** (`accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`: a page where you type the email, a signed `id_token`, the key set). CAPTCHA, Google and both bots are therefore ON, as in the runbook's go-live (8.3, 8.8, 8.9): scripted calls to sign-in, sign-up and reset send `x-captcha-token`.
+- **Two deliberate differences** from the runbook, for the browser tests: `CLIENT_IP_HEADER=x-test-ip` on the backend, worker and shop (the runbook leaves it empty), so each test worker is its own visitor for the per-IP limits (the limits themselves are tested with that header).
+- **Env check**: `scripts/staging-local/check-env.sh ecommerce` reads runbook 2.5 (both blocks), 3.2, 4.2 and 4.3.
+
+| Scenario | Spec |
+|---|---|
+| Browse, store search, header search, product / category / collection / unknown 404 | `flows.spec.ts` |
+| Cart quantity and remove, promotion code (valid, unknown), checkout validation | `flows.spec.ts` |
+| Guest order and who may open it (browser that placed it only); phone-only checkout | `flows.spec.ts`, `shop-account.ts` (older) |
+| Signed-in customer: orders list and detail (F-254), another customer gets 404 (IDOR), profile name, addresses, sign out, wishlist share | `flows.spec.ts` |
+| Admin cancels an order; the customer sees it | `flows.spec.ts` |
+| Accessibility and no sideways scroll: home, store, product, cart, checkout, confirmation, sign-in, sign-up, forgot password, account pages | `flows.spec.ts`, `shop.ts` |
+| Sign-up verification email, reset email (link once), profile "email me a reset link", unverified account, admin verify and reset | `staging-local.spec.ts` |
+| Order email to the customer, staff Telegram alert, customer bot link and webhook (secret), shipped update | `staging-local.spec.ts` |
+| CAPTCHA (no token, bad token, good token on sign-in, sign-up, reset) | `staging-local.spec.ts` |
+| Google: new account, existing email refused and not linked, cancel on Google's page | `staging-local.spec.ts` |
+| PayWay: approve, order paid, refund and its email and staff alert; decline; return page | `staging-local.spec.ts`, `payway-return.spec.ts` |
+| HTTPS: CORS, headers, http to https, cookies, `/admin/*` 401, store key, weak password, lockout, IDOR on addresses, revalidate secret | `staging-local.spec.ts` |
+| Runbook 4.6, 8.6, 9.1; admin dashboard sign-in, orders and products; block and unblock a customer | `staging-local.spec.ts` |
+| Each service redeployed alone; shop before backend | `redeploy`, `shop-before-backend` (the shop answers `500` on page routes until the backend exists, `/favicon.ico` stays `200`) |
+
+**Cannot show (Ecommerce):** real Google, Telegram, Turnstile / reCAPTCHA accounts, domains and score behaviour; PayWay's real hashes, whitelist and RSA refund; Resend deliverability; S3 uploads (the runbook's 8.5; the stack has local file storage); the public callbacks (PayWay to `/hooks/payment/payway_payway`, Telegram to `/telegram/webhook`, Google's redirect URI); admin two-factor (8.10: needs an authenticator app); Khmer product content needs `add-khmer-locale.js` only on databases older than 2026-12-02. Plus everything under *What it cannot show* above.
 
 ## Adding a category
 

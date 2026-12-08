@@ -130,5 +130,6 @@ All test layers are in `docs/TEST_STRATEGY.md`; the commands in `docs/DEV_FLOW.m
 
 - Everything for this category on your machine (Kiri): `scripts/test/run.sh ecommerce` (`--upgrade` adds the upgrade test).
 - One layer: `scripts/test/stack-smoke.sh ecommerce`, `scripts/test/e2e.sh ecommerce` (browser tests in `e2e/ecommerce/`), `scripts/test/upgrade.sh ecommerce`, `scripts/test/resilience.sh ecommerce`, `scripts/test/load.sh ecommerce`. The test stack is `docker-compose.test.yml` in this folder.
+- A local copy of this category's Dokploy staging (Traefik with HTTPS, Mailpit, and stand-ins for Resend, PayWay, Telegram, Turnstile and Google sign-in; the runbook's env lists and seeds): `scripts/staging-local.sh ecommerce up`, then `... e2e` (`e2e/ecommerce/flows.spec.ts` runs on it and on the CI stack, `staging-local.spec.ts` only on it); `redeploy <backend|worker|storefront>`, `shop-before-backend`, `down`, `reset`. What it shows and cannot show: `docs/STAGING_LOCAL.md`.
 - CI tests this category when a PR touches it; the nightly run tests it every night.
 - After a deploy: `scripts/test/deploy-check.sh <api-url> <shop-url> [publishable-key]` (read-only). GitHub runs it on staging every 30 minutes (`STAGING_TARGETS` variable) and on production when the owner starts `release-check`.
