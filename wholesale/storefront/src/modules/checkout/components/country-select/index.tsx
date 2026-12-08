@@ -33,6 +33,7 @@ const CountrySelect = forwardRef<
       ref={innerRef}
       placeholder={placeholder}
       defaultValue={defaultValue}
+      aria-label={placeholder}
       {...props}
     >
       {countryOptions?.map(({ value, label }, index) => (

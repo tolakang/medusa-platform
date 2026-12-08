@@ -39,7 +39,7 @@ const CheckoutTotals: React.FC<{
           <div className="flex items-center justify-between">
             <Text>Discount</Text>
             <Text
-              className="text-ui-fg-interactive"
+              className="text-blue-700"
               data-testid="cart-discount"
               data-value={discount_total || 0}
             >
@@ -64,7 +64,7 @@ const CheckoutTotals: React.FC<{
           <div className="flex items-center justify-between">
             <Text>Gift card</Text>
             <Text
-              className="text-ui-fg-interactive"
+              className="text-blue-700"
               data-testid="cart-gift-card-amount"
               data-value={gift_card_total || 0}
             >
