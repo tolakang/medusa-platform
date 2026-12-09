@@ -527,6 +527,8 @@ With your two hosts, the `pk_…` key and the order number, I check:
 | `https://<shop host>/kh`, `/kh/products/haircut` and `/kh/products/table-reservation` | render; the home page lists the kinds with **Book** buttons; no "Medusa Store" or shipping text |
 | CORS | API accepts the shop origin, refuses a foreign one |
 
+The same checks, plus the booking, portal, email, Telegram, PayWay and security scenarios, run against a copy of this staging on a Mac: `scripts/staging-local.sh booking-services up`, then `... e2e` (`docs/STAGING_LOCAL.md`, Booking Services). The two Telegram webhooks (`telegram-set-webhook.js`, `telegram-set-staff-webhook.js`) are set after Step 3 once the bot variables exist.
+
 ---
 
 ## Step 8: Each app redeployed alone (independence, about 15 minutes)
@@ -603,6 +605,10 @@ Known causes:
 | Haircut has no price, or prices in € | store default currency or region not USD / Cambodia (F-086) | step 3.B check |
 | "No free times on this day" every day | the day is a Sunday or in the past, or `seed-booking-demo` didn't run | another day, or step 3.B |
 | Checkout shows no ABA PayWay | PayWay not added to the Cambodia region | step 3.D |
+| The same time is "no longer available" right after you removed it from your cart | fixed in F-260: removing the line now frees the time at once (before, it stayed held up to 15 minutes) | redeploy `booking-backend` and `booking-worker` |
+| A customer cancelled and got no email | by design: a customer's own cancel sends no email (the shop shows it, and the staff get the refund alert); a **staff** cancel emails "… cancelled" | none |
+| Staff invitation: "Staff are invited for a staff resource that has no provider yet." | a staff calendar takes one invitation | create a new calendar (Bookings → Resource) for the next person |
+| The staff member's confirmation link opens the portal, not the shop | by design: the link is `<portal host>/verify-account` | none |
 | A held time stays taken after the customer left | the worker isn't running (it frees expired holds) | step 4 |
 
 ---

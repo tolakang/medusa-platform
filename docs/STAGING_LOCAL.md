@@ -136,6 +136,30 @@ Same layout (`staging-local/pos/`, hosts `shop`, `till`, `api`, `mail`, `payway`
 
 **Cannot show (POS):** real PayWay (QR, cards, hashes, whitelist, the RSA refund), real Resend, Telegram and Turnstile accounts; a receipt printer, a camera barcode scanner and installing the till as an app on a real tablet; admin two-factor; the public callbacks. The shop's stock count in `/store/products` follows a till sale about 2 seconds later (cache), so a check right after the sale may need a second try. Plus everything under *What it cannot show* above.
 
+## Booking Services
+
+Same layout (`staging-local/booking-services/`, hosts `shop`, `providers`, `api`, `mail`, `payway` under `booking-services.localhost`), `scripts/staging-local.sh booking-services up|redeploy <backend|worker|storefront|provider-portal>|e2e|shop-before-backend|down|reset|creds|status|logs <service>`. Runbook: `booking-services/DOKPLOY_STAGING.md`. Six services as in the runbook (the provider portal is its own service, health `/login`). Differences from POS:
+
+- **Seed** is the runbook's own (Step 3): admin user, `seed.js`, `seed-booking-demo.js` (`seed-initial-data.js` is not run, as in the runbook, so the region is Cambodia only); then ABA PayWay is added to the Cambodia region through the admin API, and both bots' webhooks are set (`telegram-set-webhook.js`, `telegram-set-staff-webhook.js`). `up` on kept volumes skips the seeds when the `haircut` product exists.
+- **Stand-ins** as Ecommerce: Resend, PayWay, Telegram (two bots, one webhook per bot token), Turnstile, Google. After the stand-in is recreated its Google signing key changes, so the backend must reload it (restart the backend) before "Continue with Google" works again.
+- **Deliberate differences:** `CLIENT_IP_HEADER=x-test-ip` on the backend, worker and shop, as in POS.
+- **Dates:** the tests pick random days ahead (2 to 11 days; walk-ins one to twenty weeks) so a kept database never collides with an earlier run.
+
+| Scenario | Spec |
+|---|---|
+| Browse every kind (service, rental, bus, event, table, package), 404 pages, cart | `flows.spec.ts` |
+| Slots: closed days, opening hours, a held slot is taken and free again when the line is removed (F-260), past and night times refused | `flows.spec.ts` |
+| Event tickets: no codes until paid, then one code and QR each; a table reservation takes one table | `flows.spec.ts` |
+| IDOR and 401s (other customer, guest, shop key alone; admin and provider routes) | `flows.spec.ts` |
+| Pay later and cancel (freed slot, no capture, second cancel refused), admin walk-in and staff cancel | `flows.spec.ts`, `staging-local.spec.ts` |
+| Sign-up and reset emails in Mailpit, order email, staff Telegram, customer bot button (F-252), both webhook secrets, CAPTCHA | `staging-local.spec.ts` |
+| Google sign-in, PayWay approve, decline, cancel and refund alert | `staging-local.spec.ts` |
+| HTTPS: CORS for shop and portal, headers, cookies, lockout, rate limits, admin 401 | `staging-local.spec.ts` |
+| Provider portal: invite, email link, sign-in, walk-in, cancel; a token reaches only its own calendar; wrong password; forgot-password mail; partner sign-up, approval, every partner page; accessibility and layout | `portal-staging.spec.ts` |
+| Each service redeployed alone; the shop and the portal before the backend exists | `redeploy`, `shop-before-backend` |
+
+**Cannot show (Booking):** real PayWay (QR, cards, whitelist, RSA refund), real Resend, Telegram, Turnstile and Google; the public callbacks (PayWay hook, both Telegram webhooks, Google redirect); the 15-minute hold expiry and the timed jobs (24-hour reminder, review request, waitlist, payouts) are covered by the backend's HTTP tests, not waited for here; S3 images; admin two-factor. Plus everything under *What it cannot show* above.
+
 ## Adding a category
 
 Copy `staging-local/wholesale/` (or `staging-local/pos/` for a category with a client app of its own) to `staging-local/<category>/`, adapt `compose.yml` (services, ports), `*.env.example`, `category.sh` (`SERVICES`, `HOSTS`, `cat_seed`, `cat_e2e_env`) and the traefik routes; `scripts/staging-local/check-env.sh <category>` reads that category's runbook.

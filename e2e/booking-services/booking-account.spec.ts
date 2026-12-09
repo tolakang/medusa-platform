@@ -35,7 +35,9 @@ test("@smoke a customer signs in, changes the time of a booking and cancels it",
   for (let day = 1; day <= 7; day++) {
     const [y, m, d] = (await input.inputValue()).split("-").map(Number)
     await input.fill(new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10))
-    if (await times.first().isVisible({ timeout: 4000 }).catch(() => false)) break
+    // isVisible() doesn't wait, so wait for this day's answer: times, or "No free times".
+    await expect(times.first().or(change.getByText("No free times that day."))).toBeVisible({ timeout: 15_000 })
+    if (await times.first().isVisible()) break
   }
   await expect(times.first()).toBeVisible()
   await expectNoHorizontalScroll(page, "account bookings, change time open")

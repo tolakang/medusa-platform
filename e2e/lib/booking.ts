@@ -44,11 +44,16 @@ export async function signInCustomer(page: Page, email: string) {
   await page.getByTestId("sign-in-button").click()
   // The account page also wraps the sign-in form, so wait for the overview.
   await expect(page.getByTestId("customer-email")).toHaveText(email)
+  // Next.js swaps the <title> after the signed-in render streams in; an
+  // accessibility scan right after sign-in can land in between (CI, phone).
+  await expect(page).toHaveTitle(/Account/)
 }
 
-// Books the first free 30-minute Haircut time, pays later, and waits for the
-// confirmation. The phone-width check runs on the pages it passes.
-export async function bookHaircut(page: Page, email: string) {
+// Books a free 30-minute Haircut time and goes on to the payment step: fills the
+// contact when asked, then picks the payment method ("later" = the manual one,
+// "payway" = ABA PayWay) and presses the order button. The caller checks where
+// it lands. The phone-width check runs on the pages it passes.
+export async function bookHaircutAndPay(page: Page, email: string, method: "later" | "payway" = "later") {
   await page.goto("/kh/products/haircut")
   const picker = page.getByTestId("booking-picker")
   await expect(picker).toBeVisible()
@@ -57,6 +62,11 @@ export async function bookHaircut(page: Page, email: string) {
   await expectNoHorizontalScroll(page, "service page with a time chosen")
   await picker.getByTestId("booking-submit").click()
 
+  await checkoutFromCart(page, email, method)
+}
+
+// From the cart page: checkout, the contact when asked, the payment method, the order button.
+export async function checkoutFromCart(page: Page, email: string, method: "later" | "payway" = "later") {
   await expect(page).toHaveURL(/\/kh\/cart/)
   await expect(page.getByTestId("product-row")).toHaveCount(1)
   await expectNoHorizontalScroll(page, "cart with a booking")
@@ -65,7 +75,7 @@ export async function bookHaircut(page: Page, email: string) {
   // A signed-in customer already has an email: checkout opens at payment.
   const contact = page.getByTestId("service-contact-form")
   const payLater = page.getByText("Pay later (cash or bank transfer)")
-  await expect(contact.or(payLater)).toBeVisible()
+  await expect(contact.or(payLater).first()).toBeVisible()
   if (await contact.isVisible()) {
     await contact.locator('input[name="first_name"]').fill("E2E")
     await contact.locator('input[name="last_name"]').fill("Customer")
@@ -74,8 +84,14 @@ export async function bookHaircut(page: Page, email: string) {
     await expectNoHorizontalScroll(page, "checkout contact")
     await page.getByTestId("submit-contact-button").click()
   }
-  await page.getByText("Pay later (cash or bank transfer)").click()
+  await (method === "payway" ? page.getByText(/ABA PayWay/).first() : page.getByText("Pay later (cash or bank transfer)")).click()
   await page.getByTestId("submit-payment-button").click()
   await page.getByTestId("submit-order-button").click()
+}
+
+// Books the first free 30-minute Haircut time, pays later, and waits for the
+// confirmation.
+export async function bookHaircut(page: Page, email: string) {
+  await bookHaircutAndPay(page, email, "later")
   await expect(page.getByTestId("order-complete-container")).toBeVisible({ timeout: 30_000 })
 }
