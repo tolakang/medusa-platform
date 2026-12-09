@@ -485,6 +485,9 @@ After this the results go into `docs/TASKS.md` → P5-11.
 
 ---
 
+## Rehearse the whole staging on your Mac first
+`scripts/staging-local.sh reseller up` builds this runbook's six services from the same Dockerfiles on Kiri, behind HTTPS at `*.reseller.localhost`, with Mailpit, Resend, PayWay, Telegram and Turnstile stand-ins. The shop runs in domain mode with four seller hosts (`shop-a`, `shop-b`, `shop-c`, `shop-m`), and only `shop-a` and `shop-b` are in `PAYWAY_RETURN_HOSTS`, so a return to an unlisted host is refused. The env files are checked against the lists above (`scripts/staging-local/check-env.sh reseller`). `scripts/staging-local.sh reseller e2e` runs the browser scenarios (seller sign-in and reset, picking products, payout details behind the password, a shopper's order on a seller host with PayWay approve and decline, refund, emails and Telegram, one seller unable to read another's sales, security headers and cookies); `... extra payout-check` and `... extra worker-down` run the two-phase checks. It found F-265 and F-266 before they reached the server. It cannot show what needs the real server: ABA whitelisting each seller host, real DNS and certificates for a seller's own domain, real Resend, PayWay, Telegram and Turnstile and their public callbacks, Dokploy's auto-deploy, Swarm start-first and rollback, backups. See `docs/STAGING_LOCAL.md`.
+
 ## Step 9: If something fails
 1. Send the deployment's **log lines around the error**: the app → **Deployments** → the failed one → **View**.
 2. Don't retry with changed settings first (`docs/DEV_FLOW.md` §6). We find the cause together.

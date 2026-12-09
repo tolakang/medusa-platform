@@ -350,6 +350,9 @@ After this the results go into `docs/TASKS.md` → P4-11.
 
 ---
 
+## Rehearse the whole staging on your Mac first
+`scripts/staging-local.sh wholesale up` builds this runbook's five services (Postgres, Redis, backend, worker, storefront) from the same Dockerfiles on Kiri, behind HTTPS at `*.wholesale.localhost`, with Mailpit, a Resend stand-in and a PayWay stand-in. The env files are checked against the lists above (`scripts/staging-local/check-env.sh wholesale`), and the seed is this runbook's (admin user, Cambodia region, `seed-b2b`, demo pricing). `scripts/staging-local.sh wholesale e2e` then runs the browser scenarios: sign-up and approval, join codes, quotes, spending-limit approvals, net-terms and PayWay checkout, invoices, password reset by email, security headers and cookies. It found F-249 before it reached the server. It cannot show what needs the real server: Dokploy's auto-deploy and watch paths, Swarm start-first and rollback, real Resend and PayWay and their public callbacks, Let's Encrypt, S3 and backups. See `docs/STAGING_LOCAL.md`.
+
 ## Step 9: If something fails
 1. Send the deployment's **log lines around the error**: the app → **Deployments** → the failed one → **View**.
 2. Don't retry with changed settings first (`docs/DEV_FLOW.md` §6). We find the cause together.
