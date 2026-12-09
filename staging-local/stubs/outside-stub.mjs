@@ -79,8 +79,10 @@ http.createServer(async (req, res) => {
         messages.push({ bot: token === process.env.TELEGRAM_BOT_TOKEN ? "staff" : "customer", chat_id: body.chat_id, text: body.text })
         return send(res, 200, { ok: true, result: { message_id: messages.length } })
       }
-      if (method === "getWebhookInfo") return send(res, 200, { ok: true, result: { url: globalThis.__webhook ?? "" } })
-      if (method === "setWebhook") { globalThis.__webhook = body.url; return send(res, 200, { ok: true, result: true }) }
+      // One webhook per bot (Booking has two bots, each with its own webhook).
+      globalThis.__webhooks ??= {}
+      if (method === "getWebhookInfo") return send(res, 200, { ok: true, result: { url: globalThis.__webhooks[token] ?? "" } })
+      if (method === "setWebhook") { globalThis.__webhooks[token] = body.url; return send(res, 200, { ok: true, result: true }) }
       return send(res, 200, { ok: true, result: {} })
     }
     // ---- Turnstile

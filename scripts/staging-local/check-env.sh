@@ -5,7 +5,7 @@
 # them with staging-local/<category>/<service>.env, or the committed
 # <service>.env.example when the env file isn't made yet. No values are printed.
 #
-#   scripts/staging-local/check-env.sh wholesale|ecommerce|pos
+#   scripts/staging-local/check-env.sh wholesale|ecommerce|pos|booking-services
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 CAT="${1:-wholesale}"
@@ -55,6 +55,16 @@ case "$CAT" in
     RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
     TILL=$(names_in '^2\. [*][*]Environment Variables:[*][*]' '^### C\. Domain and Swarm')
     ;;
+  booking-services)
+    # Step 2.B (backend, plus its optional extras block), 5b.D (the portal's variables on the backend),
+    # 4.B (worker), 5.B / 5.C (shop), 5b.B (provider portal).
+    BACKEND="$(names_in '^### B\. Environment variables' '^### C\. Domain' all)
+$(names_in '^### D\. Tell the backend about it' '^### E\. Deploy')"
+    WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
+    BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
+    RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
+    TILL=$(names_in '^### B\. Environment Variables [(]runtime; no build' '^### C\. Domain')
+    ;;
   *)
     # Step 2.B (backend), Step 4.B (worker: the backend's list plus its three lines).
     BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain')
@@ -76,6 +86,11 @@ if [ "$CAT" = pos ]; then
   [ -n "${TILL:-}" ] || { echo "could not read the till's variables from $RUNBOOK"; exit 2; }
   # shellcheck disable=SC2086
   check pos-app $TILL
+fi
+if [ "$CAT" = booking-services ]; then
+  [ -n "${TILL:-}" ] || { echo "could not read the provider portal's variables from $RUNBOOK"; exit 2; }
+  # shellcheck disable=SC2086
+  check provider-portal $TILL
 fi
 
 # An env file must not hold a placeholder that was never filled in.

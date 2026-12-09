@@ -5,6 +5,10 @@ STUBS="resend-stub payway-stub outside-stub"
 HOSTS="api.pos.localhost shop.pos.localhost till.pos.localhost mail.pos.localhost payway.pos.localhost api.resend.com api.telegram.org challenges.cloudflare.com"
 ADMIN_EMAIL="admin@staging-local.test"
 SHOP_CC="kh"
+# The till: service, host, pages checked before the backend exists (scripts/staging-local.sh).
+PORTAL_SVC="pos-app"
+PORTAL_HOST="till"
+PORTAL_PATHS="/api/health /login /forgot-password /"
 
 # Runbook Step 3: admin user, seed.js (Cambodia shop), seed-initial-data.js
 # and seed-demo-products.js (the same data the browser tests use), then Step 7.A

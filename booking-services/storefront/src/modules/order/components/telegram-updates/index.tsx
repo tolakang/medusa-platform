@@ -41,7 +41,7 @@ export default async function TelegramUpdates({
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="self-start rounded-md bg-[#229ED9] px-4 py-2 txt-compact-medium-plus text-white hover:opacity-90"
+        className="self-start rounded-md bg-[#1A76A6] px-4 py-2 txt-compact-medium-plus text-white hover:bg-[#15668f]"
         data-testid="telegram-updates-button"
       >
         Open in Telegram

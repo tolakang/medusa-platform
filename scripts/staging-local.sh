@@ -10,7 +10,7 @@
 #   scripts/staging-local.sh <category> reset              stop and delete volumes, env files, certs
 #
 # Services: postgres redis backend worker storefront (pos-app) traefik mailpit
-# resend-stub payway-stub. Wholesale is the first category (staging-local/wholesale).
+# resend-stub payway-stub (outside-stub). A client app with its own host (the till, the provider portal) is PORTAL_SVC in category.sh.
 # Plain bash (macOS bash 3.2). Every wait has a deadline. Kiri only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -194,13 +194,13 @@ do_shop_before_backend() {
     echo "  shop $p -> $code (backend not deployed)"
     [ "$code" = "000" ] && bad=1
   done
-  case " $CLIENTS " in *" pos-app "*)
-    for p in /api/health /login /forgot-password /; do
-      code=$(curl -sk -m 25 -o /dev/null -w '%{http_code}' "https://till.$CAT.localhost$p" || true)
-      echo "  till $p -> $code (backend not deployed)"
+  if [ -n "${PORTAL_SVC:-}" ]; then
+    for p in $PORTAL_PATHS; do
+      code=$(curl -sk -m 25 -o /dev/null -w '%{http_code}' "https://$PORTAL_HOST.$CAT.localhost$p" || true)
+      echo "  $PORTAL_HOST $p -> $code (backend not deployed)"
       [ "$code" = "000" ] && bad=1
-    done ;;
-  esac
+    done
+  fi
   [ "$bad" = 0 ] || { echo "the shop hung or refused while the backend was missing"; exit 1; }
   step "now the backend: migrations, worker, seed, and the shop rebuilt with the key"
   do_up
@@ -221,7 +221,7 @@ do_reset() {
 
 do_creds() {
   local till=""
-  case " $CLIENTS " in *" pos-app "*) till="Till      https://till.$CAT.localhost  (cashiers are invited in the admin: Cashiers page)" ;; esac
+  if [ -n "${PORTAL_SVC:-}" ]; then till="Portal    https://$PORTAL_HOST.$CAT.localhost  (staff and partners are invited in the admin)"; fi
   cat <<EOF
 
 Shop      https://shop.$CAT.localhost
