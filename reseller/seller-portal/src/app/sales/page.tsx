@@ -78,7 +78,7 @@ export default async function SalesPage({
               </li>
             ))}
           </ul>
-          <section className="card hidden overflow-x-auto p-4 sm:block">
+          <section className="card hidden overflow-x-auto p-4 sm:block" tabIndex={0} aria-label="Sales table">
             <table className="table">
               <thead>
                 <tr>
