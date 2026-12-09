@@ -24,3 +24,4 @@ Six categories of Medusa v2 apps (ecommerce, pos, booking-services, wholesale, r
 cd <category>/<app> && pnpm install --frozen-lockfile && pnpm build && pnpm typecheck
 ```
 Then run the rest of DEV_FLOW §5 (migrate on a fresh DB, health, tests, docker build, guardrails).
+For deploy, env, routing, payment or email changes, also rehearse on the local staging: `scripts/staging-local.sh <category> up`, then `... e2e` (`docs/STAGING_LOCAL.md`).

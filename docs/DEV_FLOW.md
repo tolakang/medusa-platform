@@ -141,6 +141,8 @@ Categories with browser tests run them too (`scripts/test/e2e.sh <category>`); a
 
 A change to how the server, worker, Redis or database connections behave also runs `scripts/test/resilience.sh <category>` (Redis restart, worker down while an order is placed, database connections dropped); a change that can slow the Store API runs `scripts/test/load.sh <category>` (k6, 10 users for 60 s: under 1% failed, p95 under 1 s). The nightly run covers both for every category.
 
+**Local staging** for a change to deploy, env, routing, cookies, CORS, payments or email: run `scripts/staging-local.sh <category> up` and `... <category> e2e` (Kiri, one stack at a time). It is the category's Dokploy staging on your Mac: one service per app, Traefik with HTTPS on `*.<category>.localhost`, the runbook's env lists checked, stand-ins for Resend (Mailpit), PayWay, Telegram, CAPTCHA and Google. A change to a runbook step or env variable updates both the runbook and `staging-local/<category>/`. See `docs/STAGING_LOCAL.md`.
+
 **Screen check** for any change a user sees (storefront, portal, POS app, admin widget): open the changed screen in a browser on the local stack, do the task's main flow once, and check a phone-width view for client screens. Write what you checked (page, action, result) in the PR. For client bundles, confirm no server-only code reached the browser chunks.
 
 ### Gate 5: Guardrails (repo root)

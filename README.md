@@ -27,6 +27,7 @@ At the root: this README, [`BUILD_PLAN.md`](./BUILD_PLAN.md) and [`CLAUDE.md`](.
 - [`docs/MEDUSA_SKILL.md`](./docs/MEDUSA_SKILL.md): verified Medusa reference (2.23.1 in every app) with sources; the only Medusa knowledge builders may use without a fresh lookup (skill `medusa-v2`).
 - [`docs/DEV_FLOW.md`](./docs/DEV_FLOW.md): research → build → gates → evidence-based fix cycle → review → record → commit → merge; quick reference of commands at the top.
 - [`docs/PRE_DEPLOY_AUDIT.md`](./docs/PRE_DEPLOY_AUDIT.md): the security and readiness audit to run per category before it goes live.
+- [`docs/STAGING_LOCAL.md`](./docs/STAGING_LOCAL.md): a local copy of each category's Dokploy staging on Kiri (`scripts/staging-local.sh <category> up|e2e|down`), what it catches and what still needs the real server.
 - [`docs/PLAN_LOCK.md`](./docs/PLAN_LOCK.md): owner's note: the commands to unlock and lock `BUILD_PLAN.md` for Claude.
 
 Older history (the medusa-apps plan revisions, done tasks, closed findings, handovers and audit reports) is at tag `pre-shared-core`.
