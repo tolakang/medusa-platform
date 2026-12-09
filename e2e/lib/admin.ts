@@ -117,7 +117,10 @@ export function adminJourneys() {
     await signIn(page)
     // The locations list opens a location from its table row.
     await page.goto(`${API}/app/settings/locations`)
-    await page.getByRole("row").filter({ hasText: stock_location.name }).first().click()
+    // A kept database (local staging) has more locations than the first page shows: open by URL then.
+    const row = page.getByRole("row").filter({ hasText: stock_location.name }).first()
+    if (await row.waitFor({ timeout: 10_000 }).then(() => true, () => false)) await row.click()
+    else await page.goto(`${API}/app/settings/locations/${stock_location.id}`)
     await expect(page).toHaveURL(new RegExp(`/settings/locations/${stock_location.id}`))
     await saveDaunPenh(page, /^Cambodian address$/)
   })

@@ -125,7 +125,7 @@ const Overview = ({ customer, orders }: OverviewProps) => {
                     )
                   })
                 ) : (
-                  <span data-testid="no-orders-message">No recent orders</span>
+                  <li data-testid="no-orders-message">No recent orders</li>
                 )}
               </ul>
             </div>

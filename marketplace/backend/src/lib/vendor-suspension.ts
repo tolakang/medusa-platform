@@ -3,7 +3,7 @@ import type {
   MedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import type { MedusaContainer, SearchTypes } from "@medusajs/framework/types"
+import type { ICachingModuleService, MedusaContainer, SearchTypes } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createSalesChannelsWorkflow,
@@ -62,6 +62,29 @@ export async function setVendorProductsOnSale(
     container
       .resolve(ContainerRegistrationKeys.LOGGER)
       .warn(`Product search index not rebuilt: ${(error as Error).message}`)
+  }
+  await clearProductCache(container, productIds)
+}
+
+/**
+ * Linking products to a sales channel emits no event, and the Caching Module
+ * (MEDUSA_FF_CACHING) clears a cached `GET /store/products` list only on
+ * events (F-262, local staging: after Reactivate, the shop's exact query kept
+ * its cached "no products" answer for the cache's life). So the product lists
+ * and these products are cleared here (`Product:list:*` and `Product:<id>` are
+ * the tags the module itself uses, caching/dist/utils/parser.js
+ * buildAffectedCacheKeys; `clear({ tags })` is in @medusajs/types ICachingModuleService).
+ */
+export async function clearProductCache(container: MedusaContainer, productIds: string[]) {
+  try {
+    await container
+      .resolve<ICachingModuleService>(Modules.CACHING)
+      .clear({ tags: ["Product:list:*", ...productIds.map((id) => `Product:${id}`)] })
+  } catch (error) {
+    // The module is only there with MEDUSA_FF_CACHING=true; without it nothing is cached.
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .warn(`Product cache not cleared: ${(error as Error).message}`)
   }
 }
 

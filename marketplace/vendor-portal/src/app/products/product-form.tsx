@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState } from "react"
+import { useKeptForm } from "@/components/use-kept-form"
 import { addProduct, type ProductFormState } from "./actions"
 
 // TASKS P6-09: the new-product form (one price; options come later).
@@ -8,8 +9,9 @@ export function ProductForm({ currencies }: { currencies: string[] }) {
   // Only currencies a region sells in (bug 2026-11-25; GET /vendors/products).
   const options = currencies.length ? currencies : ["usd"]
   const [state, action, saving] = useActionState<ProductFormState, FormData>(addProduct, {})
+  const kept = useKeptForm(state, action, { resetOnSuccess: true })
   return (
-    <form action={action} className="card flex flex-col gap-3 p-4">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} className="card flex flex-col gap-3 p-4">
       <h2 className="font-semibold">Add a product</h2>
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium">Name</span>

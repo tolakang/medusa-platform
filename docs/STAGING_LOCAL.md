@@ -160,6 +160,32 @@ Same layout (`staging-local/booking-services/`, hosts `shop`, `providers`, `api`
 
 **Cannot show (Booking):** real PayWay (QR, cards, whitelist, RSA refund), real Resend, Telegram, Turnstile and Google; the public callbacks (PayWay hook, both Telegram webhooks, Google redirect); the 15-minute hold expiry and the timed jobs (24-hour reminder, review request, waitlist, payouts) are covered by the backend's HTTP tests, not waited for here; S3 images; admin two-factor. Plus everything under *What it cannot show* above.
 
+## Marketplace
+
+Same layout (`staging-local/marketplace/`, hosts `shop`, `vendors`, `api`, `mail`, `payway` under `marketplace.localhost`), `scripts/staging-local.sh marketplace up|redeploy <backend|worker|storefront|vendor-portal>|e2e|extra <payout-check|worker-down>|shop-before-backend|down|reset|creds|status|logs <service>`. Runbook: `marketplace/DOKPLOY_STAGING.md`. Six services as in the runbook (the vendor portal is the client with its own host).
+
+- **Seed** is the runbook's own (Step 3): admin user, `seed.js`, and `seed-initial-data.js` (it gives the `t-shirt` the shared admin browser tests need); then ABA PayWay is added to the Cambodia region through the admin API and the customer bot's webhook is set. `up` on kept volumes skips the seeds when the `t-shirt` exists.
+- **Stand-ins** as Ecommerce: Resend (Mailpit), PayWay, Telegram, Turnstile, Google.
+- **Deliberate differences:** `CLIENT_IP_HEADER=x-test-ip` on the backend, worker, shop and portal (the CI test stack has it too, `marketplace/docker-compose.test.yml`).
+- **Two checks need something between two runs**: `extra payout-check` (6.F: makes two vendors' fulfilled, paid orders, moves their commissions into last month in SQL, runs the payout job once, then checks the payouts and "Mark paid" in the portal) and `extra worker-down` (6.H: stops the worker, pays by PayWay's webhook alone, starts the worker, checks the orders appear).
+- **Cached lists:** the store's product lists live up to 60 seconds (F-262), so tests that approve, suspend or reactivate poll for up to 90 seconds.
+
+| Scenario | Spec |
+|---|---|
+| IDOR and roles: vendor A cannot read, edit, restock, fulfil or delete vendor B's data; shopper, admin and stranger on vendor routes; strict product body | `flows.spec.ts` |
+| Split order: a child order per vendor, commission, a vendor fulfils its part only, orders paging (`open`, `limit`, `offset`), stock and overselling | `flows.spec.ts` |
+| Product life cycle: reject with note, fix, send again, delete a draft; suspended shop leaves the market and comes back; cancel cascades | `flows.spec.ts` |
+| Wishlist and account pages (also `shopAccountJourneys`), vendor shop page, mixed cart, shops directory, unapproved shop, portal pages: layout and accessibility | `flows.spec.ts`, `shop.spec.ts` |
+| Sign-up, reset, vendor confirm and reset mails in Mailpit, payout-account change mail, order mail, staff and customer Telegram, CAPTCHA | `staging-local.spec.ts` |
+| Google sign-in, refusal on an existing password account, cancel | `staging-local.spec.ts` |
+| PayWay approve, decline, webhook alone, refund holding the commission | `staging-local.spec.ts` |
+| HTTPS: CORS for shop and portal, headers, cookies, lockouts, rate limits, `/admin` 401, a suspended vendor signed out, the runbook's Step 7 | `staging-local.spec.ts` |
+| Admin pages: vendors, product moderation, vendor orders, payouts, order widget | `staging-local.spec.ts` |
+| Payout day (6.F), worker down (6.H) | `two-phase.spec.ts` via `extra` |
+| Each service redeployed alone; the shop before the backend exists | `redeploy`, `shop-before-backend` |
+
+**Cannot show (Marketplace):** real PayWay (QR, cards, whitelist, RSA refund), real Resend, Telegram, Turnstile and Google; the public callbacks (PayWay hook, customer Telegram webhook, Google redirect); the monthly payout is run by hand with SQL-shifted dates, not waited for; S3 images (the portal has no image upload route, an owner decision); admin two-factor. Plus everything under *What it cannot show* above.
+
 ## Adding a category
 
 Copy `staging-local/wholesale/` (or `staging-local/pos/` for a category with a client app of its own) to `staging-local/<category>/`, adapt `compose.yml` (services, ports), `*.env.example`, `category.sh` (`SERVICES`, `HOSTS`, `cat_seed`, `cat_e2e_env`) and the traefik routes; `scripts/staging-local/check-env.sh <category>` reads that category's runbook.

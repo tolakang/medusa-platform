@@ -65,7 +65,7 @@ export default async function OverviewPage() {
         ) : (
           <p className="text-sm text-ui-fg-subtle">
             No orders yet.{" "}
-            <Link className="text-ui-fg-interactive hover:underline" href="/products">
+            <Link className="text-ui-fg-interactive underline" href="/products">
               Add or check your products
             </Link>
           </p>
