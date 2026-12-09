@@ -5,7 +5,7 @@
 # them with staging-local/<category>/<service>.env, or the committed
 # <service>.env.example when the env file isn't made yet. No values are printed.
 #
-#   scripts/staging-local/check-env.sh wholesale|ecommerce|pos|booking-services|marketplace
+#   scripts/staging-local/check-env.sh wholesale|ecommerce|pos|booking-services|marketplace|reseller
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 CAT="${1:-wholesale}"
@@ -55,7 +55,7 @@ case "$CAT" in
     RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
     TILL=$(names_in '^2\. [*][*]Environment Variables:[*][*]' '^### C\. Domain and Swarm')
     ;;
-  booking-services|marketplace)
+  booking-services|marketplace|reseller)
     # Step 2.B (backend, plus its optional extras block), 5b.D (the portal's variables on the backend),
     # 4.B (worker), 5.B / 5.C (shop), 5b.B (provider portal).
     BACKEND="$(names_in '^### B\. Environment variables' '^### C\. Domain' all)
@@ -87,10 +87,10 @@ if [ "$CAT" = pos ]; then
   # shellcheck disable=SC2086
   check pos-app $TILL
 fi
-if [ "$CAT" = booking-services ] || [ "$CAT" = marketplace ]; then
+if [ "$CAT" = booking-services ] || [ "$CAT" = marketplace ] || [ "$CAT" = reseller ]; then
   [ -n "${TILL:-}" ] || { echo "could not read the portal's variables from $RUNBOOK"; exit 2; }
   # shellcheck disable=SC2086
-  if [ "$CAT" = marketplace ]; then check vendor-portal $TILL; else check provider-portal $TILL; fi
+  case "$CAT" in marketplace) check vendor-portal $TILL ;; reseller) check seller-portal $TILL ;; *) check provider-portal $TILL ;; esac
 fi
 
 # An env file must not hold a placeholder that was never filled in.

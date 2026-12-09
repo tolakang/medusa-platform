@@ -1,6 +1,6 @@
 # Local staging (Dokploy staging on your Mac)
 
-A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale (`wholesale/DOKPLOY_STAGING.md`), Ecommerce (`ecommerce/DOKPLOY_STAGING.md`) and POS (`pos/DOKPLOY_STAGING.md`) are done; other categories follow one at a time by adding `staging-local/<category>/`.
+A copy of a category's Dokploy **staging** project that runs on Kiri, so the runbook's setup and checks can be tried, and the browser tests run against it, before (or without) touching the real server. Wholesale (`wholesale/DOKPLOY_STAGING.md`), Ecommerce (`ecommerce/DOKPLOY_STAGING.md`) POS (`pos/DOKPLOY_STAGING.md`), Booking Services, Marketplace and Reseller (`<category>/DOKPLOY_STAGING.md`) are done: all six categories, see the table at the end. A new category is added by adding `staging-local/<category>/`.
 
 It is a **tool for finding problems early**, not a replacement for the real staging: see *What it cannot show* below.
 
@@ -185,6 +185,48 @@ Same layout (`staging-local/marketplace/`, hosts `shop`, `vendors`, `api`, `mail
 | Each service redeployed alone; the shop before the backend exists | `redeploy`, `shop-before-backend` |
 
 **Cannot show (Marketplace):** real PayWay (QR, cards, whitelist, RSA refund), real Resend, Telegram, Turnstile and Google; the public callbacks (PayWay hook, customer Telegram webhook, Google redirect); the monthly payout is run by hand with SQL-shifted dates, not waited for; S3 images (the portal has no image upload route, an owner decision); admin two-factor. Plus everything under *What it cannot show* above.
+
+## Reseller
+
+Same layout (`staging-local/reseller/`, hosts `shop`, `sellers`, `api`, `mail`, `payway` under `reseller.localhost`, plus the **seller shop hosts** `shop-a`, `shop-b`, `shop-c`, `shop-m`), `scripts/staging-local.sh reseller up|redeploy <backend|worker|storefront|seller-portal>|e2e|extra <payout-check|worker-down>|shop-before-backend|down|reset|creds|status|logs <service>`. Runbook: `reseller/DOKPLOY_STAGING.md`. Six services as in the runbook (the seller portal is its own service, its own image and env file, health check `/login`).
+
+- **Seed** is the runbook's own (Step 3): admin user, `seed.js`, and `seed-initial-data.js` (it gives the `t-shirt` the sellers pick and the shared browser tests need); then ABA PayWay is added to the Cambodia region through the admin API and the customer bot's webhook is set. `up` on kept volumes skips the seeds when the `t-shirt` exists. Sellers are made by the tests (the admin invites, the seller registers and accepts), as in Step 6.
+- **Domain mode on purpose.** The runbook's staging uses `SELLER_RESOLVE_MODE=path`; production uses `domain`, and the per-seller host is where the interesting problems are (CORS, PayWay return, cart cookie). So the local storefront runs in `domain` mode with four seller hosts that point at the one shop: all four are in the backend's `STORE_CORS`, `shop-a` and `shop-b` are in `PAYWAY_RETURN_HOSTS`, **`shop-c` and `shop-m` are not** (`shop-c` tests the refusal, `shop-m` the phone-sized checks). The CI test stack keeps path mode (`/api/seller/<handle>`), so `seller-shop.spec.ts` (path mode) skips on the local staging.
+- **Stand-ins** as Ecommerce: Resend (Mailpit), PayWay, Telegram, Turnstile. Sign in with Google is not part of Reseller.
+- **Deliberate differences:** `CLIENT_IP_HEADER=x-test-ip` on the backend, worker, shop and portal (the CI test stack has it too, `reseller/docker-compose.test.yml`).
+- **Two checks need something between two runs**: `extra payout-check` (the commissions of two sellers' orders are moved into last month in SQL, the payout batch runs once, then the report, "pay" with a reference and the portal's Payouts table are checked) and `extra worker-down` (stops the worker, pays by PayWay's webhook alone on a seller host, starts the worker, checks the order and the commission appear).
+- **Cached lists:** the store's product lists live up to an hour (the Caching Module default; Reseller keeps it, F-266), and a list that was empty when cached stays empty. Tests that pick products read the shop only after the picks.
+- **Do not delete `staging-local/reseller/certs` under a running stack** (`reset` does it properly): the containers keep the old, deleted directory mounted, the PayWay stand-in then fails with "unable to verify the first certificate" and its callback never reaches the backend (browsers still return, so the symptom is an order that never appears). `compose up -d --force-recreate --no-deps payway-stub outside-stub traefik` after regenerating them.
+
+| Scenario | Spec |
+|---|---|
+| Seller sale: order credited to the seller whose key made the cart, commission at the shop rate or the seller's own, no customer details, seller B sees nothing of seller A (orders, commissions, payouts) | `flows.spec.ts` |
+| Picks: only picked products in a seller's shop, refused ids change nothing; payout fields need the seller's password, other settings do not; forbidden fields (domain, rate, status, handle) refused | `flows.spec.ts` |
+| Tokens: seller routes refuse no token, a bad token and an admin token; a seller token opens no admin route; a pending or suspended seller has no shop and no portal | `flows.spec.ts` |
+| Payout path: pending, approved by the admin, paid with a reference (the seller sees each step); a cancelled order cancels the commission; invites are single use, weak passwords and duplicate handles refused | `flows.spec.ts` |
+| Portal pages with data: sales, commissions, settings error keeps what was typed; accessibility and layout on phone and desktop | `flows.spec.ts`, `seller-portal-pages.spec.ts` |
+| Seller hosts: each host shows its seller (name, canonical, picks only), an unowned host and the shop's own host show the owner's shop, suspended and reactivated, a host moved to another seller, one cart per host, a shopper signs in on a seller host | `staging-local.spec.ts` |
+| PayWay on seller hosts: approve returns to a listed host and credits the seller; an unlisted host returns to the shop host and the order and commission are still made (by the callback); decline returns to the host's checkout with no order and no mail | `staging-local.spec.ts` |
+| Seller mail and Telegram: forgot-password mail (link on the portal, once, same answer for an unknown email), order mail and the staff alert | `staging-local.spec.ts` |
+| HTTPS: CORS for every shop host and the portal, headers on every host, cookies, `/admin` 401 incl. the seller routes, lockout, sign-up flood, http to https, the runbook's Step 7 | `staging-local.spec.ts` |
+| Admin dashboard: invite a seller, suspend (signs the portal out), reactivate, Seller payouts page | `staging-local.spec.ts` |
+| Payout day, worker down | `two-phase.spec.ts` via `extra` |
+| Each service redeployed alone; the shop and the portal before the backend exists | `redeploy`, `shop-before-backend` |
+
+**Cannot show (Reseller):** real PayWay (QR, cards, ABA whitelisting of each seller host, RSA refund), real Resend, Telegram and Turnstile; the public callbacks (PayWay hook, customer Telegram webhook); real DNS and a certificate for each seller's own domain (here the hosts are `*.reseller.localhost` with one certificate); the event bus's retries after a database blip (F-217: timing, covered by the config test); the monthly payout is run by hand with SQL-shifted dates, not waited for. Plus everything under *What it cannot show*.
+
+## The six categories
+
+| Category | Findings | Local staging e2e (desktop + phone) | CI stack e2e | Services |
+|---|---|---|---|---|
+| Wholesale | F-249, F-250 | 66 passed, 4 skipped | by CI | backend, worker, storefront |
+| Ecommerce | F-251 to F-254 | 96 passed | 50 passed, 46 skipped | backend, worker, storefront |
+| POS | F-255 to F-259 | 120 passed | 94 passed, 26 skipped | backend, worker, storefront, till |
+| Booking Services | F-260, F-261 | 106 passed, 2 skipped | 50 passed, 58 skipped | backend, worker, storefront, provider portal |
+| Marketplace | F-262 to F-264 | 106 passed, 10 skipped | 50 passed, 46 skipped | backend, worker, storefront, vendor portal |
+| Reseller | F-265, F-266 | 71 passed, 25 skipped (+ payout day, worker down) | 44 passed, 52 skipped | backend, worker, storefront, seller portal |
+
+"Skipped" are tests that belong to the other stack (the local staging has HTTPS, Mailpit and stand-ins, the CI stack does not) or to one project. What none of them can show is the same for all six: the real Dokploy (Swarm, auto-deploy, Let's Encrypt, backups) and the real outside accounts (PayWay, Resend, Telegram, Turnstile, Google, S3).
 
 ## Adding a category
 

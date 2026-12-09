@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { expectNoHorizontalScroll } from "../lib/layout"
 import { PORTAL, acceptInvite, adminPost, uniqueEmail } from "../lib/portal"
+import { isStagingLocal } from "../lib/staging-local"
 import { addTShirt, fillCambodianAddress, finishCheckout } from "../lib/shop"
 
 // A seller's link and an order credited to that seller (F-220, plan §9.5).
@@ -29,6 +30,8 @@ async function invitedSellerSelling(page: Page, request: Parameters<typeof admin
 }
 
 test.describe("seller link (path mode)", () => {
+  // The local staging runs the shop in domain mode (seller hosts, staging-local.spec.ts).
+  test.skip(isStagingLocal, "path mode runs on the CI stack; the local staging uses seller hosts")
   test("@smoke a seller's link shows their shop; the order is credited to them", async ({ page, request }) => {
     const name = `E2E Shop ${unique()}`
     const seller = await invitedSellerSelling(page, request, name)

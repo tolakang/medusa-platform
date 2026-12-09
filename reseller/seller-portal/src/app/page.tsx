@@ -84,7 +84,7 @@ export default async function OverviewPage() {
         {orders.length === 0 ? (
           <p className="text-sm text-ui-fg-subtle">No orders in your shop yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Latest sales table">
           <table className="table">
             <thead>
               <tr>

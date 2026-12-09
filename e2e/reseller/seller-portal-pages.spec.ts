@@ -35,7 +35,7 @@ test.describe("seller portal pages", () => {
     await page.goto(`${PORTAL}/`)
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeAttached()
     const link = page.getByRole("link", { name: "Open my shop" })
-    await expect(link).toHaveAttribute("href", `http://localhost:8000/api/seller/${seller.handle}`)
+    await expect(link).toHaveAttribute("href", `${process.env.STOREFRONT_URL ?? "http://localhost:8000"}/api/seller/${seller.handle}`)
     await checkA11y(page, "seller overview")
     await expectNoHorizontalScroll(page, "seller overview")
   })

@@ -14,7 +14,7 @@ export const uniqueEmail = (who: string) =>
 // One sign-in per worker: the backend limits admin sign-ins per IP, and a
 // test makes several admin calls.
 let cachedToken: string | undefined
-async function adminToken(request: APIRequestContext): Promise<string> {
+export async function adminToken(request: APIRequestContext): Promise<string> {
   if (cachedToken) return cachedToken
   const login = await request.post(`${API}/auth/user/emailpass`, {
     data: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },

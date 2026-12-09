@@ -81,7 +81,7 @@ export default async function CommissionsPage({
           </Link>
         ))}
       </nav>
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label="Commissions table">
         {commissions.length === 0 ? (
           <p className="text-sm text-ui-fg-subtle">No commissions here yet.</p>
         ) : (
@@ -126,7 +126,7 @@ export default async function CommissionsPage({
       <Pager path="/commissions" page={page} count={count} limit={LIMIT} extra={status ? `&status=${status}` : ""} />
 
       {adjustments.length > 0 && (
-        <section className="card overflow-x-auto p-4">
+        <section className="card overflow-x-auto p-4" tabIndex={0} aria-label="Adjustments table">
           <h2 className="mb-1 font-semibold">Adjustments</h2>
           <p className="mb-2 text-sm text-ui-fg-subtle">
             Orders refunded or cancelled after their commission was paid to you. Open ones come off your next payout.
@@ -154,7 +154,7 @@ export default async function CommissionsPage({
         </section>
       )}
 
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label="Payouts table">
         <h2 className="mb-2 font-semibold">Payouts</h2>
         {payouts.length === 0 ? (
           <p className="text-sm text-ui-fg-subtle">No payouts yet.</p>

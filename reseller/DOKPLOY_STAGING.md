@@ -333,6 +333,8 @@ DEFAULT_SELLER_HANDLE=            # seller when none is chosen; empty = your own
 - `REVALIDATE_SECRET` (same as backend and worker): admin changes to products show in the shop within seconds. Check: `curl -s -X POST https://<shop host>/api/revalidate` answers `401`.
 - `SELLER_RESOLVE_MODE=domain`: the request's host picks the seller, so every seller domain points at this app **and** is in the backend's `STORE_CORS` (a regex works for subdomains, e.g. `/\.yourplatform\.com$/`; F-082). `path`: `https://<shop host>/api/seller/<handle>` remembers the seller in a cookie.
   - **One exact host per seller (F-222).** The seller's domain is matched as written: `shop.com` and `www.shop.com` are two different hosts. A visitor on a host that no active seller owns sees your own shop (or `DEFAULT_SELLER_HANDLE`'s). So enter the host the seller really shares, and have DNS or the proxy redirect the other spelling (usually `www.` to the bare name, or the reverse) to it before it reaches this app. If both spellings must work as the seller's shop, add each as its own seller domain (each needs its own `STORE_CORS` entry).
+  - **Domain mode needs three lists to agree (found on the local copy, `docs/STAGING_LOCAL.md`).** For each seller host: DNS to this app, the host in the backend's `STORE_CORS` (without it the product grid stays grey), and, only if the shop should return from PayWay to that host, in `PAYWAY_RETURN_HOSTS` (and ABA's whitelist). `AUTH_CORS` needs only the shop, the portal and the API: sign-in runs on the shop's server. A seller's domain set in **Sellers** applies at once (no wait, no redeploy).
+  - **A seller without a domain has no shop of their own in domain mode.** `https://<shop host>/api/seller/<handle>` only sets the cookie that path mode reads; in domain mode it opens your own shop, and the portal's *Open my shop* link for that seller is that same link. Give every seller a host in domain mode, or stay in path mode.
   - **PayWay and seller domains.** PayWay sends the shopper back to `STOREFRONT_URL` unless the shop passes its own address and the backend lists that host in `PAYWAY_RETURN_HOSTS` (F-220); a seller domain that is not listed there returns to `<shop host>`, where the browser has no cart (the order and the commission are still correct: PayWay's callback creates the order). List every seller domain in `PAYWAY_RETURN_HOSTS` and have ABA whitelist it.
 
 ### D. Domain and Swarm settings
@@ -413,6 +415,10 @@ and add `,https://<portal host>` to the end of `AUTH_CORS`. **Save**, then **Dep
 
 **Check:** the two show as selected; the others don't.
 
+### B2. Domain mode only: the seller's own host
+1. Admin → **Sellers** → Seller One → set the **Domain** (e.g. `shop.seller-one.example`; for staging a second name of the shop host works) → the host is also in `STORE_CORS`, and in `PAYWAY_RETURN_HOSTS` if PayWay should return there.
+2. Open `https://<seller host>/`: Seller One's shop name and only the two products; `https://<shop host>/` is still your own shop.
+
 ### C. A customer buys through the seller
 1. Open `https://<shop host>/api/seller/seller-one` (path mode): the shop now shows Seller One's selection only.
 2. **Account** → join with another email → confirm it → sign in.
@@ -441,6 +447,9 @@ With your hosts, the `pk_…` key and the order numbers, I check:
 | CORS | the API accepts the shop's origin and the portal's, refuses a foreign one |
 | `https://<shop host>/` headers | `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, no `x-powered-by` (P1-30) |
 | `/admin/customers/x/account` without sign-in | 401 (the customer tools are live, P1-26) |
+| Domain mode: `https://<seller host>/kh` | the seller's name and picks only; a host no seller owns shows your own shop |
+| PayWay from a seller host in `PAYWAY_RETURN_HOSTS` | returns to that host's `/kh/order/<id>/confirmed`; a host not listed returns to `<shop host>` (the order and the commission are still made by PayWay's callback) |
+| CORS for a seller host | `OPTIONS /store/regions` with the host as origin answers it back; a host missing from `STORE_CORS` gets no header |
 | Lockout and attack alert | after 10 wrong admin passwords the 11th answers 429; you see "🔒 Account locked" in the staff group |
 
 ---
@@ -494,6 +503,10 @@ After this the results go into `docs/TASKS.md` → P5-11.
 | Seller shop's product grid stays grey, search refused | the seller's domain isn't in `STORE_CORS` (F-082) | add it on the backend, redeploy |
 | Portal sign-in "Failed to fetch" / CORS error | portal origin missing from `SELLER_CORS` or `AUTH_CORS` | step 5b.D |
 | Seller link shows your own shop | seller suspended, or wrong handle | admin **Sellers** |
+| In domain mode the seller's link shows your own shop | the seller has no domain (the path link only works in path mode), or is suspended | give the seller a host in **Sellers**, or use path mode |
+| A seller picked products but their shop is still empty | the shop's product list was read while it was empty and is cached, up to an hour (the Caching Module's default; an empty list has no tags that an event could clear, F-266) | wait, or pick before sharing the link; an owner decision whether to shorten the cache |
+| After PayWay the shopper lands on `<shop host>` with an empty cart | the seller's host is not in `PAYWAY_RETURN_HOSTS` (the order is made all the same) | list the host, and have ABA whitelist it |
+| A staging order never appears after PayWay, the worker is down | PayWay's webhook only queues an event; the worker turns it into the order (the browser return finds no order while the worker is stopped) | start the worker: the order and its commission appear |
 
 ---
 

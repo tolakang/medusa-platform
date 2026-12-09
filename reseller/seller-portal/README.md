@@ -33,3 +33,9 @@ MEDUSA_BACKEND_URL=http://localhost:9000 COOKIE_SECRET=$(openssl rand -hex 16) p
 pnpm build && pnpm typecheck && pnpm test
 docker build -f Dockerfile -t reseller-seller-portal:check ../..   # context: the repo root
 ```
+
+## Tables and keyboard (F-265)
+The sales, commissions, adjustments and payouts tables sit in a box that scrolls sideways on a phone. Such a box needs to be reachable by keyboard and have a name (axe `scrollable-region-focusable`): each has `tabIndex={0}` and an `aria-label`.
+
+## Local staging
+`scripts/staging-local.sh reseller up` runs this portal as its own service on `https://sellers.reseller.localhost` (`docs/STAGING_LOCAL.md`). Its env file is `staging-local/reseller/seller-portal.env.example` (the runbook's Step 5b.B list).
