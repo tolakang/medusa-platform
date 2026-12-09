@@ -1,0 +1,71 @@
+# Traefik routes for the local marketplace staging (file provider: no Docker
+# socket needed). Hostnames as in the runbook: <api host>, <shop host>, <portal host> (vendors.marketplace.localhost).
+# Also routes the two stand-ins: PayWay (payway.marketplace.localhost) and Resend
+# (api.resend.com, reached through a network alias on the traefik service).
+tls:
+  certificates:
+    - certFile: /certs/server.pem
+      keyFile: /certs/server-key.pem
+  options:
+    default:
+      minVersion: VersionTLS12
+
+http:
+  routers:
+    api:
+      rule: Host(`api.marketplace.localhost`)
+      entryPoints: [websecure]
+      service: backend
+      tls: {}
+    shop:
+      rule: Host(`shop.marketplace.localhost`)
+      entryPoints: [websecure]
+      service: storefront
+      tls: {}
+    vendors:
+      rule: Host(`vendors.marketplace.localhost`)
+      entryPoints: [websecure]
+      service: vendor-portal
+      tls: {}
+    mail:
+      rule: Host(`mail.marketplace.localhost`)
+      entryPoints: [websecure]
+      service: mailpit
+      tls: {}
+    payway:
+      rule: Host(`payway.marketplace.localhost`)
+      entryPoints: [websecure]
+      service: payway
+      tls: {}
+    resend:
+      rule: Host(`api.resend.com`)
+      entryPoints: [websecure]
+      service: resend
+      tls: {}
+    outside:
+      rule: Host(`api.telegram.org`) || Host(`challenges.cloudflare.com`) || Host(`accounts.google.com`) || Host(`oauth2.googleapis.com`) || Host(`www.googleapis.com`)
+      entryPoints: [websecure]
+      service: outside
+      tls: {}
+  services:
+    outside:
+      loadBalancer:
+        servers: [{ url: "http://outside-stub:8080" }]
+    backend:
+      loadBalancer:
+        servers: [{ url: "http://backend:9000" }]
+    storefront:
+      loadBalancer:
+        servers: [{ url: "http://storefront:8000" }]
+    vendor-portal:
+      loadBalancer:
+        servers: [{ url: "http://vendor-portal:3000" }]
+    mailpit:
+      loadBalancer:
+        servers: [{ url: "http://mailpit:8025" }]
+    payway:
+      loadBalancer:
+        servers: [{ url: "http://payway-stub:8080" }]
+    resend:
+      loadBalancer:
+        servers: [{ url: "http://resend-stub:8080" }]

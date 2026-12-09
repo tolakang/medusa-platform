@@ -6,6 +6,7 @@
 #   scripts/staging-local.sh <category> e2e [playwright args]  run e2e/<category> against it
 #   scripts/staging-local.sh <category> status | creds | logs <service> | check | compose <args>
 #   scripts/staging-local.sh <category> shop-before-backend   storefront deployed before the backend migrated (resets the data)
+#   scripts/staging-local.sh <category> extra <name>        category checks that need a step between two runs (marketplace: payout-check, worker-down)
 #   scripts/staging-local.sh <category> down               stop, keep volumes and env files
 #   scripts/staging-local.sh <category> reset              stop and delete volumes, env files, certs
 #
@@ -18,7 +19,7 @@ ROOT="$PWD"
 
 CAT="${1:-}"
 CMD="${2:-}"
-[ -n "$CAT" ] && [ -n "$CMD" ] || { sed -n 2,13p "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ -n "$CAT" ] && [ -n "$CMD" ] || { sed -n 2,14p "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 shift 2
 DIR="staging-local/$CAT"
 [ -f "$DIR/compose.yml" ] || { echo "no local staging for '$CAT' yet ($DIR/compose.yml)"; exit 2; }
@@ -30,6 +31,15 @@ CLIENTS="${CLIENTS:-storefront}"   # client apps, each its own service (POS has 
 if [ -z "${CONTAINER_CLI:-}" ]; then
   if [ -x "$HOME/.kiri/bin/docker" ]; then CONTAINER_CLI="$HOME/.kiri/bin/docker --context kiri"
   else echo "Kiri not found (~/.kiri/bin/docker). This stack runs on Kiri only."; exit 2; fi
+fi
+# Docker's compose plugin is a link into Docker.app in ~/.docker/cli-plugins; with Docker.app gone
+# (Kiri only) it dangles. Then use the standalone docker-compose through a config dir of our own.
+if ! $CONTAINER_CLI compose version >/dev/null 2>&1 && [ -x /usr/local/bin/docker-compose ]; then
+  export DOCKER_CONFIG="${TMPDIR:-/tmp}/staging-local-docker-config" COMPOSE_BAKE=false
+  mkdir -p "$DOCKER_CONFIG/cli-plugins"
+  cp "$HOME/.docker/config.json" "$DOCKER_CONFIG/" 2>/dev/null || true
+  rm -rf "$DOCKER_CONFIG/contexts"; cp -R "$HOME/.docker/contexts" "$DOCKER_CONFIG/" 2>/dev/null || true
+  ln -sf /usr/local/bin/docker-compose "$DOCKER_CONFIG/cli-plugins/docker-compose"
 fi
 PROJECT="staging-local-$CAT"
 T0=$(date +%s)
@@ -221,7 +231,7 @@ do_reset() {
 
 do_creds() {
   local till=""
-  if [ -n "${PORTAL_SVC:-}" ]; then till="Portal    https://$PORTAL_HOST.$CAT.localhost  (staff and partners are invited in the admin)"; fi
+  if [ -n "${PORTAL_SVC:-}" ]; then till="Portal    https://$PORTAL_HOST.$CAT.localhost  (${PORTAL_NOTE:-staff and partners are invited in the admin})"; fi
   cat <<EOF
 
 Shop      https://shop.$CAT.localhost
@@ -259,6 +269,7 @@ case "$CMD" in
   creds) do_creds ;;
   check) "$ROOT/scripts/staging-local/check-env.sh" "$CAT" ;;
   shop-before-backend) do_shop_before_backend ;;
+  extra) if type cat_extra >/dev/null 2>&1; then cat_extra "$@"; else echo "$CAT has no extra steps"; exit 2; fi ;;
   compose) dc "$@" ;;   # any docker compose command on this stack
   logs) dc logs --no-color --tail "${LINES_TAIL:-100}" "$@" ;;
   *) echo "unknown command '$CMD'"; exit 2 ;;

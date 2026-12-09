@@ -24,6 +24,10 @@ Vendor portal for the marketplace category (BUILD_PLAN §9.6, TASKS P6-09): vend
 
 Build Path `/`, Docker File `marketplace/vendor-portal/Dockerfile`, Docker Context Path `.` (repo root), Watch Paths `marketplace/vendor-portal/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, domain → port 3000. Order and backend settings: `../README.md`.
 
+## Forms
+
+The settings, add-product and edit-product forms use `useKeptForm` (`src/components/use-kept-form.ts`): React 19 empties an uncontrolled `<form action>` after the action finishes, even when it refused the save (F-263), so the form submits through `onSubmit` and keeps what was typed.
+
 ## Verify
 
 ```bash

@@ -1,0 +1,195 @@
+# Local copy of the Dokploy `marketplace-staging` project (docs/STAGING_LOCAL.md).
+# Run it with scripts/staging-local.sh marketplace up, not by hand: the script
+# makes the env files (<service>.env from <service>.env.example), the TLS
+# certificate and the seed, and passes storefront.env for the build args.
+#
+# Same six services as the runbook (postgres, redis, backend, worker,
+# storefront, vendor-portal) built from the same Dockerfiles; Traefik terminates HTTPS like
+# Dokploy's; Mailpit, a Resend stand-in and a PayWay stand-in replace the
+# outside services. Nothing here is used by Dokploy.
+name: staging-local-marketplace
+
+x-ca: &ca
+  NODE_EXTRA_CA_CERTS: /certs/ca.pem
+
+services:
+  postgres:
+    image: docker.io/library/postgres:15-alpine
+    env_file: postgres.env
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      retries: 40
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 30
+
+  backend:
+    image: staging-local-marketplace-backend
+    build:
+      context: ../..
+      dockerfile: marketplace/backend/Dockerfile
+    env_file: backend.env
+    environment:
+      <<: *ca
+    volumes:
+      - ./certs:/certs:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    # The runbook's health check (Step 2.C), with the same test command.
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 10s
+      start_period: 120s
+      retries: 60
+
+  worker:
+    image: staging-local-marketplace-backend
+    env_file: worker.env
+    environment:
+      <<: *ca
+    volumes: ["./certs:/certs:ro"]
+    # Dokploy: deploy the worker only after the backend is healthy (Step 4.D).
+    depends_on:
+      backend: { condition: service_healthy }
+
+  storefront:
+    image: staging-local-marketplace-storefront
+    build:
+      context: ../..
+      dockerfile: marketplace/storefront/Dockerfile
+      # Step 5.B: build-time arguments, from storefront.env (--env-file).
+      args:
+        NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${NEXT_PUBLIC_MEDUSA_BACKEND_URL}
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL}
+        NEXT_PUBLIC_DEFAULT_REGION: ${NEXT_PUBLIC_DEFAULT_REGION}
+        NEXT_PUBLIC_SHOP_NAME: ${NEXT_PUBLIC_SHOP_NAME}
+        NEXT_PUBLIC_MANUAL_PAYMENT_LABEL: ${NEXT_PUBLIC_MANUAL_PAYMENT_LABEL:-}
+        NEXT_PUBLIC_CONTACT_URL: ${NEXT_PUBLIC_CONTACT_URL:-}
+        NEXT_PUBLIC_VENDOR_PORTAL_URL: ${NEXT_PUBLIC_VENDOR_PORTAL_URL:-}
+        NEXT_PUBLIC_STRIPE_KEY: ${NEXT_PUBLIC_STRIPE_KEY:-}
+        NEXT_PUBLIC_CAPTCHA_PROVIDER: ${NEXT_PUBLIC_CAPTCHA_PROVIDER:-}
+        NEXT_PUBLIC_CAPTCHA_SITE_KEY: ${NEXT_PUBLIC_CAPTCHA_SITE_KEY:-}
+        NEXT_PUBLIC_GOOGLE_SIGN_IN: ${NEXT_PUBLIC_GOOGLE_SIGN_IN:-}
+        S3_IMAGE_HOSTNAME: ${S3_IMAGE_HOSTNAME:-}
+        S3_IMAGE_PATHNAME: ${S3_IMAGE_PATHNAME:-/**}
+    env_file: storefront.env
+    environment:
+      <<: *ca
+      HOSTNAME: 0.0.0.0
+    volumes: ["./certs:/certs:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 10s
+      start_period: 60s
+      retries: 40
+
+  # The vendor portal (runbook Step 5b): its own image and env file. No build
+  # arguments are needed (the runtime MEDUSA_BACKEND_URL wins); health check /login.
+  vendor-portal:
+    image: staging-local-marketplace-vendor-portal
+    build:
+      context: ../..
+      dockerfile: marketplace/vendor-portal/Dockerfile
+    env_file: vendor-portal.env
+    environment:
+      <<: *ca
+      HOSTNAME: 0.0.0.0
+    volumes: ["./certs:/certs:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 10s
+      start_period: 60s
+      retries: 40
+
+  traefik:
+    image: docker.io/library/traefik:v3.3
+    command:
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entryPoint.to=websecure
+      - --entrypoints.web.http.redirections.entryPoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --log.level=INFO
+      - --accesslog=true
+    ports:
+      - "${STAGING_HTTP_PORT:-80}:80"
+      - "${STAGING_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./traefik-dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - ./certs:/certs:ro
+    # Inside the stack the public names reach Traefik, so the backend,
+    # worker, storefront and browser tests use the same https URLs as a
+    # visitor does. api.resend.com is the Resend stand-in.
+    networks:
+      default:
+        aliases:
+          - api.marketplace.localhost
+          - shop.marketplace.localhost
+          - vendors.marketplace.localhost
+          - mail.marketplace.localhost
+          - payway.marketplace.localhost
+          - api.resend.com
+          - api.telegram.org
+          - challenges.cloudflare.com
+          - accounts.google.com
+          - oauth2.googleapis.com
+          - www.googleapis.com
+
+  mailpit:
+    image: docker.io/axllent/mailpit:latest
+    volumes: [mailpit:/data]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+
+  resend-stub:
+    image: docker.io/library/node:22-alpine
+    command: ["node", "/stub/resend-stub.mjs"]
+    volumes: ["../stubs:/stub:ro"]
+    depends_on: [mailpit]
+
+  payway-stub:
+    image: docker.io/library/node:22-alpine
+    command: ["node", "/stub/payway-stub.mjs"]
+    env_file: payway-stub.env
+    environment:
+      <<: *ca
+    volumes: ["../stubs:/stub:ro", "./certs:/certs:ro"]
+
+  # One stand-in for Telegram, Cloudflare Turnstile, Google sign-in: the
+  # backend, worker, storefront and the browser reach those names through Traefik.
+  outside-stub:
+    image: docker.io/library/node:22-alpine
+    command: ["node", "/stub/outside-stub.mjs"]
+    env_file: outside-stub.env
+    volumes: ["../stubs:/stub:ro"]
+
+  # Browser tests (scripts/staging-local.sh marketplace e2e). Same Playwright
+  # image as scripts/test/e2e.sh. Chromium resolves *.localhost to loopback by
+  # itself, so e2e/playwright.config.ts maps the names to Traefik for this run.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: [e2e]
+    working_dir: /e2e
+    volumes: ["../../e2e:/e2e"]
+    environment:
+      E2E_TARGET: staging-local
+      CI: ${CI:-}
+    depends_on:
+      traefik: { condition: service_started }
+
+volumes:
+  pgdata:
+  redisdata:
+  mailpit:

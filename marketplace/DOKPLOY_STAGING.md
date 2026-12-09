@@ -247,7 +247,7 @@ In the same terminal (the seeds come from `packages/medusa-core/src/scripts`):
 ### D. PayWay in the Cambodia region (only with PayWay)
 Admin → **Settings** → **Regions** → **Cambodia** → **Payment providers**: add **payway** (`pp_payway_payway`) → **Save**. Without this the checkout shows no ABA PayWay option.
 
-**Check:** you can log in to the admin; the sidebar shows **Vendors**, **Vendor products**, **Vendor orders** and **Vendor payouts**.
+**Check:** you can log in to the admin; the sidebar shows **Vendors**, **Product moderation**, **Vendor orders** and **Vendor payouts**.
 
 **Reply with:** "Step 3 done" and the `pk_…` token. With it I check from here that the key sees the products.
 
@@ -407,7 +407,7 @@ and add `,https://<portal host>` to the end of `AUTH_CORS`. **Save**, then **Dep
 
 ### C. The vendor adds a product
 1. Portal → **Products** → add a product with a USD price and a stock quantity, e.g. 10.
-2. Admin → **Vendor products**: it is waiting (`MARKETPLACE_REQUIRE_PRODUCT_APPROVAL=true`) → **Approve**.
+2. Admin → **Product moderation**: it is waiting (`MARKETPLACE_REQUIRE_PRODUCT_APPROVAL=true`) → **Approve**.
 3. Repeat A–C for a second vendor ("Vendor Two") with one product. Use another email (with Gmail, `you+v2@gmail.com` reaches the same inbox).
 
 **Check:** both products show in the shop, each with "Sold by" and the vendor's name; `https://<shop host>/kh/vendors/vendor-one` lists Vendor One's product.
@@ -463,7 +463,7 @@ The vendor orders of a cart that Medusa itself completes (the PayWay webhook, wh
 
 ### I. A suspended shop leaves the market
 1. Admin → **Vendors** → Vendor Two → **Suspend**.
-2. Shop: Vendor Two's product no longer shows, `https://<shop host>/kh/vendors/vendor-two` is a 404 (it can take up to 10 minutes: the shop's cache), and a cart that still holds it refuses checkout. The vendor's portal says "Your shop is paused". **Reactivate** it afterwards.
+2. Shop: Vendor Two's product no longer shows, `https://<shop host>/kh/vendors/vendor-two` is a 404 (it can take up to a minute: the shop's list cache, F-262), and a cart that still holds it refuses checkout. The vendor's portal sends them back to the sign-in page (their token is refused, F-264). **Reactivate** it afterwards.
 
 **Reply with:** one line each for D to I, e.g. "E: tracking shown, F: payouts match, G: refund held, H: vendor orders appeared after the worker started, I: shop hidden", or what went wrong at which step.
 
@@ -535,7 +535,10 @@ After this the results go into `docs/TASKS.md` → P6-13.
 | No attack alert in Telegram | `TELEGRAM_CHAT_ID` missing on the backend (only the worker had it) | step 2.B, both apps |
 | Vendor confirm link opens the shop, not the portal | `VENDOR_PORTAL_URL` not set on the worker | step 5b.D, both apps |
 | Portal sign-in "Failed to fetch" / CORS error | portal origin missing from `VENDOR_CORS` or `AUTH_CORS` | step 5b.D |
-| Vendor product never shows in the shop | not approved in **Vendor products**, or the vendor isn't active | step 6.B–C |
+| Vendor product never shows in the shop | not approved in **Product moderation**, or the vendor isn't active | step 6.B–C |
+| A just-approved or just-reactivated product still shows "not found" | the shop's cached product list answered "none" and is kept up to 60 seconds (F-262; before it was an hour, and an empty list was never cleared by events) | wait a minute and reload; a suspend or reactivate also clears the cache |
+| A vendor with a wrong password sees the form empty | fixed (F-263): the portal's forms now keep what was typed after a refused save | redeploy the portal |
+| A suspended vendor's portal sends them to the sign-in page, not a "paused" page | by design: a suspended vendor's token gets 401 from `/vendors/*` (the team is signed out), so the portal returns to sign-in | none |
 
 ---
 
@@ -609,3 +612,9 @@ Production is a **separate Dokploy project `marketplace`**, built with the steps
 4. Check `/health` and the shop.
 
 **Rollback:** move `release/marketplace` back to the previous release (`README.md` → *Rollback*), plus `medusa db:rollback` of the migrated modules or a restore of the backup taken in step 2.
+
+---
+
+## Trying this on your Mac first
+
+`docs/STAGING_LOCAL.md` (Marketplace) builds the same six services locally on Kiri, runs the browser tests against them (`scripts/staging-local.sh marketplace up`, then `... e2e`), and checks the payout day (6.F) and the worker-down step (6.H) with `... extra payout-check` and `... extra worker-down`. It cannot show real PayWay, Resend, Telegram, Turnstile or Google, nor the public callbacks.

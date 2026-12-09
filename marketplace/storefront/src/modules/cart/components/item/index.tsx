@@ -62,6 +62,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               value={item.quantity}
               onChange={(value) => changeQuantity(parseInt(value.target.value))}
               className="w-16 h-11 p-4"
+              aria-label={`Quantity of ${item.product_title ?? item.title ?? "item"}`}
               data-testid="product-select-button"
             >
               {Array.from(

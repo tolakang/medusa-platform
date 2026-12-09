@@ -97,6 +97,10 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
 - **Attack alerts:** the staff Telegram group gets one message per IP or account every 30 minutes when a limit or a lockout triggers.
 - **Sign in with Google** (P1-20, optional): set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (`https://<storefront>/api/auth/google/callback`) on the backend and worker, and build the storefront with `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`. Use one Google client per business and environment (its consent screen shows this shop's name). Steps: `ecommerce/DOKPLOY_STAGING.md` "Sign in with Google".
 
+## Shop cache
+
+The store's product lists are cached in Redis for 60 seconds (`medusa-config.ts`, F-262). Product events clear them; a suspend or reactivate clears them directly. An empty list has no tags, so only the 60 seconds clear it: a product approved a moment ago can take up to a minute to show.
+
 ## Independence rules
 
 - Shared backend code comes only from `packages/medusa-core` (plan §4–§5); this category's own code stays here, and its clients never use the core. The Cambodian place list comes from the client-safe package `packages/kh-locations` (plan §4.6), used by the backend's admin address widgets and the storefront's address picker.
@@ -108,6 +112,7 @@ After the first deploy, every service can be redeployed, rebuilt or rolled back 
 
 All test layers are in `docs/TEST_STRATEGY.md`; the commands in `docs/DEV_FLOW.md` (quick reference).
 
+- A local copy of the Dokploy staging (all six services, stand-ins for PayWay, Resend, Telegram, Turnstile and Google): `scripts/staging-local.sh marketplace up`, then `... e2e` (`docs/STAGING_LOCAL.md`).
 - Everything for this category on your machine (Kiri): `scripts/test/run.sh marketplace` (`--upgrade` adds the upgrade test).
 - One layer: `scripts/test/stack-smoke.sh marketplace`, `scripts/test/e2e.sh marketplace` (browser tests in `e2e/marketplace/`), `scripts/test/upgrade.sh marketplace`, `scripts/test/resilience.sh marketplace`, `scripts/test/load.sh marketplace`. The test stack is `docker-compose.test.yml` in this folder.
 - CI tests this category when a PR touches it; the nightly run tests it every night.

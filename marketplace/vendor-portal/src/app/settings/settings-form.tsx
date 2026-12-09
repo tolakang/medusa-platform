@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState } from "react"
+import { useKeptForm } from "@/components/use-kept-form"
 import { saveSettings, type SettingsState } from "./actions"
 
 type Details = {
@@ -22,8 +23,9 @@ export function SettingsForm({
   details?: Details
 }) {
   const [state, action, saving] = useActionState<SettingsState, FormData>(saveSettings, {})
+  const kept = useKeptForm(state, action)
   return (
-    <form action={action} className="card flex max-w-lg flex-col gap-3 p-4">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} className="card flex max-w-lg flex-col gap-3 p-4">
       <h2 className="font-semibold">Shop settings</h2>
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium">Shop name</span>

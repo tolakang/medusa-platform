@@ -165,14 +165,14 @@ export default async function OrdersPage({
           {open ? (
             <>
               Nothing to fulfil. You&apos;re all caught up.{" "}
-              <Link className="text-ui-fg-interactive hover:underline" href="/orders">
+              <Link className="text-ui-fg-interactive underline" href="/orders">
                 See all orders
               </Link>
             </>
           ) : (
             <>
               No orders yet. Orders appear here when customers buy your approved products.{" "}
-              <Link className="text-ui-fg-interactive hover:underline" href="/products">
+              <Link className="text-ui-fg-interactive underline" href="/products">
                 Manage your products
               </Link>
             </>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState, useState } from "react"
+import { useKeptForm } from "@/components/use-kept-form"
 import { deleteProduct, editProduct, type EditState } from "../actions"
 
 export function EditProductForm({
@@ -21,12 +22,13 @@ export function EditProductForm({
   approvalRequired: boolean
 }) {
   const [state, action, saving] = useActionState<EditState, FormData>(editProduct, {})
+  const kept = useKeptForm(state, action)
   const [deleteState, deleteAction, deleting] = useActionState<EditState, FormData>(deleteProduct, {})
   const [confirmDelete, setConfirmDelete] = useState(false)
   return (
     <section className="card flex flex-col gap-4 p-4">
       <h2 className="font-semibold">Edit product</h2>
-      <form action={action} className="flex flex-col gap-3">
+      <form ref={kept.ref} onSubmit={kept.onSubmit} className="flex flex-col gap-3">
         <input type="hidden" name="product_id" value={product.id} />
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium">Name</span>

@@ -50,6 +50,10 @@ services:
       COOKIE_SECRET: smoke-cookie-secret
       ORDER_ACCESS_SECRET: smoke-order-access-secret
       SESSION_COOKIE_SECURE: "false"
+      # The browser tests make many vendors and shoppers from one address: their API calls
+      # name their own IP in this header, so the per-IP limits (sign-up, sign-in) don't count
+      # them as one visitor (e2e/lib/vendor.ts testIp(), e2e/lib/shop-account.ts testIp()).
+      CLIENT_IP_HEADER: x-test-ip
       STOREFRONT_URL: http://localhost:8000
       STORE_CORS: http://localhost:8000,http://storefront:8000
       VENDOR_CORS: http://localhost:3000

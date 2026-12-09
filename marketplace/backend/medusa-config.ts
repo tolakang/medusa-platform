@@ -48,6 +48,13 @@ const redisModules = REDIS_URL
       {
         resolve: "@medusajs/medusa/caching",
         options: {
+          // ttl 60 s (F-262): the module's default is 1 hour (caching/dist/services/
+          // cache-module.js: `moduleOptions.ttl ?? ONE_HOUR_IN_SECOND`), and an EMPTY
+          // list result is cached without tags (caching/dist/utils/parser.js finds no
+          // entity to tag), so no event ever clears it: a product page opened before the
+          // vendor's product was approved, or a reactivated shop's products, stayed
+          // "not found" for the hour.
+          ttl: 60,
           providers: [
             {
               resolve: "@medusajs/caching-redis",
