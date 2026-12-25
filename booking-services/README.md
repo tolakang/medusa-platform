@@ -34,12 +34,12 @@ booking-services/
 | `booking-services-storefront` | Application (Dockerfile) | `/booking-services/storefront` | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
 | `booking-services-provider-portal` | Application (Dockerfile) | `/booking-services/provider-portal` | 3000 → `providers.example.com` | `provider-portal/.env.example`; the backend's `PROVIDER_CORS`, `PROVIDER_PORTAL_URL` and `AUTH_CORS` get its URL |
 
-Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Docker File** `booking-services/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `booking-services/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
+Every application uses **Build** tab → **Builder: Dockerfile** with **Build Path `/`**, **Docker File** `booking-services/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `booking-services/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
 
 ### Shared core and release branches (plan §4–§5)
 
 **Build from the repo root.** Booking services moved in its SC-1 PR (`docs/TASKS.md` → *Shared core*). For each app (`backend`, `storefront`, `provider-portal`) and the worker, in Dokploy:
-- **Repository:** `medusa-platform` (General → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
+- **Repository:** `medusa-platform` (Source tab → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
 - **Docker File:** `booking-services/<app>/Dockerfile` (unchanged).
 - **Docker Context Path:** `.` (the repo root) instead of `booking-services/<app>`.
 - **Watch Paths:** `booking-services/<app>/**` (the worker: `booking-services/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`; since F-114 also `packages/kh-locations/**` (backends and storefront, plan §4.6).
@@ -70,7 +70,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. In the same terminal: `docker-entrypoint.sh medusa exec ./src/scripts/seed.js` (store USD default + KHR, Cambodia region, Phnom Penh location and delivery) and `docker-entrypoint.sh medusa exec ./src/scripts/seed-booking-demo.js` (a service per booking kind). Not `seed-initial-data.js` (demo goods, Europe region). Then in the admin: **Settings → Publishable API Keys** → the one key must list exactly **Default Sales Channel** → copy its `pk_…`.
 5. Deploy `booking-services-worker` (same Build Path, worker overrides).
-6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, then deploy `booking-services-storefront`.
+6. Put the publishable key and backend URL into the storefront's **Build arguments**, then deploy `booking-services-storefront`.
 7. Set the final domains in the backend CORS variables and redeploy the backend.
 8. Provider portal (P3-32): deploy `booking-services-provider-portal` (`COOKIE_SECRET`, `MEDUSA_BACKEND_URL`, `SHOPPER_IP_SECRET` = the backend's), then set the backend's `PROVIDER_CORS` and `PROVIDER_PORTAL_URL` to the portal's URL, add it to `AUTH_CORS`, and redeploy the backend and the worker (the worker sends the emails).
 

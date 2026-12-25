@@ -1,17 +1,17 @@
 # =====================================================================
 # booking-services / storefront — Next.js (customer storefront)
 #
-# Dokploy: Build Type = Dockerfile, Build Path = /,
+# Dokploy: Builder = Dockerfile, Build Path = /,
 #   Docker File = booking-services/storefront/Dockerfile,
 #   Docker Context Path = . (repo root),
 #   Watch Paths = booking-services/storefront/**, packages/kh-locations/**, pnpm-workspace.yaml, package.json, pnpm-lock.yaml  (BUILD_PLAN.md §5.3)
-#   Environment -> Build-time Arguments: the ARG values below
+#   Environment -> Build arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
 #   Domain -> port 8000
 #   Full steps: booking-services/README.md section 4.
 #
 # NEXT_PUBLIC_* values are baked into the JS bundle at build time, so
-# changing one requires a rebuild (Dokploy: Rebuild).
+# changing one requires a rebuild (Dokploy: Redeploy).
 # Requires `output: "standalone"` in next.config.
 # =====================================================================
 ARG NODE_VERSION=22
@@ -24,7 +24,7 @@ WORKDIR /repo
 ENV npm_config_store_dir=/pnpm-store
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# ---- build-time arguments (set in Dokploy "Build-time Arguments") ----
+# ---- build arguments (set in Dokploy "Build arguments") ----
 # PUBLIC backend URL, e.g. https://api.example.com (used by the browser and the build; baked in)
 ARG NEXT_PUBLIC_MEDUSA_BACKEND_URL=""
 ENV NEXT_PUBLIC_MEDUSA_BACKEND_URL=${NEXT_PUBLIC_MEDUSA_BACKEND_URL}

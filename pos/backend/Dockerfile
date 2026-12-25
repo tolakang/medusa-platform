@@ -1,7 +1,7 @@
 # =====================================================================
 # pos / backend — Medusa server + worker (same image, two Dokploy apps)
 #
-# Dokploy: Build Type = Dockerfile, Build Path = /,
+# Dokploy: Builder = Dockerfile, Build Path = /,
 #   Docker File = pos/backend/Dockerfile, Docker Context Path = . (repo root),
 #   Watch Paths = pos/backend/**, packages/medusa-core/**, packages/kh-locations/**,
 #                 pnpm-workspace.yaml,

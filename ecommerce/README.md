@@ -28,12 +28,12 @@ ecommerce/
 | `ecommerce-worker` | Application (Dockerfile) | `/ecommerce/backend` | none | same env + worker overrides |
 | `ecommerce-storefront` | Application (Dockerfile) | `/ecommerce/storefront` | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
 
-Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Docker File** `ecommerce/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: both apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `ecommerce/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys the other; a Medusa catalog change redeploys both. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
+Every application uses **Build** tab → **Builder: Dockerfile** with **Build Path `/`**, **Docker File** `ecommerce/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: both apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `ecommerce/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys the other; a Medusa catalog change redeploys both. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
 
 ### Shared core and release branches (plan §4–§5)
 
 **Build from the repo root.** Ecommerce moved in its SC-1 PR (`docs/TASKS.md` → *Shared core*). For each app (`backend`, `storefront`) and the worker, in Dokploy:
-- **Repository:** `medusa-platform` (General → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
+- **Repository:** `medusa-platform` (Source tab → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
 - **Docker File:** `ecommerce/<app>/Dockerfile` (unchanged).
 - **Docker Context Path:** `.` (the repo root) instead of `ecommerce/<app>`.
 - **Watch Paths:** `ecommerce/<app>/**` (the worker: `ecommerce/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`; since F-114 also `packages/kh-locations/**` (backends and storefront, plan §4.6).
@@ -66,7 +66,7 @@ Full steps with every Dokploy field: [DOKPLOY_STAGING.md](./DOKPLOY_STAGING.md) 
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. Seed the Cambodia shop data: `docker-entrypoint.sh medusa exec ./src/scripts/seed.js` (region, USD default + KHR, stock location, delivery option; safe to re-run). It reuses the store, sales channel and **publishable API key** Medusa creates on first boot: copy that key (`pk_…`) from admin → Settings → Publishable API Keys. Optional demo data: `seed-initial-data.js`, then `seed-demo-products.js` (runbook §2.10).
 5. Deploy `ecommerce-worker` (same image, worker overrides, the same Phase 1 variables; runbook §3).
-6. Put the publishable key, backend URL, `NEXT_PUBLIC_DEFAULT_REGION=kh` and the other build args (runbook §4.2) into the storefront's **Build-time Arguments**, set `REVALIDATE_SECRET`, then deploy `ecommerce-storefront` (runbook §4).
+6. Put the publishable key, backend URL, `NEXT_PUBLIC_DEFAULT_REGION=kh` and the other build args (runbook §4.2) into the storefront's **Build arguments**, set `REVALIDATE_SECRET`, then deploy `ecommerce-storefront` (runbook §4).
 7. Set the final domains in the backend CORS variables and redeploy the backend.
 8. Go-live steps (runbook §8): add **payway** to the Cambodia region, ask ABA to whitelist the hosts and server IP, register the customer bot's Telegram webhook, test one order end to end.
 9. Database backups and one restore test (runbook §7).

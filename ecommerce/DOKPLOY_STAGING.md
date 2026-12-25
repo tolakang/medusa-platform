@@ -1,6 +1,6 @@
 # Runbook: `ecommerce-staging` on Dokploy (TASKS P0-18, P0-19, P1-09)
 
-A step-by-step setup and operations guide for the Ecommerce category on Dokploy. Field names are Dokploy's own (docs.dokploy.com, checked 2026-09-25). The project layout is decision **D6** (`docs/TASKS.md`). Everything here was verified on the live staging; the finding numbers (F-0xx) point to the evidence in `docs/TASKS.md`.
+A step-by-step setup and operations guide for the Ecommerce category on Dokploy. Dokploy menu names checked against the v0.32.0 source on 2026-12-25 (not yet clicked through on a server). Dated test results below were seen on the older dashboard. The project layout is decision **D6** (`docs/TASKS.md`). Everything here was verified on the live staging; the finding numbers (F-0xx) point to the evidence in `docs/TASKS.md`.
 
 **Section numbers are stable.** Other files cite them (e.g. "runbook §2.5", "§7.2", "§9"), so new material goes inside a section, never as a renumbering.
 
@@ -38,12 +38,12 @@ A step-by-step setup and operations guide for the Ecommerce category on Dokploy.
 ## 0. Before you start
 
 ### 0.1 You need
-- A Dokploy server, with the GitHub provider connected to `<github-owner>/medusa-platform` (Dokploy → **Git** → **GitHub App**). If the repo isn't in the **Repository** dropdown: GitHub → **Settings → Applications → Installed GitHub Apps** → the Dokploy app → **Configure** → **Repository access** → add `medusa-platform` → **Save**.
+- A Dokploy server, with the GitHub provider connected to `<github-owner>/medusa-platform` (Dokploy → **Settings** → **Git** → **GitHub**). If the repo isn't in the **Repository** dropdown: GitHub → **Settings → Applications → Installed GitHub Apps** → the Dokploy app → **Configure** → **Repository access** → add `medusa-platform` → **Save**.
 - A project name used by no other Dokploy project (e.g. `ecommerce-stg`).
 - Two hostnames, either:
   - your DNS: `api.staging.<your-domain>` and `shop.staging.<your-domain>`, each an **A record** to the Dokploy server's IP; or
   - Dokploy's **Generated** domains (HTTP only: then use `http://` in every URL below).
-- Reusing hostnames that ABA PayWay already whitelisted avoids a new whitelisting request. If they belong to an older project, remove them from its apps' **Domains** before adding them here, and stop (don't delete yet) those older apps: they are the way back.
+- Reusing hostnames that ABA PayWay already whitelisted avoids a new whitelisting request. If they belong to an older project, remove them from its apps' **Networking** tab before adding them here, and stop (don't delete yet) those older apps: they are the way back.
 
 ### 0.2 Placeholders
 - `<api host>` = the backend's hostname, `<shop host>` = the storefront's.
@@ -51,8 +51,8 @@ A step-by-step setup and operations guide for the Ecommerce category on Dokploy.
 - **Changing a host later** means updating all of these:
   - backend: `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `STOREFRONT_URL` (and `MEDUSA_BACKEND_URL` if set);
   - worker: `STOREFRONT_URL`;
-  - storefront build args: `NEXT_PUBLIC_MEDUSA_BACKEND_URL`, `NEXT_PUBLIC_BASE_URL` (then **Rebuild**);
-  - the **Domains** tab of both apps;
+  - storefront build args: `NEXT_PUBLIC_MEDUSA_BACKEND_URL`, `NEXT_PUBLIC_BASE_URL` (then **Redeploy**);
+  - the domains on the **Networking** tab of both apps;
   - the customer bot's webhook (`telegram-set-webhook.js https://<api host>/telegram/webhook`, TASKS P1-17, §8 step 3).
 
 ### 0.3 Values to generate
@@ -74,15 +74,15 @@ openssl rand -hex 32      # SHOPPER_IP_SECRET (backend, storefront)
 2. Name: `ecommerce-staging` → **Create**.
 
 ### 1.2 Postgres
-1. In the project: **Create Service** → **Database** → **Postgres**.
+1. In the project: **Create** → **Database** → **PostgreSQL**.
 2. Name `ecommerce-postgres`, **Database Name** `ecommerce`.
 3. **Create**, then **Deploy**.
-4. **General** tab → copy the **Internal Connection URL**.
-5. Leave **External Credentials** **off** (it opens port 5432 to the internet; it was found open and closed on 2026-10-03, P1-09).
+4. **Connection** tab → **Internal connection** → copy the URL.
+5. Leave **Public access** **off** (leave the external port empty; a port opens port 5432 to the internet; it was found open and closed on 2026-10-03, P1-09).
 
 ### 1.3 Redis
-1. **Create Service** → **Database** → **Redis**, name `ecommerce-redis`.
-2. **Deploy**, then copy its **Internal Connection URL**.
+1. **Create** → **Database** → **Redis**, name `ecommerce-redis`.
+2. **Deploy**, then copy the URL under **Connection** tab → **Internal connection**.
 
 **Check:** both services run (green).
 
@@ -91,10 +91,10 @@ openssl rand -hex 32      # SHOPPER_IP_SECRET (backend, storefront)
 ## 2. Backend server: `ecommerce-backend`
 
 ### 2.1 Create the app
-**Create Service** → **Application**, name `ecommerce-backend` → **Create**.
+**Create** → **Application**, name `ecommerce-backend` → **Create**.
 
 ### 2.2 Source
-**General** → **Provider: GitHub**:
+**Source** tab → **Provider: GitHub**:
 
 | Field | Value |
 |---|---|
@@ -104,7 +104,7 @@ openssl rand -hex 32      # SHOPPER_IP_SECRET (backend, storefront)
 | Trigger Type | `On Push` |
 
 ### 2.3 Build
-**Build Type: Dockerfile**:
+**Build** tab → **Builder: Dockerfile**:
 
 | Field | Value |
 |---|---|
@@ -118,13 +118,13 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
 `ecommerce/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (one per line). Write the `/**` glob: a bare `ecommerce/backend/` may not match changed files. The three root files are the workspace's: a Medusa catalog change redeploys the backend.
 
 ### 2.5 Environment variables
-1. **Environment** → **Environment Variables** (runtime). Paste this and replace every `<…>`:
+1. **Environment** tab → **Variables** (runtime). Paste this and replace every `<…>`:
    ```
    NODE_ENV=production
    PORT=9000
-   DATABASE_URL=<Postgres Internal Connection URL>   # must start with postgres:// or postgresql://
+   DATABASE_URL=<Postgres internal connection URL>   # must start with postgres:// or postgresql://
    DATABASE_SSL=false
-   REDIS_URL=<Redis Internal Connection URL>
+   REDIS_URL=<Redis internal connection URL>
    MEDUSA_FF_CACHING=true
    JWT_SECRET=<generated>
    AUTH_MFA_ENCRYPTION_KEY=<generated, 64 hex characters>   # admin 2FA (P1-22); set on backend AND worker; never change once used
@@ -211,14 +211,14 @@ Both paths are relative to the repo root (verified on staging 2026-09-25, F-011)
      node -e 'for (const k of ["PAYWAY_MERCHANT_ID","PAYWAY_API_KEY","PAYWAY_API_URL","PAYWAY_RETURN_URL"]) console.log(k, (process.env[k]||"").length)'
      ```
 
-4. **Build Time Arguments:** empty. The one exception is raising the upload ceiling above 5 MB: then also add `UPLOAD_MAX_FILE_SIZE_CEILING_MB=<same value>` here and **Rebuild**, because the admin's own size check is built in at build time (F-027).
+4. **Build arguments:** empty. The one exception is raising the upload ceiling above 5 MB: then also add `UPLOAD_MAX_FILE_SIZE_CEILING_MB=<same value>` here and **Redeploy**, because the admin's own size check is built in at build time (F-027).
 
 5. **Check before saving:** `DATABASE_URL` comes from **`ecommerce-postgres`** and `REDIS_URL` from **`ecommerce-redis`**. A Redis URL in `DATABASE_URL` makes migrations hang for 60 s with `Knex: Timeout acquiring a connection`, and the domain shows Bad Gateway (seen on staging, F-012).
 
 ### 2.6 Domain
-Until your hostnames are ready (e.g. still on an older project), **Domains → Generate** gives a temporary domain for the admin and seeds. Don't deploy the storefront against it: the build bakes in `<api host>`, so deploy it once `<api host>` answers.
+Until your hostnames are ready (e.g. still on an older project), **Networking** tab → **Add domain** → the dice button (**Generate sslip.io domain**) gives a temporary domain for the admin and seeds. Don't deploy the storefront against it: the build bakes in `<api host>`, so deploy it once `<api host>` answers.
 
-**Domains** → **Add Domain**:
+**Networking** tab → **Add domain**:
 
 | Field | Value |
 |---|---|
@@ -228,13 +228,13 @@ Until your hostnames are ready (e.g. still on an older project), **Domains → G
 | HTTPS | on (Let's Encrypt), if you use your own DNS |
 
 ### 2.7 Swarm settings
-**Advanced** → **Cluster Settings** → **Swarm Settings**. The image has no `curl`, so the health check uses Node's `fetch`.
+**Deploy** tab → **Swarm** → **Advanced service spec**. The image has no `curl`, so the health check uses Node's `fetch`.
 
 **A. Health Check** (form fields; verified healthy on staging 2026-09-27, F-021)
-1. **Test Commands** takes one array item per box. Use exactly **two** boxes:
+1. **Test** takes one array item per box (**Add argument** adds a box). Use exactly **two** boxes:
    1. `CMD-SHELL`
    2. `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
-2. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save Health Check**.
+2. Interval `30000000000`, Timeout `10000000000`, Start Period `120000000000`, Retries `3` → **Save**.
 3. **Don't:**
    - paste a JSON array into one box (Docker gets one invalid item and never runs the check);
    - use `CMD` with the whole command in one box (Docker tries to run the whole line as a program).
@@ -262,7 +262,7 @@ Until your hostnames are ready (e.g. still on an older project), **Domains → G
    | Max Failure Ratio | `0` |
    | Order | **Start First** |
 
-   → **Save Update Config**.
+   → **Save**.
 3. Grey text in a field is only a placeholder, not a saved value.
 4. On staging the two dropdowns show blank again after a successful save, but the values are stored (F-020, confirmed on the server 2026-09-27).
 5. To check the live value on the server (Dokploy applies it on the next deploy):
@@ -316,14 +316,14 @@ The seeds come from `packages/medusa-core/src/scripts` (the app's `src/scripts/*
 ## 3. Worker: `ecommerce-worker`
 
 ### 3.1 Create the app
-1. **Create Service** → **Application**, name `ecommerce-worker`.
+1. **Create** → **Application**, name `ecommerce-worker`.
 2. Use the **same** settings as the backend:
 
    | Field | Value |
    |---|---|
    | Provider, Branch | GitHub, `main` |
    | Build Path | `/` |
-   | Build Type | Dockerfile |
+   | Builder | Dockerfile |
    | Docker File | `ecommerce/backend/Dockerfile` |
    | Docker Context Path | `.` (the repo root) |
    | **Watch Paths** | `ecommerce/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` |
@@ -343,7 +343,7 @@ The seeds come from `packages/medusa-core/src/scripts` (the app's `src/scripts/*
 
 ### 3.3 Swarm settings
 1. **No domain. No health check.** Medusa still opens its HTTP listener in worker mode (the log shows `Server is ready on port: 9000`), but it is internal only and not routed, so nothing needs to probe it.
-2. **Update Config:**
+2. **Update config:**
    ```json
    { "Parallelism": 1, "Delay": 10000000000, "FailureAction": "rollback", "Order": "stop-first" }
    ```
@@ -368,12 +368,12 @@ The seeds come from `packages/medusa-core/src/scripts` (the app's `src/scripts/*
 | Name | `ecommerce-storefront` |
 | Provider, Branch | GitHub, `main` |
 | **Build Path** | `/` |
-| Build Type | Dockerfile |
+| Builder | Dockerfile |
 | **Docker File** | `ecommerce/storefront/Dockerfile` |
 | **Docker Context Path** | `.` (the repo root) |
 | **Watch Paths** | `ecommerce/storefront/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` |
 
-### 4.2 Build Time Arguments
+### 4.2 Build arguments
 These are built into the bundle; changing one = redeploy.
 ```
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=https://<api host>
@@ -396,7 +396,7 @@ S3_IMAGE_PATHNAME=/**
 - `NEXT_PUBLIC_CONTACT_URL`: Telegram, `mailto:` or page link shown in order help; unset = none.
 - `NEXT_PUBLIC_STRIPE_KEY` stays empty: payments go through ABA PayWay (F-022).
 
-### 4.3 Environment Variables (runtime)
+### 4.3 Variables (runtime)
 ```
 NODE_ENV=production
 PORT=8000
@@ -428,7 +428,7 @@ STOREFRONT_LOCALES=               # "true" shows the English / Khmer language pi
 1. `CMD-SHELL`
 2. `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
-Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. The same don'ts and the same `docker ps` check as the backend (step 2.7.A).
+Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save**. The same don'ts and the same `docker ps` check as the backend (step 2.7.A).
 
 **B. Update Config:** as the backend (`start-first`, `rollback`), including the form-field notes in step 2.7.B.
 
@@ -482,7 +482,7 @@ I push a harmless commit that touches only `ecommerce/storefront/` (a comment). 
 ### 6.3 Automatic rollback
 Dokploy's documented rollback without a registry is the Swarm health check.
 
-1. **Break it on purpose:** `ecommerce-storefront` → **Swarm Settings** → **Health Check**. In the second Test Commands box, change `favicon.ico` to `does-not-exist` → **Save Health Check** → **Deploy**.
+1. **Break it on purpose:** `ecommerce-storefront` → **Advanced service spec** → **Health check**. In the second **Test** box, change `favicon.ico` to `does-not-exist` → **Save** → **Deploy**.
 2. **Expected:** the new task fails its health check, Swarm rolls back, and `https://<shop host>/` keeps working the whole time.
 3. **Prove it on the server.** This needs a shell, because the Dokploy UI can report such a deployment as successful (Dokploy/dokploy#3987), and the Update Config dropdowns may not show their saved value (F-020). Run this before and after the test:
    ```bash
@@ -495,7 +495,7 @@ Dokploy's documented rollback without a registry is the Swarm health check.
    - `UpdateStatus.State` ends as `rollback_completed`;
    - the new tasks show as failed/unhealthy;
    - the old task keeps running, and the site answers 200 throughout.
-4. **Restore afterwards.** Swarm rolls back, but Dokploy keeps `does-not-exist` saved, and the next deploy (including an auto-deploy from a push) would send it again. Put `favicon.ico` back → **Save Health Check** → reopen to confirm → **Deploy**.
+4. **Restore afterwards.** Swarm rolls back, but Dokploy keeps `does-not-exist` saved, and the next deploy (including an auto-deploy from a push) would send it again. Put `favicon.ico` back → **Save** → reopen to confirm → **Deploy**.
 
 **Passed on staging 2026-09-27** (P0-19). The rollback took about 2.5 minutes (60 s start period + 3 failed checks). The Dokploy **Deployments tab still shows the rolled-back deploy as "Done"**, so after any deploy check `UpdateStatus` on the server, not the tab.
 
@@ -520,7 +520,7 @@ Set up and tested on staging 2026-10-03. Backups hold customer names, phones, ad
    |---|---|
    | `s3:ListBucket` | `arn:aws:s3:::<bucket>` |
    | `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` | `arn:aws:s3:::<bucket>/*` |
-3. **Destination.** Dokploy → **Settings** → **S3 Destinations** → **Create** (staging: `ecommerce-backups-s3`):
+3. **Destination.** Dokploy → **Settings** → **S3 Destinations** → **Add destination** (staging: `ecommerce-backups-s3`):
 
    | Field | Value |
    |---|---|
@@ -532,15 +532,15 @@ Set up and tested on staging 2026-10-03. Backups hold customer names, phones, ad
    | **Additional Flags** | `--streaming-upload-cutoff=200M` |
 
    Why the flag: Dokploy streams the dump into `rclone rcat`, which otherwise uses a multipart upload. RustFS before the scanner fix (rustfs/rustfs#6135, fixed by PR #6624, in 1.0.0+) refuses to complete multipart uploads with `503 Bucket quota check temporarily unavailable`. Below 200 MB the upload is one request. The flag is optional once RustFS is 1.0.0 or newer.
-4. **Test connection** must succeed. It only checks that the bucket can be listed, not that uploads work, so always do a manual run (7.2).
+4. **Test** must succeed. It only checks that the bucket can be listed, not that uploads work, so always do a manual run (7.2).
 
 ### 7.2 The backup
-1. **ecommerce-postgres** → **Backups** → **Create Backup**:
+1. **ecommerce-postgres** → **Backups** → **Add backup**:
 
    | Field | Value |
    |---|---|
    | Destination | the destination from 7.1 |
-   | Database | the **Database Name** from the Postgres **General** tab (`ecommerce`), not the service name |
+   | Database | the **Database Name** from the Postgres **Connection** tab (`ecommerce`), not the service name |
    | Schedule | `0 19 * * *` (daily 19:00 UTC = 02:00 Cambodia) |
    | Prefix Destination | `ecommerce-staging` (no leading `/`, no bucket name) |
    | Keep the latest | `14` |
@@ -560,13 +560,13 @@ Set up and tested on staging 2026-10-03. Backups hold customer names, phones, ad
 This proves the backup is usable; do it after setup and before going live. It restores into a **throwaway** database, so the live database is not touched. Use **A** (done on staging 2026-10-04). **B** needs the file copied to the server over SSH.
 
 **A. With Dokploy (no file copy)**
-1. **Create the throwaway database.** **Create Service** → **Database** → **PostgreSQL**:
+1. **Create the throwaway database.** **Create** → **Database** → **PostgreSQL**:
    - name `ecommerce-restore-test`, Database Name `ecommerce`;
    - Docker image `postgres:18` (type it; grey text is only a placeholder);
    - **Create**, then **Deploy**.
 
    Check that `docker service ls | grep -i restore` shows `1/1`. Dokploy's restore fails with "no such service" on a service that was never deployed.
-2. **Restore into it.** Open **`ecommerce-restore-test`**. Check the name at the top of the page: never the live service. Then **Backups** → **Restore Backup**:
+2. **Restore into it.** Open **`ecommerce-restore-test`**. Check the name at the top of the page: never the live service. Then **Backups** → **Restore backup**:
    - the destination;
    - the newest file (type `<postgres service name>/` in the search box);
    - Database Name `ecommerce`;
@@ -610,7 +610,7 @@ This proves the backup is usable; do it after setup and before going live. It re
    Also delete the downloaded copy on your computer.
 
 ### 7.4 Real disaster recovery
-Only when the live data is lost or broken. Dokploy → **ecommerce-postgres** → **Backups** → **Restore Backup** restores a chosen file **into the live database, replacing what is there**.
+Only when the live data is lost or broken. Dokploy → **ecommerce-postgres** → **Backups** → **Restore backup** restores a chosen file **into the live database, replacing what is there**.
 1. **Stop** the backend and the worker (no writes during the restore).
 2. Note what will be lost: everything after the backup time.
 3. Restore.
@@ -761,10 +761,10 @@ When sharing a log, filter it first: `grep -v -i "secret\|access-key\|api_key"`.
 For releases that matter (phase exit, production), record the result in `docs/TASKS.md`: the date, the commit, and ✅ per line.
 
 ### 9.5 Alerts (pre-deploy audit E-A3)
-Dokploy can message you when something goes wrong, so you hear about it before a customer does. Checked against Dokploy **v0.31.0** source (`handle-notifications.tsx`).
+Dokploy can message you when something goes wrong, so you hear about it before a customer does. Menu and event names checked against the Dokploy **v0.32.0** source (`handle-notifications.tsx`).
 
 1. Dokploy → **Settings → Notifications** → add a **Telegram** notification. Use the staff group: bot token and chat ID as in `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`, or a separate alerts bot. How to create the bot and find the chat ID: *Telegram bot and chat ID, step by step* below. (Slack, Discord, email, Gotify, ntfy and Lark also work.)
-2. Turn on **App Build Error**, **App Deploy**, **Database Backup**, **Dokploy Restart** (and **Volume Backup** if you use volume backups).
+2. Turn on **Build failed**, **App deployed**, **Database backup**, **Dokploy restarted** (and **Volume backup** if you use volume backups).
 3. **Check:** the next deploy posts a message to the group, and so does the next database backup (02:00 Cambodia).
 4. **App down:** Dokploy has no "app is down" notification. A health check that fails during a deploy rolls back (`FailureAction: rollback`), but a container that dies later only restarts. For an alert, an outside uptime check must call `https://<api host>/health` and the shop every 1–5 minutes. That is a new service: the owner decides and it is recorded in `docs/TASKS.md` (pre-deploy audit E-A3).
 
@@ -803,9 +803,9 @@ You need two values: a **bot token** (the bot's password) and the **chat ID** of
 7. Close the browser tab: the address contains your token.
 
 **D. Add the alert in Dokploy**
-1. Dokploy → **Settings → Notifications** → **Add Notification** → choose **Telegram**.
+1. Dokploy → **Settings → Notifications** → **Add notification** → choose **Telegram**.
 2. **Name**: e.g. `Staff alerts`. **Bot Token**: the token from A. **Chat ID**: the number from C. **Message Thread ID**: leave empty (only for groups with Topics).
-3. Click **Test Notification**. A test message must appear in the group. Then click **Create**.
+3. Click **Send test**. A test message must appear in the group. Then click **Add notification**.
 
 ### 9.1 Fulfillment fails: "Inventory level … not found"
 
@@ -828,7 +828,7 @@ Back up first, then update Dokploy to **v0.29.9 or newer**. Older versions print
 
 ### 10.1 Redis password
 - [ ] `ecommerce-redis` → set a new password → **Deploy**.
-- [ ] Copy its new **Internal Connection URL** into `REDIS_URL` on **`ecommerce-backend`** and **`ecommerce-worker`**. Both can't reach Redis until they are redeployed.
+- [ ] Copy its new **Internal connection** URL into `REDIS_URL` on **`ecommerce-backend`** and **`ecommerce-worker`**. Both can't reach Redis until they are redeployed.
 - [ ] Redeploy the backend: `/health` 200, no Redis errors in **Logs**.
 - [ ] Redis logs `WARNING Memory overcommit must be enabled`: on the server, `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/99-redis.conf && sudo sysctl --system`, then redeploy Redis (whole server, once).
 - [ ] Redeploy the worker: `Starting Medusa (worker mode: worker)`, the three Redis connections, no `error` lines (§9).
@@ -841,7 +841,7 @@ Back up first, then update Dokploy to **v0.29.9 or newer**. Older versions print
 
 ### 10.3 RustFS backup key
 - [ ] RustFS console → create a new key limited to the backup bucket (same policy as §7.1 step 2).
-- [ ] Dokploy → **Settings** → **S3 Destinations** → the backup destination (§7.1 step 3): enter the new key and secret → **Test connection**.
+- [ ] Dokploy → **Settings** → **S3 Destinations** → the backup destination (§7.1 step 3): enter the new key and secret → **Test**.
 - [ ] Manual run (▶ on the backup row), and check the log as in §7.2: it must end with `✅ Backup uploaded to S3 successfully`, and the new file must appear in the bucket.
 - [ ] Check that Dokploy no longer prints the key. This must print `0`:
   ```bash
@@ -913,7 +913,7 @@ Use this when the server is too slow or short on memory to build. Dokploy cannot
 ```bash
 ~/.kiri/bin/kiri build --platform linux/arm64 -f ecommerce/backend/Dockerfile -t ghcr.io/<github user>/ecommerce-backend:staging .
 ```
-The storefront's `NEXT_PUBLIC_*`, `S3_IMAGE_HOSTNAME` and `S3_IMAGE_PATHNAME` values are fixed at build time: pass the same values as its Dokploy **Build-time Arguments** (§4), one `--build-arg NAME=value` each:
+The storefront's `NEXT_PUBLIC_*`, `S3_IMAGE_HOSTNAME` and `S3_IMAGE_PATHNAME` values are fixed at build time: pass the same values as its Dokploy **Build arguments** (§4), one `--build-arg NAME=value` each:
 ```bash
 ~/.kiri/bin/kiri build --platform linux/arm64 -f ecommerce/storefront/Dockerfile --build-arg NEXT_PUBLIC_MEDUSA_BACKEND_URL=https://<api host> --build-arg NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=<pk_…> --build-arg S3_IMAGE_HOSTNAME=<storage host> -t ghcr.io/<github user>/ecommerce-storefront:staging .
 ```
@@ -929,7 +929,7 @@ Kiri builds with Forge and falls back to BuildKit by itself (`kiri builder check
 
 **4. Dokploy.**
 1. **Settings → Registry** → add `ghcr.io`, your GitHub user, a token with only `read:packages`.
-2. `ecommerce-backend` → **General → Provider → Docker**: image `ghcr.io/<github user>/ecommerce-backend:staging`, the registry from step 1. Environment variables stay as they are.
+2. `ecommerce-backend` → **Source** tab → **Provider** → **Docker**: image `ghcr.io/<github user>/ecommerce-backend:staging`, the registry from step 1. Environment variables stay as they are.
 3. `ecommerce-worker`: the **same** backend image (it differs only by its env, §3).
 4. `ecommerce-storefront`: the storefront image.
 5. **Deploy** each one, then run the smoke test (§9).

@@ -1,5 +1,7 @@
 # Runbook: `pos-staging` on Dokploy (TASKS P2-14)
 
+> Dokploy menu names checked against the v0.32.0 source on 2026-12-25 (not yet clicked through on a server). Dated test results below were seen on the older dashboard.
+
 A click-by-click setup of the POS category on a Dokploy **staging** project. You don't need any other runbook. Do the steps **in order**. Each step ends with **Check** (what you should see) and **Reply with** (what to send so I can verify from here). Field names are Dokploy's own. They were verified on the Ecommerce staging, findings F-011, F-012, F-016, F-017, F-019, F-020 and F-021 (`../ecommerce/DOKPLOY_STAGING.md`).
 
 A copy of this setup runs on your Mac, so most steps and checks can be tried first: `docs/STAGING_LOCAL.md` (POS section), `scripts/staging-local.sh pos up`. It found F-255 (the two additions below: `POS_APP_URL` and the PayWay region step).
@@ -40,7 +42,7 @@ When you're done you have one Dokploy project, `pos-staging`, with **6 services*
    - `<till host>` = `pos.pos-staging.<your-domain>`: till app
 2. At your DNS provider, create an **A record** for each one, pointing to the Dokploy server's IP. That's the same IP the Ecommerce staging uses.
 3. **No DNS?** Use Dokploy's **Generated** domains instead. They are HTTP only, so write `http://` instead of `https://` everywhere below.
-4. **Reusing hostnames** of an older project (e.g. the old POS staging) is fine: use a **Generated** domain until all apps are saved, then remove the hostnames from the older apps' **Domains**, add them here, and **stop** (don't delete yet) the older apps: they are the way back until Step 7 passes. Don't deploy the shop or the till before their hostnames point here.
+4. **Reusing hostnames** of an older project (e.g. the old POS staging) is fine: use a **Generated** domain until all apps are saved, then remove the hostnames from the older apps' **Networking** tab, add them here, and **stop** (don't delete yet) the older apps: they are the way back until Step 7 passes. Don't deploy the shop or the till before their hostnames point here.
 5. **Repo access:** if `medusa-platform` isn't in the Dokploy **Repository** dropdown: GitHub → **Settings → Applications → Installed GitHub Apps** → the Dokploy app → **Configure** → **Repository access** → add `medusa-platform`.
 6. **Project name:** one no other Dokploy project uses (e.g. `pos-stg`).
 
@@ -77,17 +79,17 @@ Save each result in your password manager under these names:
 2. Name: `pos-staging` → **Create**.
 
 ### B. Postgres
-1. Open `pos-staging` → **Create Service** → **Database** → **Postgres**.
+1. Open `pos-staging` → **Create** → **Database** → **PostgreSQL**.
 2. Name: `pos-postgres`.
 3. **Database Name:** `pos`. Keep the user and password Dokploy suggests.
 4. **Create**, then **Deploy**.
-5. **General** tab → copy the **Internal Connection URL** (it starts with `postgresql://`) into your password manager as **DB URL**.
-6. Leave **External Credentials** **off**. Turning it on opens port 5432 to the internet.
+5. **Connection** tab → **Internal connection** → copy the URL (it starts with `postgresql://`) into your password manager as **DB URL**.
+6. Leave **Public access** **off** (external port empty). Setting a port opens port 5432 to the internet.
 
 ### C. Redis
-1. **Create Service** → **Database** → **Redis**.
+1. **Create** → **Database** → **Redis**.
 2. Name: `pos-redis` → **Create** → **Deploy**.
-3. **General** tab → copy the **Internal Connection URL** (it starts with `redis://`) into your password manager as **REDIS URL**.
+3. **Connection** tab → **Internal connection** → copy the URL (it starts with `redis://`) into your password manager as **REDIS URL**.
 
 **Check:** both services show as running (green).
 
@@ -98,14 +100,14 @@ Save each result in your password manager under these names:
 ## Step 2: Backend server `pos-backend` (about 20 minutes, mostly build time)
 
 ### A. Create the app and connect the code
-1. In `pos-staging`: **Create Service** → **Application** → name `pos-backend` → **Create**.
-2. **General** tab → **Provider: GitHub**:
+1. In `pos-staging`: **Create** → **Application** → name `pos-backend` → **Create**.
+2. **Source** tab → **Provider: GitHub**:
    - Repository: `medusa-platform`
    - Branch: `main`
    - **Build Path:** `/` (just a slash)
    - Trigger Type: **On Push**
    - **Save**
-3. **Build Type: Dockerfile**:
+3. **Build** tab → **Builder: Dockerfile**:
    - **Docker File:** `pos/backend/Dockerfile`
    - **Docker Context Path:** `.` (the repo root)
    - Docker Build Stage: leave empty
@@ -113,7 +115,7 @@ Save each result in your password manager under these names:
 4. **Watch Paths:** `pos/backend/**` (with `/**` at the end), `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, one per line → **Save**.
 
 ### B. Environment variables
-1. **Environment** tab → **Environment Variables** box. Paste this, then replace every `<…>`:
+1. **Environment** tab → **Variables** box. Paste this, then replace every `<…>`:
    ```
    NODE_ENV=production
    PORT=9000
@@ -147,7 +149,7 @@ Save each result in your password manager under these names:
 
    Swapping them was the main mistake on the Ecommerce staging (F-012).
 3. Generated domains: use `http://` in every URL above.
-4. Leave **Build Time Arguments** empty → **Save**.
+4. Leave **Build arguments** empty → **Save**.
 
 **Optional extras** (only if you said "extras now"). Add these lines below the block, with the meaning of each in `pos/backend/.env.example`:
 ```
@@ -194,12 +196,12 @@ PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
 **Then add PayWay to the region (F-255).** The settings above only register the provider; a region lists its own payment providers, and `seed.js` gives Cambodia only the system one, so the shop's checkout would still offer just "Pay later". Admin → **Settings** → **Regions** → **Cambodia** → **⋯** → **Edit** → **Payment providers**: tick **ABA PayWay** (`pp_payway_payway`) next to the system provider → **Save**. Check: the shop's checkout lists **ABA PayWay** next to the pay-later option. Do it again for any region you add. The till never uses it (it records cash, card and QR with the system provider).
 
 ### C. Domain and Swarm settings
-1. **Domains** tab → **Add Domain**:
+1. **Networking** tab → **Add domain**:
    - Host: `<api host>`, Path: `/`
    - **Container Port: `9000`**
    - HTTPS on, Certificate: **Let's Encrypt**
    - **Create**
-2. **Advanced** → **Cluster Settings** → **Swarm Settings** → **Health Check**. **Test Commands** needs exactly **two boxes**:
+2. **Deploy** tab → **Swarm** → **Advanced service spec** → **Health check**. **Test** needs exactly **two boxes**:
    - box 1: `CMD-SHELL`
    - box 2: `node -e "fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
@@ -208,23 +210,23 @@ PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
    - Timeout `10000000000`
    - Start Period `120000000000`
    - Retries `3`
-   - **Save Health Check**
+   - **Save**
 
    Don't paste a JSON array into one box, and don't use `CMD`. Both leave the app stuck in "Starting" (F-021).
-3. **Update Config:**
+3. **Update config:**
    - Parallelism `1`
    - Delay `10000000000`
    - Failure Action **Rollback**
    - Monitor `10000000000`
    - Max Failure Ratio `0`
    - Order **Start First**
-   - **Save Update Config**
+   - **Save**
 
    **Failure Action** and **Order** show "Select…" again after saving. That's a Dokploy display quirk: the values are stored (F-020), and the number fields keeping their values show the save worked. To confirm, after the next deploy (Dokploy applies the setting then), run on the server:
    ```bash
    docker service inspect $(docker service ls --format '{{.Name}}' | grep pos-backend) --format '{{json .Spec.UpdateConfig}}'
    ```
-   It must include `"FailureAction":"rollback"` and `"Order":"start-first"`. If they're missing, pick both dropdowns again, press **Save Update Config** (not **Clear**), and redeploy. The same check works for every app; use its name instead of `pos-backend`.
+   It must include `"FailureAction":"rollback"` and `"Order":"start-first"`. If they're missing, pick both dropdowns again, press **Save** (not **Clear**), and redeploy. The same check works for every app; use its name instead of `pos-backend`.
 4. **Replicas:** `1`.
 
 ### D. Deploy and check
@@ -244,7 +246,7 @@ PAYWAY_RSA_PUBLIC_KEY=<the RSA public key from ABA>
 ## Step 3: Admin user, staging data and publishable key (about 10 minutes)
 
 ### A. First admin user
-1. `pos-backend` → **Terminal** tab. It opens a shell in the running container.
+1. `pos-backend` → **Terminal** (icon at the top of the service panel). It opens a shell in the running container.
 2. Run this, with your own email and a strong password:
    ```bash
    docker-entrypoint.sh medusa user -e <your-email> -p '<a strong password>'
@@ -282,11 +284,11 @@ docker-entrypoint.sh medusa exec ./src/scripts/seed-initial-data.js
 ## Step 4: Worker `pos-worker` (about 10 minutes)
 
 ### A. Create the app
-1. **Create Service** → **Application** → name `pos-worker` → **Create**.
+1. **Create** → **Application** → name `pos-worker` → **Create**.
 2. **General:**
    - Provider **GitHub**, Repository `medusa-platform`, Branch `main`;
    - **Build Path `/`**, Trigger **On Push**.
-3. **Build Type: Dockerfile:**
+3. **Build** tab → **Builder: Dockerfile:**
    - Docker File `pos/backend/Dockerfile`
    - Docker Context Path `.` (the repo root)
 4. **Watch Paths:** `pos/backend/**`, `packages/medusa-core/**`, `packages/kh-locations/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`. Never leave this box empty: an empty box redeploys the worker on every push (F-019).
@@ -303,7 +305,7 @@ docker-entrypoint.sh medusa exec ./src/scripts/seed-initial-data.js
 
 ### C. Swarm settings
 1. **No domain**, and **no health check**: the worker isn't reachable from outside.
-2. **Update Config:** same as the backend (step 2.C.3), but Order **Stop First**, so there are never two workers at once → **Save Update Config**.
+2. **Update config:** same as the backend (step 2.C.3), but Order **Stop First**, so there are never two workers at once → **Save**.
 
 ### D. Deploy and check
 1. **Deploy**, only after `pos-backend` is healthy (the worker relies on its migrations).
@@ -319,17 +321,17 @@ docker-entrypoint.sh medusa exec ./src/scripts/seed-initial-data.js
 ## Step 5: Online shop `pos-storefront` (about 15 minutes)
 
 ### A. Create the app
-1. **Create Service** → **Application** → name `pos-storefront` → **Create**.
+1. **Create** → **Application** → name `pos-storefront` → **Create**.
 2. **General:**
    - Provider **GitHub**, `medusa-platform`, `main`;
    - **Build Path `/`**, Trigger **On Push**.
-3. **Build Type: Dockerfile:**
+3. **Build** tab → **Builder: Dockerfile:**
    - Docker File `pos/storefront/Dockerfile`
    - Docker Context Path `.` (the repo root)
 4. **Watch Paths:** `pos/storefront/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`.
 
-### B. Build Time Arguments
-These are built into the shop's code. Changing one later means **Rebuild**.
+### B. Build arguments
+These are built into the shop's code. Changing one later means **Redeploy**.
 ```
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=https://<api host>
 NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=<pk_… from step 3.C>
@@ -351,7 +353,7 @@ S3_IMAGE_PATHNAME=/**
 
 If you set up S3, put the **host part** of `S3_FILE_URL` in `S3_IMAGE_HOSTNAME`. A typo in any of these shows up later only as a 500 on every page (F-016), so check them twice.
 
-### C. Environment Variables (runtime)
+### C. Variables (runtime)
 ```
 NODE_ENV=production
 PORT=8000
@@ -365,13 +367,13 @@ STOREFRONT_LOCALES=
 → **Save**.
 
 ### D. Domain and Swarm settings
-1. **Domains** → **Add Domain**: `<shop host>`, Path `/`, **Container Port `8000`**, HTTPS on, Let's Encrypt.
-2. **Swarm Settings** → **Health Check**, two boxes:
+1. **Networking** tab → **Add domain**: `<shop host>`, Path `/`, **Container Port `8000`**, HTTPS on, Let's Encrypt.
+2. **Advanced service spec** → **Health check**, two boxes:
    - box 1: `CMD-SHELL`
    - box 2: `node -e "fetch('http://localhost:8000/favicon.ico').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
-   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**.
-3. **Update Config:** same as the backend (Start First, Rollback).
+   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save**.
+3. **Update config:** same as the backend (Start First, Rollback).
 
 ### E. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -386,18 +388,18 @@ STOREFRONT_LOCALES=
 ## Step 6: Till app `pos-pos-app` (about 10 minutes)
 
 ### A. Create the app
-1. **Create Service** → **Application** → name `pos-pos-app` → **Create**.
+1. **Create** → **Application** → name `pos-pos-app` → **Create**.
 2. **General:**
    - Provider **GitHub**, `medusa-platform`, `main`;
    - **Build Path `/`**, Trigger **On Push**.
-3. **Build Type: Dockerfile:**
+3. **Build** tab → **Builder: Dockerfile:**
    - Docker File `pos/pos-app/Dockerfile`
    - Docker Context Path `.` (the repo root)
 4. **Watch Paths:** `pos/pos-app/**`, `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`.
 
 ### B. Environment
-1. **Build Time Arguments:** leave empty. The Dockerfile declares `NEXT_PUBLIC_MEDUSA_BACKEND_URL`, which is optional: the till's server uses the runtime `MEDUSA_BACKEND_URL` first (`src/lib/server/medusa.ts`). Values put only under Build Time Arguments are empty in the running container.
-2. **Environment Variables:**
+1. **Build arguments:** leave empty. The Dockerfile declares `NEXT_PUBLIC_MEDUSA_BACKEND_URL`, which is optional: the till's server uses the runtime `MEDUSA_BACKEND_URL` first (`src/lib/server/medusa.ts`). Values put only under Build arguments are empty in the running container.
+2. **Variables:**
    ```
    NODE_ENV=production
    PORT=3000
@@ -413,16 +415,16 @@ STOREFRONT_LOCALES=
    ```bash
    node -e "fetch(process.env.MEDUSA_BACKEND_URL+'/health').then(r=>r.text()).then(t=>console.log('OK',t)).catch(e=>console.log('ERR',e.cause?.code||e.message))"
    ```
-   It must print `OK OK`. `ERR ERR_INVALID_URL` means `MEDUSA_BACKEND_URL` is missing from the running container (the till then answers "fetch failed" at sign-in): put it under **Environment Variables**, **Save**, **Redeploy**.
+   It must print `OK OK`. `ERR ERR_INVALID_URL` means `MEDUSA_BACKEND_URL` is missing from the running container (the till then answers "fetch failed" at sign-in): put it under **Variables**, **Save**, **Redeploy**.
 
 ### C. Domain and Swarm settings
-1. **Domains** → **Add Domain**: `<till host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
-2. **Swarm Settings** → **Health Check**, two boxes:
+1. **Networking** tab → **Add domain**: `<till host>`, Path `/`, **Container Port `3000`**, HTTPS on, Let's Encrypt.
+2. **Advanced service spec** → **Health check**, two boxes:
    - box 1: `CMD-SHELL`
    - box 2: `node -e "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 
-   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save Health Check**. `/api/health` needs no sign-in and doesn't call the backend, but answers 503 when `COOKIE_SECRET` or `MEDUSA_BACKEND_URL` is missing or invalid, so a bad deploy rolls back instead of staying "healthy" (F-163).
-3. **Update Config:** same as the backend (Start First, Rollback).
+   Interval `30000000000`, Timeout `10000000000`, Start Period `60000000000`, Retries `3` → **Save**. `/api/health` needs no sign-in and doesn't call the backend, but answers 503 when `COOKIE_SECRET` or `MEDUSA_BACKEND_URL` is missing or invalid, so a bad deploy rolls back instead of staying "healthy" (F-163).
+3. **Update config:** same as the backend (Start First, Rollback).
 
 ### D. Deploy and check
 1. **Deploy** (about 5 minutes).
@@ -547,10 +549,10 @@ Order:
 
 The automatic **rollback** (a failing health check rolls back to the old container) was proven once for the whole repo in P0-19. The POS apps use the same Swarm settings, so it isn't repeated here.
 
-**Alerts (pre-deploy audit E-A3).** Dokploy can message you when something goes wrong, so you hear about it before a customer does. Checked against Dokploy **v0.31.0** source (`handle-notifications.tsx`).
+**Alerts (pre-deploy audit E-A3).** Dokploy can message you when something goes wrong, so you hear about it before a customer does. Menu and event names checked against the Dokploy **v0.32.0** source (`handle-notifications.tsx`).
 
 1. Dokploy → **Settings → Notifications** → add a **Telegram** notification. Use the staff group: bot token and chat ID as in `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`, or a separate alerts bot. How to create the bot and find the chat ID: *Telegram bot and chat ID, step by step* below. (Slack, Discord, email, Gotify, ntfy and Lark also work.)
-2. Turn on **App Build Error**, **App Deploy**, **Database Backup**, **Dokploy Restart** (and **Volume Backup** if you use volume backups).
+2. Turn on **Build failed**, **App deployed**, **Database backup**, **Dokploy restarted** (and **Volume backup** if you use volume backups).
 3. **Check:** the next deploy posts a message to the group, and so does the next database backup (02:00 Cambodia).
 4. **App down:** Dokploy has no "app is down" notification. A health check that fails during a deploy rolls back (`FailureAction: rollback`), but a container that dies later only restarts. For an alert, an outside uptime check must call `https://<api host>/health` and the shop every 1–5 minutes. That is a new service: the owner decides and it is recorded in `docs/TASKS.md` (pre-deploy audit E-A3).
 
@@ -581,9 +583,9 @@ You need two values: a **bot token** (the bot's password) and the **chat ID** of
 7. Close the browser tab: the address contains your token.
 
 **D. Add the alert in Dokploy**
-1. Dokploy → **Settings → Notifications** → **Add Notification** → choose **Telegram**.
+1. Dokploy → **Settings → Notifications** → **Add notification** → choose **Telegram**.
 2. **Name**: e.g. `Staff alerts`. **Bot Token**: the token from A. **Chat ID**: the number from C. **Message Thread ID**: leave empty (only for groups with Topics).
-3. Click **Test Notification**. A test message must appear in the group. Then click **Create**.
+3. Click **Send test**. A test message must appear in the group. Then click **Add notification**.
 
 After this I tick the last two items of P2-14 in `docs/TASKS.md` and close Phase 2.
 
@@ -598,11 +600,11 @@ Known causes:
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Bad Gateway on the API; `Knex: Timeout acquiring a connection` | `DATABASE_URL` and `REDIS_URL` swapped or wrong (F-012) | fix step 2.B, redeploy |
-| Every shop page 500 | typo in a storefront **build-time** argument (F-016) | fix step 5.B, **Rebuild** |
+| Every shop page 500 | typo in a storefront **build-time** argument (F-016) | fix step 5.B, **Redeploy** |
 | Shop shows no products | wrong publishable key, or the key has two sales channels (F-017) | step 3.C, then 5.B and Rebuild |
 | App stuck in "Starting" / never healthy | health check in one box, or `CMD` instead of `CMD-SHELL` (F-021) | redo the two boxes |
 | Worker redeploys on every push | its Watch Paths box is empty (F-019) | step 4.A.4 |
-| Till sign-in: "fetch failed" | `MEDUSA_BACKEND_URL` not in the till's runtime **Environment Variables** | step 6.B.4 |
+| Till sign-in: "fetch failed" | `MEDUSA_BACKEND_URL` not in the till's runtime **Variables** | step 6.B.4 |
 | Till: "Not enough stock at Phnom Penh" | step 7.A not done | give Phnom Penh stock |
 | Till: "This register has no stock location" | register created without `stock_location_id` | step 7.B.3 |
 | `curl` answers `401` | admin token missing or expired | step 7.B.1 again |
@@ -621,10 +623,10 @@ Backups hold customer names, phones, addresses and orders: treat the bucket and 
 ### A. Storage: a private bucket and its own key
 1. **Bucket:** in your S3 storage (RustFS), a bucket for this shop's backups only, e.g. `pos-backups`. **Private**: no public-read policy. Never the shop's image bucket.
 2. **Key** that reaches only that bucket: `s3:ListBucket` on `arn:aws:s3:::<bucket>`; `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on `arn:aws:s3:::<bucket>/*`.
-3. Dokploy → **Settings → S3 Destinations → Create** (e.g. `pos-backups-s3`): Provider **Any other S3 compatible provider**, the key, **Bucket** `<bucket>`, **Region** `us-east-1`, **Endpoint** the storage's S3 API address, **Additional Flags** `--streaming-upload-cutoff=200M` (needed for RustFS before 1.0.0). **Test connection** must succeed; it only lists the bucket, so do the manual run in B.
+3. Dokploy → **Settings → S3 Destinations → Add destination** (e.g. `pos-backups-s3`): Provider **Any other S3 compatible provider**, the key, **Bucket** `<bucket>`, **Region** `us-east-1`, **Endpoint** the storage's S3 API address, **Additional Flags** `--streaming-upload-cutoff=200M` (needed for RustFS before 1.0.0). **Test** must succeed; it only lists the bucket, so do the manual run in B.
 
 ### B. The backup
-1. **pos-postgres** → **Backups** → **Create Backup**: the destination from A; **Database** `pos` (the Database Name, not the service name); Schedule `0 19 * * *` (02:00 Cambodia); Prefix Destination `pos-staging` (no leading `/`); Keep the latest `14`; Enabled on.
+1. **pos-postgres** → **Backups** → **Add backup**: the destination from A; **Database** `pos` (the Database Name, not the service name); Schedule `0 19 * * *` (02:00 Cambodia); Prefix Destination `pos-staging` (no leading `/`); Keep the latest `14`; Enabled on.
 2. Files land in `<bucket>/<postgres service name>/<prefix>/<UTC time>.sql.gz`: a gzipped `pg_dump -Fc`, restored with `pg_restore`.
 3. **Manual run** (▶ on the backup row), then on the server:
    ```bash
@@ -634,7 +636,7 @@ Backups hold customer names, phones, addresses and orders: treat the bucket and 
 
 ### C. Restore test (before real orders)
 Restores into a **throwaway** database; the live one is not touched.
-1. **Create Service → Database → PostgreSQL**: name `pos-restore-test`, Database Name `pos`, the same Postgres image as `pos-postgres` → **Create** → **Deploy**. `docker service ls | grep -i restore` must show `1/1`.
+1. **Create → Database → PostgreSQL**: name `pos-restore-test`, Database Name `pos`, the same Postgres image as `pos-postgres` → **Create** → **Deploy**. `docker service ls | grep -i restore` must show `1/1`.
 2. Open **`pos-restore-test`** (check the name at the top: never the live service) → **Backups → Restore Backup**: the destination, the newest file (type `<postgres service name>/` in the search box), Database Name `pos` → **Restore**. **Check:** `Restore completed successfully!`.
 3. On the server:
    ```bash
