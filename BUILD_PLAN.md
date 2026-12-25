@@ -467,7 +467,7 @@ STOREFRONT_URL=
   - **Runtime:** copies only `.next/standalone`, `.next/static` and `public` (every client has a `public/` folder), and runs `node server.js` as `node`.
   - **Ports:** storefront 8000; portals and the pos-app 3000.
 - **Env split:**
-  - **Build-time:** `NEXT_PUBLIC_*`, and anything `next.config.js` reads, are **Dokploy Build-time Arguments** (`ARG` in the Dockerfile). Build-time URLs must be public.
+  - **Build-time:** `NEXT_PUBLIC_*`, and anything `next.config.js` reads, are **Dokploy Build arguments** (`ARG` in the Dockerfile). Build-time URLs must be public.
   - **Runtime:** secrets and server-side URLs are runtime variables. The runtime `MEDUSA_BACKEND_URL` can be the internal Dokploy hostname.
 
 | Client | Build-time args | Runtime vars |
@@ -497,18 +497,18 @@ For the gates, `scripts/verify.sh` runs against a throwaway Postgres. Wait for i
 |---|---|
 | **PostgreSQL** | One per business. Never share a database between businesses. |
 | **Redis** | One per business. |
-| **Build fields** (every app) | Build Type **Dockerfile**. The fields are relative to the repo root (F-011): **Build Path `/`**, **Docker File `<category>/<app>/Dockerfile`**, **Docker Context Path `<category>/<app>`** until that app's SC-1 PR, then **`.`** (the repo root; §5.3). |
+| **Build fields** (every app) | Builder **Dockerfile**. The fields are relative to the repo root (F-011): **Build Path `/`**, **Docker File `<category>/<app>/Dockerfile`**, **Docker Context Path `<category>/<app>`** until that app's SC-1 PR, then **`.`** (the repo root; §5.3). |
 | **Branches** (D14) | **Staging** apps deploy from **`main`** on every push (watch paths). **Production** apps deploy from **`release/<category>`** (e.g. `release/ecommerce`), which only the owner moves, after checking staging: `git push origin <checked commit>:refs/heads/release/<category>`. **Rollback:** move the branch back to the previous commit (plus `db:rollback`, §8.2). On GitHub, `release/*` is protected: only the owner may update it, and force pushes only for the owner's rollback. |
 | **backend (server)** | App `<category>/backend`. Env from `backend/.env.example` with `MEDUSA_WORKER_MODE=server`. Domain → 9000. Health check `/health`. |
 | **backend (worker)** | Same build fields and image. Env adds `MEDUSA_WORKER_MODE=worker`, `DISABLE_MEDUSA_ADMIN=true`, `RUN_MIGRATIONS=false`. No domain, no health check. |
-| **storefront** | App `<category>/storefront`. Build-time Arguments and runtime env from `storefront/.env.example`. Domain → 8000. |
+| **storefront** | App `<category>/storefront`. Build arguments and runtime env from `storefront/.env.example`. Domain → 8000. |
 | **portal / pos-app** | App `<category>/<client>`. Env from its `.env.example`. Domain → 3000. |
-| **Health check** (Swarm Settings form) | **Test Commands** takes one array item per box: exactly two boxes, `CMD-SHELL` and `node -e "fetch('http://localhost:<port><path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"` (the images have no `curl`). Interval, timeout and start period are in the category runbook. A JSON array pasted into one box never runs, and it caused a staging outage (F-021). After saving, confirm `(healthy)` with `docker ps` on the server. |
-| **Update Config** (Swarm Settings form) | Order **Start First**, Failure Action **Rollback**, Parallelism 1, Delay and Monitor 10 s, Max Failure Ratio 0. The dropdowns show blank after saving but are stored (check `docker service inspect … .Spec.UpdateConfig`, F-020). |
+| **Health check** (Deploy → Swarm → Advanced service spec) | **Test** takes one array item per box: exactly two boxes, `CMD-SHELL` and `node -e "fetch('http://localhost:<port><path>').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"` (the images have no `curl`). Interval, timeout and start period are in the category runbook. A JSON array pasted into one box never runs, and it caused a staging outage (F-021). After saving, confirm `(healthy)` with `docker ps` on the server. |
+| **Update config** (Deploy → Swarm → Advanced service spec) | Order **Start First**, Failure Action **Rollback**, Parallelism 1, Delay and Monitor 10 s, Max Failure Ratio 0. The dropdowns show blank after saving but are stored (check `docker service inspect … .Spec.UpdateConfig`, F-020). |
 | **Watch paths** | Each app watches only `<category>/<app>/**`; the **worker watches `<category>/backend/**`** too. An empty box redeploys it on every push (F-019). After SC-1, each app also watches the root `pnpm-workspace.yaml` and the lockfile it installs from, and backends and workers watch `packages/medusa-core/**`. An app that uses a client-safe package (§4.6) also watches `packages/<package>/**`. |
 | **Database backups** | Postgres → **Backups**: daily (`0 19 * * *` = 02:00 Cambodia), keep 14, to a **private** S3 bucket used only for backups, with its own access key and one prefix per business. Before go-live, restore the newest backup into a throwaway Postgres and check that orders and products match. RustFS older than 1.0.0 needs `--streaming-upload-cutoff=200M` (rustfs/rustfs#6135). |
 | **Server access** | Before production: SSH-key login only, no password login for root or any uid-0 account, no public Postgres port, OS updates applied. |
-| **Alerts** (E-A3) | Dokploy **Settings → Notifications** → Telegram to the staff group: **App Build Error**, **App Deploy**, **Database Backup**, **Dokploy Restart**. Dokploy has no "app down" event, so an uptime monitor **outside** the Dokploy server checks the backend `/health` and the shop every 1–5 minutes (D8). |
+| **Alerts** (E-A3) | Dokploy **Settings → Notifications** → Telegram to the staff group: **Build failed**, **App deployed**, **Database backup**, **Dokploy restarted**. Dokploy has no "app down" event, so an uptime monitor **outside** the Dokploy server checks the backend `/health` and the shop every 1–5 minutes (D8). |
 
 Small businesses may run one `shared` backend instead of a server and a worker.
 
