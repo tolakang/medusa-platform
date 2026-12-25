@@ -33,12 +33,12 @@ wholesale/
 | `wholesale-worker` | Application (Dockerfile) | `/wholesale/backend` | none | same env + worker overrides |
 | `wholesale-storefront` | Application (Dockerfile) | `/wholesale/storefront` | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
 
-Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Docker File** `wholesale/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `wholesale/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
+Every application uses **Build** tab → **Builder: Dockerfile** with **Build Path `/`**, **Docker File** `wholesale/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `wholesale/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
 
 ### Shared core and release branches (plan §4–§5)
 
 **Build from the repo root.** Wholesale moved in its SC-1 PR (`docs/TASKS.md` → *Shared core*). For each app (`backend`, `storefront`) and the worker, in Dokploy:
-- **Repository:** `medusa-platform` (General → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
+- **Repository:** `medusa-platform` (Source tab → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
 - **Docker File:** `wholesale/<app>/Dockerfile` (unchanged).
 - **Docker Context Path:** `.` (the repo root) instead of `wholesale/<app>`.
 - **Watch Paths:** `wholesale/<app>/**` (the worker: `wholesale/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`; since F-114 the backend and the worker also watch `packages/kh-locations/**` (plan §4.6).
@@ -69,7 +69,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. In the admin: create a region (this backend has no Cambodia `seed`). Then run `docker-entrypoint.sh medusa exec ./src/scripts/seed-b2b.js` once in the backend terminal (safe to re-run): it creates the **"Wholesale"** sales channel and its **publishable API key** (printed in the log) and puts the products in it (TASKS P4-03). It also rebuilds the product search index (F-102): re-run it once on a staging seeded before 2026-11-25, and after adding products to the Wholesale channel in the admin, or the shop lists none. Price tiers: create customer groups and price lists in the admin, and add each company to its group.
 5. Deploy `wholesale-worker` (same Build Path, worker overrides).
-6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, set runtime `SHOPPER_IP_SECRET` and `ORDER_ACCESS_SECRET` (the backend's values, `openssl rand -hex 32`), then deploy `wholesale-storefront`.
+6. Put the publishable key and backend URL into the storefront's **Build arguments**, set runtime `SHOPPER_IP_SECRET` and `ORDER_ACCESS_SECRET` (the backend's values, `openssl rand -hex 32`), then deploy `wholesale-storefront`.
 7. Set the final domains in the backend CORS variables and redeploy the backend.
 
 After the first deploy, every service can be redeployed, rebuilt or rolled back **independently**.

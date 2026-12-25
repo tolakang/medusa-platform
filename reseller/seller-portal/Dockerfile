@@ -1,16 +1,16 @@
 # =====================================================================
 # reseller / seller-portal — Next.js (seller portal)
 #
-# Dokploy: Build Type = Dockerfile, Build Path = /,
+# Dokploy: Builder = Dockerfile, Build Path = /,
 #   Docker File = reseller/seller-portal/Dockerfile,
 #   Docker Context Path = . (repo root),
 #   Watch Paths = reseller/seller-portal/**, pnpm-workspace.yaml, package.json, pnpm-lock.yaml  (BUILD_PLAN.md §5.3)
-#   Environment -> Build-time Arguments: the ARG values below
+#   Environment -> Build arguments: the ARG values below
 #   Environment -> Runtime variables   : see .env.example
 #   Domain -> port 3000
 #
 # NEXT_PUBLIC_* values are baked into the JS bundle at build time, so
-# changing one requires a rebuild (Dokploy: Rebuild).
+# changing one requires a rebuild (Dokploy: Redeploy).
 #
 # STATUS: app code added (TASKS P5-08). next.config.js sets
 # `output: "standalone"`; the build needs no backend and no build args (the
@@ -26,7 +26,7 @@ WORKDIR /repo
 ENV npm_config_store_dir=/pnpm-store
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# ---- build-time arguments (set in Dokploy "Build-time Arguments") ----
+# ---- build arguments (set in Dokploy "Build arguments") ----
 # Public backend URL the browser calls, e.g. https://api.example.com
 ARG NEXT_PUBLIC_MEDUSA_BACKEND_URL=""
 ENV NEXT_PUBLIC_MEDUSA_BACKEND_URL=${NEXT_PUBLIC_MEDUSA_BACKEND_URL}

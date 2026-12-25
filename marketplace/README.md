@@ -35,12 +35,12 @@ marketplace/
 | `marketplace-storefront` | Application (Dockerfile) | `/` (Docker File `marketplace/storefront/Dockerfile`) | 8000 → `shop.example.com` | `storefront/.env.example` (build args + runtime); runtime `ORDER_ACCESS_SECRET` (`openssl rand -hex 32`, same value as the backend: guest order details, `packages/medusa-core/src/api/order-access.ts`) |
 | `marketplace-vendor-portal` | Application (Dockerfile) | `/` (Docker File `marketplace/vendor-portal/Dockerfile`) | 3000 → `vendors.example.com` | `vendor-portal/.env.example` (runtime; build args optional) |
 
-Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Docker File** `marketplace/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `marketplace/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
+Every application uses **Build** tab → **Builder: Dockerfile** with **Build Path `/`**, **Docker File** `marketplace/<app>/Dockerfile` and **Docker Context Path** `.` (the repo root, since SC-1: the apps are in the root pnpm workspace; paths relative to the repo root, F-011), and **watch paths** `marketplace/<app>/**` plus the root `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, so a change to one app never redeploys another; a Medusa catalog change redeploys all of them. The "Build Path" column above is the app folder, not the Dokploy Build Path field.
 
 ### Shared core and release branches (plan §4–§5)
 
 **Build from the repo root.** Marketplace moved in its SC-1 PR (`docs/TASKS.md` → *Shared core*). For each app (`backend`, `storefront`, `vendor-portal`) and the worker, in Dokploy:
-- **Repository:** `medusa-platform` (General → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
+- **Repository:** `medusa-platform` (Source tab → Provider: GitHub; Branch `main`). Projects created for the old `medusa-apps` repo get no changes from this repo until this is switched; if the repo isn't in the dropdown, give the Dokploy GitHub App access to it first (GitHub → Settings → Applications → Installed GitHub Apps → Configure → Repository access).
 - **Docker File:** `marketplace/<app>/Dockerfile` (unchanged).
 - **Docker Context Path:** `.` (the repo root) instead of `marketplace/<app>`.
 - **Watch Paths:** `marketplace/<app>/**` (the worker: `marketplace/backend/**`) plus `pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml` (the root files of the workspace). Since SC-2 (PayWay moved into the core) the backend and the worker also watch `packages/medusa-core/**`; since F-114 also `packages/kh-locations/**` (backends and storefront, plan §4.6).
@@ -71,7 +71,7 @@ Every application uses **Build Type: Dockerfile** with **Build Path `/`**, **Doc
    `docker-entrypoint.sh medusa user -e you@example.com -p <password>`
 4. In the same terminal, run the Cambodia seed: `docker-entrypoint.sh medusa exec ./src/scripts/seed.js`. It sets the store to USD (default) + KHR and adds the Cambodia region, the Phnom Penh stock location and delivery, on Medusa's first-boot **Default Sales Channel**. Then in the admin: **Settings → Publishable API Keys** → the one key must list exactly that one channel → copy its `pk_…`. (The optional demo `seed-initial-data.js` keeps the default currency since F-101; on an older staging that ran it, set USD as default and add KHR back in **Settings → Store**.)
 5. Deploy `marketplace-worker` (same Build Path, worker overrides).
-6. Put the publishable key and backend URL into the storefront's **Build-time Arguments**, then deploy `marketplace-storefront`.
+6. Put the publishable key and backend URL into the storefront's **Build arguments**, then deploy `marketplace-storefront`.
 7. Deploy `marketplace-vendor-portal` with runtime `COOKIE_SECRET` (its own, `openssl rand -hex 32`), `MEDUSA_BACKEND_URL` and `SHOPPER_IP_SECRET` (the backend's); no build args needed.
 8. Set the final domains in the backend CORS variables (`VENDOR_CORS` = the portal's origin, also added to `AUTH_CORS`), set `VENDOR_PORTAL_URL` to the portal's URL, and redeploy the backend and the worker (the worker sends the emails).
 

@@ -175,6 +175,7 @@ One list of what the Booking tasks above left out, so nothing is lost. Each line
 - [x] Owner: rotate the keys exposed earlier (Redis password, Resend key, RustFS backup key): `ecommerce/DOKPLOY_STAGING.md` §10. Done 2026-11-30 on Dokploy v0.31.6: new Redis password (backend and worker healthy), new Resend key (reset, confirm and order emails delivered; old key deleted), new RustFS backup key (manual backup uploaded, key not in the Dokploy log; old key deleted; file storage uses its own key, image upload checked). Server: `vm.overcommit_memory = 1` set (`/etc/sysctl.d/99-redis.conf`) for the Redis warning.
 
 ---
+- [~] Dokploy v0.32.0 menu names (2026-12-25): runbooks, READMEs, Dockerfile and `.env.example` comments updated from the v0.32.0 source; `check-env.sh` passes for all six categories, `guard.sh` passes. **Open:** owner upgrades staging (back up first), clicks through the steps, re-tests backup, restore and rollback (§6.3). `BUILD_PLAN.md` §8.1 still has the old names (plan locked).
 
 ## Session handoff: start here in a new session
 

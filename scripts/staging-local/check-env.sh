@@ -44,16 +44,16 @@ case "$CAT" in
     # 2.5 (backend, all blocks), 3.2 (worker: the backend's list plus 3 lines), 4.2 / 4.3 (shop).
     BACKEND=$(names_in '^### 2[.]5 Environment variables' '^### 2[.]6 Domain' all)
     WORKER_EXTRA=$(names_in '^### 3[.]2 Environment' '^### 3[.]3 Swarm')
-    BUILD=$(names_in '^### 4[.]2 Build Time Arguments' '^### 4[.]3 Environment Variables')
-    RUNTIME=$(names_in '^### 4[.]3 Environment Variables' '^### 4[.]4 Domain')
+    BUILD=$(names_in '^### 4[.]2 Build arguments' '^### 4[.]3 Variables')
+    RUNTIME=$(names_in '^### 4[.]3 Variables' '^### 4[.]4 Domain')
     ;;
   pos)
     # Step 2.B (backend, plus its optional extras block), 4.B (worker), 5.B / 5.C (shop), 6.B (till).
     BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain and Swarm settings' all)
     WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
-    BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
-    RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
-    TILL=$(names_in '^2\. [*][*]Environment Variables:[*][*]' '^### C\. Domain and Swarm')
+    BUILD=$(names_in '^### B\. Build arguments' '^### C\. Variables')
+    RUNTIME=$(names_in '^### C\. Variables [(]runtime[)]' '^### D\. Domain')
+    TILL=$(names_in '^2\. [*][*]Variables:[*][*]' '^### C\. Domain and Swarm')
     ;;
   booking-services|marketplace|reseller)
     # Step 2.B (backend, plus its optional extras block), 5b.D (the portal's variables on the backend),
@@ -61,17 +61,17 @@ case "$CAT" in
     BACKEND="$(names_in '^### B\. Environment variables' '^### C\. Domain' all)
 $(names_in '^### D\. Tell the backend about it' '^### E\. Deploy')"
     WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
-    BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
-    RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
-    TILL=$(names_in '^### B\. Environment Variables [(]runtime; no build' '^### C\. Domain')
+    BUILD=$(names_in '^### B\. Build arguments' '^### C\. Variables')
+    RUNTIME=$(names_in '^### C\. Variables [(]runtime[)]' '^### D\. Domain')
+    TILL=$(names_in '^### B\. Variables [(]runtime; no build' '^### C\. Domain')
     ;;
   *)
     # Step 2.B (backend), Step 4.B (worker: the backend's list plus its three lines).
     BACKEND=$(names_in '^### B\. Environment variables' '^### C\. Domain')
     WORKER_EXTRA=$(names_in '^### B\. Environment$' '^### C\. Swarm')
     # Step 5.B (build args) and 5.C (runtime) of the shop.
-    BUILD=$(names_in '^### B\. Build Time Arguments' '^### C\. Environment Variables')
-    RUNTIME=$(names_in '^### C\. Environment Variables [(]runtime[)]' '^### D\. Domain')
+    BUILD=$(names_in '^### B\. Build arguments' '^### C\. Variables')
+    RUNTIME=$(names_in '^### C\. Variables [(]runtime[)]' '^### D\. Domain')
     ;;
 esac
 [ -n "$BACKEND" ] || { echo "could not read the backend variables from $RUNBOOK"; exit 2; }
