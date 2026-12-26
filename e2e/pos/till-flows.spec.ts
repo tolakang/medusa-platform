@@ -163,6 +163,9 @@ anon("sign-in refusals: wrong password, unknown email, an admin's login, empty f
 })
 
 anon("first-time setup refusals: not invited, another's code, mismatch; the right code then works", async ({ page, request }) => {
+  // Four sign-ups in one test: a visitor address of its own, so the sign-ups of the tests
+  // before it on this worker don't use up the 10 a minute (F-267).
+  await page.setExtraHTTPHeaders({ "x-test-ip": `203.0.113.${1 + Math.floor(Math.random() * 250)}` })
   const email = uniqueEmail("setup")
   const other = uniqueEmail("setupother")
   const { invite_code } = await adminPost(request, "/admin/pos/cashiers", { name: "E2E Setup", email })
