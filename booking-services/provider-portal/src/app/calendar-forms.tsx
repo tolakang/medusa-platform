@@ -2,13 +2,15 @@
 
 import { useActionState, useState } from "react"
 import { Notice } from "@/components/notice"
+import { useKeptForm } from "@/components/use-kept-form"
 import { isValidPhone, PHONE_MESSAGE } from "@/lib/format"
 import { bookWalkIn, cancelBooking, moveBooking, type FormState } from "./actions"
 
 export function WalkInForm({ resourceId, date }: { resourceId: string; date: string }) {
   const [state, action, working] = useActionState<FormState, FormData>(bookWalkIn, {})
+  const kept = useKeptForm(state, action, { resetOnSuccess: true })
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...kept} className="flex flex-col gap-3">
       <input type="hidden" name="resource_id" value={resourceId} />
       <input type="hidden" name="date" value={date} />
       <div className="flex flex-wrap items-end gap-3">

@@ -19,6 +19,8 @@ test.beforeEach(() => onlyStagingLocal())
 
 const SHOP = process.env.STOREFRONT_URL ?? "https://shop.marketplace.localhost"
 const TELEGRAM = process.env.TELEGRAM_STUB ?? "https://api.telegram.org"
+// Next.js keeps an empty role="alert" (its route announcer) on every page: only alerts with text count.
+const alertText = (page: Page) => page.getByRole("alert").filter({ hasText: /\S/ })
 const linkIn = (html: string, part: string) =>
   new RegExp(`href="([^"]*${part}[^"]*)"`).exec(html)?.[1]?.replace(/&amp;/g, "&")
 
@@ -158,7 +160,7 @@ test("a vendor's forgotten password: the emailed link opens the portal, sets a n
   await page.locator('input[name="password"]').fill("vendor-third-password-2")
   await page.locator('input[name="confirm"]').fill("vendor-third-password-2")
   await page.getByRole("button", { name: /save|set|reset|change/i }).first().click()
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 })
+  await expect(alertText(page)).toBeVisible({ timeout: 30_000 })
 })
 
 test("a vendor changes the payout account with its password; the team is emailed and a wrong password is refused", async ({ page, request }) => {
@@ -168,7 +170,7 @@ test("a vendor changes the payout account with its password; the team is emailed
   await page.locator('input[name="payout_account"]').fill("ABA 000 111 222 E2E Shop")
   await page.locator('input[name="current_password"]').fill("not-the-password-1")
   await page.getByRole("button", { name: "Save", exact: true }).click()
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 })
+  await expect(alertText(page)).toBeVisible({ timeout: 30_000 })
   // The refusal keeps what the vendor typed (F-262: the form used to empty itself).
   await expect(page.locator('input[name="payout_account"]')).toHaveValue("ABA 000 111 222 E2E Shop")
   await page.locator('input[name="current_password"]').fill(PASSWORD)

@@ -57,14 +57,36 @@ test("a staff member confirms the email from the link, signs in, books a walk-in
   await checkA11y(page, "provider calendar")
   await expectNoHorizontalScroll(page, "provider calendar")
 
-  // A walk-in an hour into the day, then cancelled.
-  await page.getByLabel("Name (optional)").fill("Portal Walk-in")
-  await page.getByRole("button", { name: "Book walk-in" }).click()
-  await expect(page.getByText("Portal Walk-in").first()).toBeVisible({ timeout: 30_000 })
-  await page.getByRole("button", { name: /^Cancel/ }).first().click()
-  const confirm = page.getByRole("button", { name: /Yes, cancel|Confirm|Cancel booking/ }).first()
-  if (await confirm.isVisible().catch(() => false)) await confirm.click()
-  await expect(page.getByText("Portal Walk-in")).toHaveCount(0, { timeout: 30_000 }).catch(() => undefined)
+  // Yesterday is refused whatever the time of day, and the form keeps what was typed (F-267).
+  const name = page.getByLabel("Name (optional)")
+  const book = page.getByRole("button", { name: "Book walk-in" })
+  await page.getByRole("link", { name: "Previous" }).click()
+  await expect(page).toHaveURL(/date=/)
+  await name.fill("Portal Walk-in")
+  await page.getByLabel("Notes (optional)").fill("Window seat")
+  await book.click()
+  await expect(page.getByText("This time has already passed.")).toBeVisible({ timeout: 30_000 })
+  await expect(name).toHaveValue("Portal Walk-in")
+  await expect(page.getByLabel("Notes (optional)")).toHaveValue("Window seat")
+
+  // Tomorrow at 09:00 (the form's default) is always ahead and open: booked, the
+  // form is empty for the next customer, then the booking is cancelled.
+  const yesterday = page.url()
+  await page.getByRole("link", { name: "Next" }).click()
+  await expect(page).not.toHaveURL(yesterday)
+  const today = page.url()
+  await page.getByRole("link", { name: "Next" }).click()
+  await expect(page).not.toHaveURL(today)
+  await name.fill("Portal Walk-in")
+  await book.click()
+  const row = page.getByRole("listitem").filter({ hasText: "Portal Walk-in" })
+  await expect(row).toContainText("Confirmed", { timeout: 30_000 })
+  await expect(name).toHaveValue("")
+  await row.getByRole("button", { name: "Cancel" }).click()
+  await row.getByRole("button", { name: "Yes, cancel" }).click()
+  // A cancelled booking stays on the day, marked, with nothing left to press.
+  await expect(row).toContainText("Cancelled", { timeout: 30_000 })
+  await expect(row.getByRole("button")).toHaveCount(0)
 })
 
 test("every portal page opens for a signed-in staff member, passes the scan and fits the screen", async ({ page, request }) => {
